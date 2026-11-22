@@ -44,11 +44,23 @@ jobs:
       pull-requests: write
       issues: write
     steps:
+      - name: Resolve PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          info=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json isCrossRepository,headRefOid)
+          if [ "$(echo "$info" | jq -r .isCrossRepository)" = "true" ]; then
+            echo "포크 PR은 리뷰하지 않음"; exit 1
+          fi
+          echo "sha=$(echo "$info" | jq -r .headRefOid)" >> "$GITHUB_OUTPUT"
+
       - name: Checkout PR head
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ github.event_name == 'issue_comment' && format('refs/pull/{0}/head', github.event.issue.number) || '' }}
+          ref: ${{ steps.pr.outputs.sha }}
 
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code
@@ -67,7 +79,7 @@ jobs:
           PR_NUMBER: $PR_NUMBER" \
             --model claude-sonnet-5-5 \
             --max-turns 30 \
-            --allowedTools "Skill,Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api:*),Bash(bash .claude/skills/kmp-review/scripts/classify_diff.sh:*)" \
+            --allowedTools "Skill,Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(bash .claude/skills/kmp-review/scripts/classify_diff.sh:*)" \
             | tee "$RUNNER_TEMP/review.txt"
           result=$(grep -Eo 'REVIEW_RESULT: .*' "$RUNNER_TEMP/review.txt" | tail -1 | sed 's/REVIEW_RESULT: //')
           if [ -z "$result" ]; then
@@ -75,6 +87,14 @@ jobs:
             exit 1
           fi
           echo "detail=$result" >> "$GITHUB_OUTPUT"
+
+      - name: Post review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          HEAD_SHA: ${{ steps.pr.outputs.sha }}
+        run: python3 .github/scripts/post-review.py "$RUNNER_TEMP/review.txt"
 
       - name: Notify Discord
         if: always()
