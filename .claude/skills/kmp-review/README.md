@@ -8,7 +8,7 @@ Kotlin Multiplatform / Compose Multiplatform PR을 Claude Code로 리뷰하는 S
 
 - PR이 열리거나 푸시되면 GitHub Actions가 **self-hosted runner(러너 주인의 Mac)** 에서 `claude -p "/kmp-review"`를 실행한다
 - API 키를 쓰지 않는다. 러너 Mac에 로그인된 Claude Code 계정으로 실행된다
-- Claude는 변경 경로에 맞는 체크리스트만 읽고, PR에 인라인 코멘트(최대 10개)와 요약 코멘트 1개를 남긴다
+- Claude는 변경 경로에 맞는 체크리스트만 읽고, PR에 인라인 코멘트(최대 10개)와 요약을 PR 리뷰 1건으로 묶어 남긴다 (알림 1개)
 - 코드 리뷰는 코멘트만 남기고 머지를 막지 않는다. 보안 리뷰는 별도 job이며 취약점이 나오면 실패한다
 - 같은 지적이 반복되면 코멘트 대신 `REVIEW.md`에 규칙으로 추가한다
 

@@ -64,7 +64,7 @@ jobs:
           PR_NUMBER: $PR_NUMBER" \
             --model claude-sonnet-5-5 \
             --max-turns 30 \
-            --allowedTools "Skill,Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh api:*),Bash(bash .claude/skills/kmp-review/scripts/classify_diff.sh:*)" \
+            --allowedTools "Skill,Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api:*),Bash(bash .claude/skills/kmp-review/scripts/classify_diff.sh:*)" \
             | tee "$RUNNER_TEMP/review.txt"
           result=$(grep -Eo 'REVIEW_RESULT: .*' "$RUNNER_TEMP/review.txt" | tail -1 | sed 's/REVIEW_RESULT: //')
           if [ -z "$result" ]; then
