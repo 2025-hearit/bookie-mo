@@ -22,6 +22,7 @@ Kotlin Multiplatform / Compose Multiplatform PR을 Claude Code로 리뷰하는 S
 | `checklists/*.md` | 경로별 KMP 체크리스트 8종 |
 | `scripts/classify_diff.sh` | 변경 파일 → 적용할 체크리스트 (빌드 산출물 등 제외) |
 | `templates/summary.md` | 요약 코멘트 형식 |
+| `.github/scripts/post-review.py` | Claude 출력의 리뷰 JSON을 PR 리뷰 1건으로 게시 (Claude에는 GitHub 쓰기 권한 없음) |
 | `.github/workflows/claude-kmp-review.yml` | 코드 리뷰 워크플로우 |
 | `.github/workflows/claude-security-review.yml` | 보안 리뷰 워크플로우 |
 
