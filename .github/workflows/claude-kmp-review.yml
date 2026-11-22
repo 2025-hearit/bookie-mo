@@ -1,10 +1,11 @@
 # 내 Mac(self-hosted runner)에 로그인된 Claude Code로 실행한다. API 키 불필요.
+# 건너뛰기: PR 제목/본문에 /skip-review 또는 skip-review 라벨 (@claude review 코멘트는 항상 실행)
 # Mac이 꺼져 있으면 job은 대기하다가 러너가 켜지면 실행된다 (최대 24시간).
 name: Claude KMP Review
 
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review]
+    types: [opened, synchronize, ready_for_review, unlabeled]
     branches: [develop, main]
     paths:
       - '**/*.kt'
@@ -27,6 +28,9 @@ jobs:
     if: |
       (github.event_name == 'pull_request' &&
        !github.event.pull_request.draft &&
+       !contains(github.event.pull_request.title, '/skip-review') &&
+       !contains(github.event.pull_request.body, '/skip-review') &&
+       !contains(github.event.pull_request.labels.*.name, 'skip-review') &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        !contains(fromJSON('["dependabot[bot]","renovate[bot]"]'), github.actor)) ||
       (github.event_name == 'issue_comment' &&
