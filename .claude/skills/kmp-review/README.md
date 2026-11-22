@@ -56,6 +56,14 @@ Kotlin Multiplatform / Compose Multiplatform PR을 Claude Code로 리뷰하는 S
 
 같은 PR에서 새 실행이 시작되면 이전 실행은 취소된다.
 
+## Discord 알림
+
+리뷰 job이 끝나면(성공·실패·취소 모두) Discord 채널에 결과를 보낸다. 코드 리뷰는 `Critical n · High n · Medium n`, 보안 리뷰는 발견 건수가 함께 온다.
+
+- 설정: Discord 채널 설정 → 연동 → 웹후크 → 새 웹후크 → URL 복사 → 레포 Secrets에 `DISCORD_WEBHOOK_URL`로 저장
+- secret이 없으면 알림만 건너뛰고 리뷰는 그대로 돈다
+- 알림 스크립트: `.github/scripts/notify-discord.py`
+
 ## 로컬에서 쓰기
 
 레포에서 Claude Code를 열고 `/kmp-review`를 실행한다. `origin/develop`과의 차이를 리뷰하고, 코멘트를 게시하지 않고 터미널에 출력한다.

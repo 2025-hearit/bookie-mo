@@ -52,6 +52,7 @@ jobs:
           ref: ${{ github.event_name == 'issue_comment' && format('refs/pull/{0}/head', github.event.issue.number) || '' }}
 
       - name: Run kmp-review skill
+        id: review
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -62,4 +63,21 @@ jobs:
           PR_NUMBER: $PR_NUMBER" \
             --model claude-sonnet-5-5 \
             --max-turns 30 \
-            --allowedTools "Skill,Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh api:*),Bash(bash .claude/skills/kmp-review/scripts/classify_diff.sh:*)"
+            --allowedTools "Skill,Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh api:*),Bash(bash .claude/skills/kmp-review/scripts/classify_diff.sh:*)" \
+            | tee "$RUNNER_TEMP/review.txt"
+          result=$(grep -Eo 'REVIEW_RESULT: .*' "$RUNNER_TEMP/review.txt" | tail -1 | sed 's/REVIEW_RESULT: //')
+          echo "detail=${result:-결과 요약 없음}" >> "$GITHUB_OUTPUT"
+
+      - name: Notify Discord
+        if: always()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          STATUS: ${{ job.status }}
+          WORKFLOW: ${{ github.workflow }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          PR_TITLE: ${{ github.event.pull_request.title || github.event.issue.title }}
+          PR_URL: ${{ github.event.pull_request.html_url || github.event.issue.html_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ACTOR: ${{ github.actor }}
+          DETAIL: ${{ steps.review.outputs.detail }}
+        run: python3 .github/scripts/notify-discord.py

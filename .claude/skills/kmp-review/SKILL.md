@@ -37,6 +37,7 @@ description: Kotlin Multiplatform / Compose Multiplatform PR이나 diff를 리�
     - 코멘트: `gh api repos/$REPO/pulls/$PR_NUMBER/comments -f body='...' -f commit_id=<SHA> -f path=<파일> -F line=<줄> -f side=RIGHT`
     - `line`은 diff의 새 파일 기준 줄 번호이며, diff에 포함된 줄이어야 한다
   - 요약: `templates/summary.md` 형식으로 `gh pr comment $PR_NUMBER --body-file <파일>` 1회
+  - 마지막 줄에 정확히 `REVIEW_RESULT: Critical <n> · High <n> · Medium <n>` 을 출력한다 (Discord 알림에 쓰인다)
 - 로컬: 같은 내용을 터미널에 출력한다. 코멘트를 게시하지 않는다
 
 인라인 코멘트 형식:

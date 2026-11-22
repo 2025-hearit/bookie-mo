@@ -34,6 +34,7 @@ jobs:
           fetch-depth: 0
 
       - name: Security review
+        id: security
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -51,5 +52,20 @@ jobs:
             | tee "$RUNNER_TEMP/security.txt"
           n=$(grep -Eo 'SECURITY_FINDINGS=[0-9]+' "$RUNNER_TEMP/security.txt" | tail -1 | cut -d= -f2)
           echo "findings: ${n:-unknown}"
+          echo "detail=보안 이슈 ${n:-?}건" >> "$GITHUB_OUTPUT"
           if [ -z "$n" ]; then echo "결과를 해석하지 못함"; exit 1; fi
           [ "$n" -eq 0 ]
+
+      - name: Notify Discord
+        if: always()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          STATUS: ${{ job.status }}
+          WORKFLOW: ${{ github.workflow }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          PR_TITLE: ${{ github.event.pull_request.title || github.event.issue.title }}
+          PR_URL: ${{ github.event.pull_request.html_url || github.event.issue.html_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ACTOR: ${{ github.actor }}
+          DETAIL: ${{ steps.security.outputs.detail }}
+        run: python3 .github/scripts/notify-discord.py
