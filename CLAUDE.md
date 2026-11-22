@@ -22,3 +22,4 @@ Kotlin Multiplatform + Compose Multiplatform 앱. 타깃은 Android, iOS(iosArm6
 ## 리뷰
 - 리뷰 기준: `REVIEW.md` (이 레포만의 규칙), `.claude/skills/kmp-review/` (KMP 일반 기준)
 - 로컬에서 리뷰: Claude Code에서 `/kmp-review`
+- CI 리뷰는 self-hosted runner(라벨 `claude-review`)에서 러너 주인의 Claude Code 로그인으로 실행된다

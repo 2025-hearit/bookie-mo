@@ -1,3 +1,5 @@
+# 내 Mac(self-hosted runner)에 로그인된 Claude Code로 실행한다. API 키 불필요.
+# Mac이 꺼져 있으면 job은 대기하다가 러너가 켜지면 실행된다 (최대 24시간).
 name: Claude KMP Review
 
 on:
@@ -31,13 +33,12 @@ jobs:
        github.event.issue.pull_request &&
        contains(github.event.comment.body, '@claude review') &&
        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, claude-review]
     timeout-minutes: 20
     permissions:
       contents: read
       pull-requests: write
       issues: write
-      id-token: write
     steps:
       - name: Checkout PR head
         uses: actions/checkout@v4
@@ -46,14 +47,14 @@ jobs:
           ref: ${{ github.event_name == 'issue_comment' && format('refs/pull/{0}/head', github.event.issue.number) || '' }}
 
       - name: Run kmp-review skill
-        uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          prompt: |
-            /kmp-review
-            REPO: ${{ github.repository }}
-            PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
-          claude_args: |
-            --model claude-sonnet-5-5
-            --max-turns 30
-            --allowedTools "Skill,Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(bash .claude/skills/kmp-review/scripts/classify_diff.sh:*),mcp__github_inline_comment__create_inline_comment"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          env -u ANTHROPIC_API_KEY claude -p "/kmp-review
+          REPO: $REPO
+          PR_NUMBER: $PR_NUMBER" \
+            --model claude-sonnet-5-5 \
+            --max-turns 30 \
+            --allowedTools "Skill,Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh api:*),Bash(bash .claude/skills/kmp-review/scripts/classify_diff.sh:*)"
