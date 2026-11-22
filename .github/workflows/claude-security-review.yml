@@ -16,6 +16,7 @@ jobs:
   security:
     if: |
       !github.event.pull_request.draft &&
+      (github.event.action != 'unlabeled' || github.event.label.name == 'skip-review') &&
       !contains(github.event.pull_request.title, '/skip-review') &&
       !contains(github.event.pull_request.body, '/skip-review') &&
       !contains(github.event.pull_request.labels.*.name, 'skip-review') &&
