@@ -58,6 +58,7 @@ jobs:
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
         run: |
+          set -o pipefail
           env -u ANTHROPIC_API_KEY claude -p "/kmp-review
           REPO: $REPO
           PR_NUMBER: $PR_NUMBER" \
@@ -66,7 +67,11 @@ jobs:
             --allowedTools "Skill,Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh api:*),Bash(bash .claude/skills/kmp-review/scripts/classify_diff.sh:*)" \
             | tee "$RUNNER_TEMP/review.txt"
           result=$(grep -Eo 'REVIEW_RESULT: .*' "$RUNNER_TEMP/review.txt" | tail -1 | sed 's/REVIEW_RESULT: //')
-          echo "detail=${result:-결과 요약 없음}" >> "$GITHUB_OUTPUT"
+          if [ -z "$result" ]; then
+            echo "detail=리뷰 결과를 받지 못함 (로그 확인)" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "detail=$result" >> "$GITHUB_OUTPUT"
 
       - name: Notify Discord
         if: always()
