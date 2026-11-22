@@ -6,8 +6,8 @@ Kotlin Multiplatform / Compose Multiplatform PR을 Claude Code로 리뷰하는 S
 
 ## 한눈에 보기
 
-- PR이 열리거나 푸시되면 GitHub Actions가 **self-hosted runner(러너 주인의 Mac)** 에서 `claude -p "/kmp-review"`를 실행한다
-- API 키를 쓰지 않는다. 러너 Mac에 로그인된 Claude Code 계정으로 실행된다
+- PR이 열리거나 푸시되면 GitHub Actions가 **GitHub 서버(ubuntu-latest)** 에서 `claude -p "/kmp-review"`를 실행한다
+- API 키를 쓰지 않는다. Claude 구독 토큰(`CLAUDE_CODE_OAUTH_TOKEN` secret)으로 실행되고, 누구의 컴퓨터도 켜져 있을 필요가 없다
 - Claude는 변경 경로에 맞는 체크리스트만 읽고, PR에 인라인 코멘트(최대 10개)와 요약을 PR 리뷰 1건으로 묶어 남긴다 (알림 1개)
 - 코드 리뷰는 코멘트만 남기고 머지를 막지 않는다. 보안 리뷰는 별도 job이며 취약점이 나오면 실패한다
 - 같은 지적이 반복되면 코멘트 대신 `REVIEW.md`에 규칙으로 추가한다
@@ -68,34 +68,16 @@ Kotlin Multiplatform / Compose Multiplatform PR을 Claude Code로 리뷰하는 S
 
 레포에서 Claude Code를 열고 `/kmp-review`를 실행한다. `origin/develop`과의 차이를 리뷰하고, 코멘트를 게시하지 않고 터미널에 출력한다.
 
-## Self-hosted runner 설정 (최초 1회)
+## Claude 토큰 설정 (최초 1회)
 
-러너 Mac에서:
+리뷰는 Claude 구독 계정의 장기 토큰으로 돈다. API 키(종량제)가 아니다.
 
-```bash
-REPO=2025-hearit/bookie-mo
-V=2.338.2   # https://github.com/actions/runner/releases 최신 버전
-mkdir -p ~/actions-runner-bookie-mo && cd ~/actions-runner-bookie-mo
-curl -fsSL -o runner.tar.gz "https://github.com/actions/runner/releases/download/v$V/actions-runner-osx-arm64-$V.tar.gz"
-tar xzf runner.tar.gz && rm runner.tar.gz
-TOKEN=$(gh api -X POST "repos/$REPO/actions/runners/registration-token" --jq .token)
-./config.sh --unattended --url "https://github.com/$REPO" --token "$TOKEN" \
-  --name "$(scutil --get LocalHostName)-claude" --labels claude-review --work _work --replace
-echo "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" > .path
-./svc.sh install && ./svc.sh start
-```
+1. 토큰 주인의 컴퓨터 터미널에서 `claude setup-token` → 출력된 `sk-ant-oat...` 토큰 복사
+2. `gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo 2025-hearit/bookie-mo` → 토큰 붙여 넣기 (채팅·이슈에 붙여 넣지 말 것)
 
-전제: 러너 Mac에 `claude`(Claude Code, 로그인 완료)와 `gh`가 설치되어 있다.
-
-| 작업 | 명령 (`~/actions-runner-bookie-mo`에서) |
-|---|---|
-| 상태 확인 | `./svc.sh status` 또는 레포 Settings → Actions → Runners |
-| 중지 / 시작 | `./svc.sh stop` / `./svc.sh start` |
-| 제거 | `./svc.sh uninstall` 후 `./config.sh remove --token <제거 토큰>` |
-
-- Mac이 꺼져 있거나 잠자기 상태면 job은 대기하고, 러너가 다시 연결되면 실행된다 (GitHub 대기 한도 24시간)
-- 러너는 러너 주인의 계정 권한으로 실행된다. 레포 쓰기 권한이 있는 사람이 PR에서 워크플로우를 고치면 러너 Mac에서 명령을 실행할 수 있으므로, 쓰기 권한은 신뢰하는 팀원에게만 준다
-- 리뷰 사용량은 러너 주인의 Claude 구독 한도에서 차감된다
+- 토큰을 바꾸려면 위 1~2를 다시 하면 된다
+- 리뷰 사용량은 토큰 주인의 Claude 구독 한도에서 차감된다
+- GitHub Actions 사용 시간(비공개 레포 무료 플랜 월 2,000분)을 쓴다
 
 ## 기준 고치기
 

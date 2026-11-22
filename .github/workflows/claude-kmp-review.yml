@@ -1,6 +1,5 @@
-# 내 Mac(self-hosted runner)에 로그인된 Claude Code로 실행한다. API 키 불필요.
+# GitHub 서버(ubuntu-latest)에서 Claude 구독 토큰(CLAUDE_CODE_OAUTH_TOKEN secret)으로 실행한다. API 키 불필요, Mac 꺼도 됨.
 # 건너뛰기: PR 제목/본문에 /skip-review 또는 skip-review 라벨 (@claude review 코멘트는 항상 실행)
-# Mac이 꺼져 있으면 job은 대기하다가 러너가 켜지면 실행된다 (최대 24시간).
 name: Claude KMP Review
 
 on:
@@ -38,7 +37,7 @@ jobs:
        github.event.issue.pull_request &&
        contains(github.event.comment.body, '@claude review') &&
        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
-    runs-on: [self-hosted, macOS, claude-review]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
@@ -51,15 +50,19 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event_name == 'issue_comment' && format('refs/pull/{0}/head', github.event.issue.number) || '' }}
 
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
       - name: Run kmp-review skill
         id: review
         env:
           GH_TOKEN: ${{ github.token }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
         run: |
           set -o pipefail
-          env -u ANTHROPIC_API_KEY claude -p "/kmp-review
+          claude -p "/kmp-review
           REPO: $REPO
           PR_NUMBER: $PR_NUMBER" \
             --model claude-sonnet-5-5 \
