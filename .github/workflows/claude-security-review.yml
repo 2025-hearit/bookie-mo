@@ -39,6 +39,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
+          set -o pipefail
           env -u ANTHROPIC_API_KEY claude -p "PR #$PR_NUMBER 의 변경을 보안 관점에서 리뷰해라.
           1. gh pr diff $PR_NUMBER 로 변경을 읽고, 필요하면 원본 파일을 읽는다.
           2. 실제로 악용 가능한 취약점만 보고한다: 하드코딩된 secret, 인증/인가 누락, 인젝션, 안전하지 않은 네트워크(cleartext, ATS 해제), 과도한 권한·exported 컴포넌트, 민감 정보 로그.
@@ -52,8 +53,8 @@ jobs:
             | tee "$RUNNER_TEMP/security.txt"
           n=$(grep -Eo 'SECURITY_FINDINGS=[0-9]+' "$RUNNER_TEMP/security.txt" | tail -1 | cut -d= -f2)
           echo "findings: ${n:-unknown}"
-          echo "detail=보안 이슈 ${n:-?}건" >> "$GITHUB_OUTPUT"
-          if [ -z "$n" ]; then echo "결과를 해석하지 못함"; exit 1; fi
+          if [ -z "$n" ]; then echo "detail=리뷰 결과를 받지 못함 (로그 확인)" >> "$GITHUB_OUTPUT"; exit 1; fi
+          echo "detail=보안 이슈 ${n}건" >> "$GITHUB_OUTPUT"
           [ "$n" -eq 0 ]
 
       - name: Notify Discord
