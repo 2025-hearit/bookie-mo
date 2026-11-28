@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.compose_multiplatform
+import com.bookie.app.data.platform.getPlatform
+import com.bookie.app.domain.greeting.sayHello
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -39,7 +41,7 @@ fun App() {
                 Text("Click me!")
             }
             AnimatedVisibility(showContent) {
-                val greeting = remember { Greeting().greet() }
+                val greeting = remember { sayHello(getPlatform().name) }
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
