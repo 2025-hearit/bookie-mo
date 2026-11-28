@@ -14,21 +14,35 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.compose_multiplatform
+import com.bookie.app.data.conversation.SampleConversationRepository
 import com.bookie.app.data.platform.getPlatform
 import com.bookie.app.domain.greeting.sayHello
+import com.bookie.app.presentation.conversation.ConversationScreen
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
-@Preview
-fun App() {
+fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
     MaterialTheme {
         var showContent by remember { mutableStateOf(false) }
+        var showConversations by rememberSaveable { mutableStateOf(false) }
+        val returnHome: () -> Unit = { showConversations = false }
+        systemBackHandler(showConversations, returnHome)
+
+        if (showConversations) {
+            ConversationScreen(
+                repository = SampleConversationRepository,
+                onHome = returnHome,
+            )
+            return@MaterialTheme
+        }
+
         Column(
             modifier =
                 Modifier
@@ -39,6 +53,9 @@ fun App() {
         ) {
             Button(onClick = { showContent = !showContent }) {
                 Text("Click me!")
+            }
+            Button(onClick = { showConversations = true }) {
+                Text("대화하기")
             }
             AnimatedVisibility(showContent) {
                 val greeting = remember { sayHello(getPlatform().name) }
@@ -52,4 +69,10 @@ fun App() {
             }
         }
     }
+}
+
+@Preview
+@Composable
+private fun AppPreview() {
+    App()
 }

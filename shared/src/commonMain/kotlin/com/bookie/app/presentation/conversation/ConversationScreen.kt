@@ -1,0 +1,328 @@
+package com.bookie.app.presentation.conversation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Badge
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.gothic_a1_bold
+import bookie.shared.generated.resources.pretendard_bold
+import bookie.shared.generated.resources.pretendard_extra_bold
+import bookie.shared.generated.resources.pretendard_medium
+import bookie.shared.generated.resources.pretendard_regular
+import com.bookie.app.domain.conversation.Conversation
+import com.bookie.app.domain.conversation.ConversationCharacter
+import com.bookie.app.domain.conversation.ConversationRepository
+import org.jetbrains.compose.resources.Font
+
+private val LightConversationColors =
+    lightColorScheme(
+        background = Color(0xFFF2F3F5),
+        onBackground = Color(0xFF292E36),
+        surface = Color(0xFFFAFBFC),
+        onSurface = Color(0xFF292E36),
+        onSurfaceVariant = Color(0xFF5E6775),
+        outline = Color(0xFF8C99AD),
+        outlineVariant = Color(0xFFC8CED7),
+        inverseSurface = Color(0xFF43536B),
+        inverseOnSurface = Color.White,
+    )
+
+private val DarkConversationColors =
+    darkColorScheme(
+        background = Color(0xFF171A1F),
+        onBackground = Color(0xFFEDF0F4),
+        surface = Color(0xFF22272F),
+        onSurface = Color(0xFFEDF0F4),
+        onSurfaceVariant = Color(0xFFAAB2BE),
+        outline = Color(0xFF8C99AD),
+        outlineVariant = Color(0xFF3A414C),
+        inverseSurface = Color(0xFFC2CBD8),
+        inverseOnSurface = Color(0xFF242B35),
+    )
+
+@Composable
+internal fun ConversationScreen(
+    repository: ConversationRepository,
+    onHome: () -> Unit,
+) {
+    val conversations by produceState<List<Conversation>?>(initialValue = null, key1 = repository) {
+        value = repository.fetchConversations()
+    }
+    ConversationScreenContent(conversations = conversations, onHome = onHome)
+}
+
+@Composable
+private fun ConversationScreenContent(
+    conversations: List<Conversation>?,
+    onHome: () -> Unit,
+) {
+    val darkTheme = isSystemInDarkTheme()
+    val pretendard =
+        FontFamily(
+            Font(Res.font.pretendard_regular, FontWeight.Normal),
+            Font(Res.font.pretendard_medium, FontWeight.Medium),
+            Font(Res.font.pretendard_bold, FontWeight.Bold),
+            Font(Res.font.pretendard_extra_bold, FontWeight.ExtraBold),
+        )
+    MaterialTheme(
+        colorScheme = if (darkTheme) DarkConversationColors else LightConversationColors,
+        typography =
+            MaterialTheme.typography.copy(
+                bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontFamily = pretendard, letterSpacing = 0.sp),
+            ),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .safeDrawingPadding(),
+        ) {
+            ConversationHeader(darkTheme)
+            if (conversations == null) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.inverseSurface)
+                }
+            } else {
+                ConversationList(
+                    conversations = conversations,
+                    darkTheme = darkTheme,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            ConversationTabBar(
+                hasUnread = conversations?.any { it.unreadCount > 0 } == true,
+                onHome = onHome,
+            )
+        }
+    }
+}
+
+@Preview(name = "Light", widthDp = 430, heightDp = 872, uiMode = 16)
+@Preview(name = "Dark", widthDp = 430, heightDp = 872, uiMode = 32)
+@Composable
+private fun ConversationScreenPreview() {
+    ConversationScreenContent(
+        conversations =
+            listOf(
+                Conversation(
+                    character = ConversationCharacter.DEMIAN,
+                    name = "데미안",
+                    bookTitle = "데미안",
+                    excerpt = "“두려움을 이용하는 사람은…”",
+                    lastActivity = "2분 전",
+                    unreadCount = 2,
+                ),
+                Conversation(
+                    character = ConversationCharacter.ELIZABETH,
+                    name = "엘리자베스",
+                    bookTitle = "오만과 편견",
+                    excerpt = "“첫인상이 다 틀린 건 아니잖아요?”",
+                    lastActivity = "어제",
+                ),
+            ),
+        onHome = {},
+    )
+}
+
+@Composable
+private fun ConversationList(
+    conversations: List<Conversation>,
+    darkTheme: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    var selectedBook by rememberSaveable { mutableStateOf<String?>(null) }
+    val bookTitles = conversations.map(Conversation::bookTitle).distinct()
+    val visibleConversations = conversations.filter { selectedBook == null || it.bookTitle == selectedBook }
+
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(top = 22.dp, bottom = 24.dp),
+    ) {
+        item {
+            Column(Modifier.padding(horizontal = 24.dp)) {
+                Text(
+                    text = "나의 대화",
+                    modifier = Modifier.semantics { heading() },
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = 33.sp,
+                    letterSpacing = (-0.81).sp,
+                )
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    text = "인물들과 나눈 이야기가 여기 남아요.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+            Spacer(Modifier.height(17.dp))
+            LazyRow(
+                modifier = Modifier.selectableGroup(),
+                contentPadding = PaddingValues(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
+                    ConversationFilter("전체", selectedBook == null, darkTheme) { selectedBook = null }
+                }
+                items(bookTitles) { bookTitle ->
+                    ConversationFilter(bookTitle, selectedBook == bookTitle, darkTheme) { selectedBook = bookTitle }
+                }
+            }
+            Spacer(Modifier.height(17.dp))
+        }
+        if (visibleConversations.isEmpty()) {
+            item {
+                Text(
+                    text = "아직 나눈 대화가 없어요.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                )
+            }
+        }
+        itemsIndexed(visibleConversations, key = {
+            _,
+            conversation,
+            ->
+            "${conversation.bookTitle}/${conversation.name}"
+        }) { index, conversation ->
+            ConversationRow(conversation)
+            if (index < visibleConversations.lastIndex) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 94.dp, end = 20.dp, top = 4.dp, bottom = 3.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+        }
+        item {
+            Spacer(Modifier.height(28.dp))
+            CharacterRecommendation(darkTheme, Modifier.padding(horizontal = 20.dp))
+        }
+    }
+}
+
+@Composable
+private fun ConversationRow(conversation: Conversation) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(start = 24.dp, end = 36.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ConversationAvatar(conversation.character)
+        Column(Modifier.weight(1f).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = conversation.name,
+                    modifier = Modifier.alignByBaseline(),
+                    color = colors.onBackground,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 20.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "『${conversation.bookTitle}』",
+                    modifier = Modifier.alignByBaseline().weight(1f, fill = false),
+                    color = colors.outline,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = conversation.excerpt,
+                color = colors.onSurfaceVariant,
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Column(
+            modifier = Modifier.widthIn(min = 44.dp).padding(bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = conversation.lastActivity,
+                color = colors.outline,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 14.sp,
+                maxLines = 1,
+            )
+            if (conversation.unreadCount > 0) {
+                Badge(
+                    modifier =
+                        Modifier
+                            .align(Alignment.End)
+                            .size(22.dp)
+                            .clearAndSetSemantics {
+                                contentDescription = "읽지 않은 메시지 ${conversation.unreadCount}개"
+                            },
+                    containerColor = Color(0xFFF05A28),
+                    contentColor = Color(0xFFFFF6EC),
+                ) {
+                    Text(
+                        text = conversation.unreadCount.toString(),
+                        fontFamily = FontFamily(Font(Res.font.gothic_a1_bold, FontWeight.Bold)),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 15.sp,
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(22.dp))
+            }
+        }
+    }
+}
