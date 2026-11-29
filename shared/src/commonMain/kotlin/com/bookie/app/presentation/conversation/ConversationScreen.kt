@@ -56,6 +56,9 @@ import bookie.shared.generated.resources.pretendard_regular
 import com.bookie.app.domain.conversation.Conversation
 import com.bookie.app.domain.conversation.ConversationCharacter
 import com.bookie.app.domain.conversation.ConversationRepository
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.Font
 
 private val LightConversationColors =
@@ -89,7 +92,7 @@ internal fun ConversationScreen(
     repository: ConversationRepository,
     onHome: () -> Unit,
 ) {
-    val conversations by produceState<List<Conversation>?>(initialValue = null, key1 = repository) {
+    val conversations by produceState<ImmutableList<Conversation>?>(initialValue = null, key1 = repository) {
         value = repository.fetchConversations()
     }
     ConversationScreenContent(conversations = conversations, onHome = onHome)
@@ -97,7 +100,7 @@ internal fun ConversationScreen(
 
 @Composable
 private fun ConversationScreenContent(
-    conversations: List<Conversation>?,
+    conversations: ImmutableList<Conversation>?,
     onHome: () -> Unit,
 ) {
     val darkTheme = isSystemInDarkTheme()
@@ -148,7 +151,7 @@ private fun ConversationScreenContent(
 private fun ConversationScreenPreview() {
     ConversationScreenContent(
         conversations =
-            listOf(
+            persistentListOf(
                 Conversation(
                     character = ConversationCharacter.DEMIAN,
                     name = "데미안",
@@ -171,13 +174,16 @@ private fun ConversationScreenPreview() {
 
 @Composable
 private fun ConversationList(
-    conversations: List<Conversation>,
+    conversations: ImmutableList<Conversation>,
     darkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
     var selectedBook by rememberSaveable { mutableStateOf<String?>(null) }
-    val bookTitles = conversations.map(Conversation::bookTitle).distinct()
-    val visibleConversations = conversations.filter { selectedBook == null || it.bookTitle == selectedBook }
+    val bookTitles = conversations.map(Conversation::bookTitle).distinct().toImmutableList()
+    val visibleConversations =
+        selectedBook?.let { bookTitle ->
+            conversations.filter { it.bookTitle == bookTitle }.toImmutableList()
+        } ?: conversations
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),

@@ -256,7 +256,7 @@ private fun FrankensteinCover(
             Modifier
                 .fillMaxWidth()
                 .height(42.dp)
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.1f), Color.Transparent))),
+                .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.1f), 1f to Color.Transparent)),
         )
     }
 }

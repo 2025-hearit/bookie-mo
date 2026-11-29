@@ -3,10 +3,12 @@ package com.bookie.app.data.conversation
 import com.bookie.app.domain.conversation.Conversation
 import com.bookie.app.domain.conversation.ConversationCharacter
 import com.bookie.app.domain.conversation.ConversationRepository
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 internal object SampleConversationRepository : ConversationRepository {
-    override suspend fun fetchConversations(): List<Conversation> =
-        listOf(
+    override suspend fun fetchConversations(): ImmutableList<Conversation> =
+        persistentListOf(
             Conversation(
                 character = ConversationCharacter.KROMER,
                 name = "크로머",
