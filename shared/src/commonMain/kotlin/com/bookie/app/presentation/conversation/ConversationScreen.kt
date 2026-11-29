@@ -256,7 +256,7 @@ private fun ConversationList(
             }
         }
         item {
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(36.dp))
             CharacterRecommendation(darkTheme, Modifier.padding(horizontal = 20.dp))
         }
     }
@@ -266,12 +266,12 @@ private fun ConversationList(
 private fun ConversationRow(conversation: Conversation) {
     val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(start = 24.dp, end = 36.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(start = 24.dp, end = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ConversationAvatar(conversation.character)
-        Column(Modifier.weight(1f).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = conversation.name,
@@ -304,8 +304,9 @@ private fun ConversationRow(conversation: Conversation) {
             )
         }
         Column(
-            modifier = Modifier.widthIn(min = 44.dp).padding(bottom = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.widthIn(min = 44.dp).padding(top = 2.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Text(
                 text = conversation.lastActivity,
@@ -319,7 +320,6 @@ private fun ConversationRow(conversation: Conversation) {
                 Badge(
                     modifier =
                         Modifier
-                            .align(Alignment.End)
                             .size(22.dp)
                             .clearAndSetSemantics {
                                 contentDescription = "읽지 않은 메시지 ${conversation.unreadCount}개"

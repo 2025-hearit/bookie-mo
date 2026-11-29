@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,12 +40,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,9 +60,8 @@ import bookie.shared.generated.resources.conversation_glow_dark
 import bookie.shared.generated.resources.conversation_glow_light
 import bookie.shared.generated.resources.conversation_gregor
 import bookie.shared.generated.resources.conversation_kromer
-import bookie.shared.generated.resources.conversation_search_dark
-import bookie.shared.generated.resources.conversation_search_light
 import bookie.shared.generated.resources.conversation_unread_dot
+import bookie.shared.generated.resources.ic_setting
 import bookie.shared.generated.resources.unbounded_bold
 import com.bookie.app.domain.conversation.ConversationCharacter
 import com.bookie.app.presentation.common.noRippleSelectable
@@ -101,15 +104,25 @@ internal fun ConversationHeader(darkTheme: Boolean) {
             lineHeight = 24.sp,
             letterSpacing = (-0.72).sp,
         )
-        Image(
-            painter = painterResource(if (darkTheme) Res.drawable.conversation_search_dark else Res.drawable.conversation_search_light),
-            contentDescription = "검색",
+        Box(
             modifier =
-                Modifier.size(36.dp).semantics {
-                    role = Role.Button
-                    disabled()
-                },
-        )
+                Modifier
+                    .size(36.dp)
+                    .background(colors.surface, CircleShape)
+                    .semantics {
+                        contentDescription = "설정"
+                        role = Role.Button
+                        disabled()
+                    },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_setting),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = if (darkTheme) colors.onBackground else Color.Unspecified,
+            )
+        }
     }
 }
 
@@ -155,7 +168,7 @@ internal fun CharacterRecommendation(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 104.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .drawWithCache {
                     // Figma's 165° gradient uses the projection of both bounds on its axis.
                     val direction = Offset(0.258f, 0.966f)
@@ -186,7 +199,7 @@ internal fun CharacterRecommendation(
             darkTheme = darkTheme,
             modifier = Modifier.align(Alignment.TopEnd).offset(x = (-24).dp, y = 17.dp),
         )
-        Column(Modifier.padding(start = 20.dp, end = 96.dp, top = 20.dp, bottom = 10.dp)) {
+        Column(Modifier.padding(start = 20.dp, end = 96.dp, top = 12.dp, bottom = 12.dp)) {
             Text(
                 text = "새로운 인물을 만나볼까요?",
                 color = RecommendationTextColor,
@@ -196,7 +209,7 @@ internal fun CharacterRecommendation(
             )
             Text(
                 text = "『프랑켄슈타인』의 괴물이 기다려요",
-                modifier = Modifier.padding(top = 7.dp),
+                modifier = Modifier.padding(top = 3.dp),
                 color = RecommendationTextColor.copy(alpha = 0.75f),
                 fontSize = 13.sp,
                 lineHeight = 16.sp,
@@ -205,13 +218,15 @@ internal fun CharacterRecommendation(
                 text = "만나러 가기",
                 modifier =
                     Modifier
-                        .padding(top = 6.dp)
+                        .padding(top = 16.dp)
+                        .widthIn(min = 86.dp)
                         .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                 color = RecommendationTextColor,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 16.sp,
+                textAlign = TextAlign.Center,
             )
         }
     }
