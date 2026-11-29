@@ -55,6 +55,7 @@ import bookie.shared.generated.resources.conversation_search_light
 import bookie.shared.generated.resources.conversation_unread_dot
 import bookie.shared.generated.resources.unbounded_bold
 import com.bookie.app.domain.conversation.ConversationCharacter
+import com.bookie.app.presentation.common.noRippleSelectable
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
@@ -119,8 +120,7 @@ internal fun ConversationFilter(
         modifier =
             Modifier
                 .heightIn(min = 48.dp)
-                .clip(shape)
-                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+                .noRippleSelectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
