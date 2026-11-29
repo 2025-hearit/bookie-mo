@@ -3,6 +3,7 @@ package com.bookie.app.presentation.conversation
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +44,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
@@ -56,6 +62,7 @@ import bookie.shared.generated.resources.conversation_unread_dot
 import bookie.shared.generated.resources.unbounded_bold
 import com.bookie.app.domain.conversation.ConversationCharacter
 import com.bookie.app.presentation.common.noRippleSelectable
+import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
@@ -350,4 +357,87 @@ private fun ConversationArtwork(
         modifier = modifier,
         contentScale = ContentScale.FillBounds,
     )
+}
+
+@Composable
+private fun ConversationComponentPreview(content: @Composable (darkTheme: Boolean) -> Unit) {
+    val darkTheme = isSystemInDarkTheme()
+    ConversationTheme(darkTheme) {
+        Box(Modifier.background(MaterialTheme.colorScheme.background)) {
+            content(darkTheme)
+        }
+    }
+}
+
+@Preview(name = "Header Light", widthDp = 430, uiMode = 16)
+@Preview(name = "Header Dark", widthDp = 430, uiMode = 32)
+@Composable
+private fun ConversationHeaderPreview() {
+    ConversationComponentPreview { darkTheme -> ConversationHeader(darkTheme) }
+}
+
+@Preview(name = "Filters Light", widthDp = 430, uiMode = 16)
+@Preview(name = "Filters Dark", widthDp = 430, uiMode = 32)
+@Composable
+private fun ConversationFilterPreview() {
+    ConversationComponentPreview { darkTheme ->
+        var selectedBook by remember { mutableStateOf("전체") }
+        Row(
+            modifier = Modifier.padding(horizontal = 24.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            persistentListOf("전체", "데미안", "오만과 편견", "변신").forEach { bookTitle ->
+                ConversationFilter(bookTitle, selectedBook == bookTitle, darkTheme) {
+                    selectedBook = bookTitle
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Recommendation Light", widthDp = 430, uiMode = 16)
+@Preview(name = "Recommendation Dark", widthDp = 430, uiMode = 32)
+@Composable
+private fun CharacterRecommendationPreview() {
+    ConversationComponentPreview { darkTheme ->
+        CharacterRecommendation(darkTheme, Modifier.padding(20.dp))
+    }
+}
+
+@Preview
+@Composable
+private fun FrankensteinCoverPreview() {
+    ConversationComponentPreview { darkTheme ->
+        FrankensteinCover(darkTheme, Modifier.padding(12.dp))
+    }
+}
+
+@Preview(name = "Tab Bar Light", widthDp = 430, uiMode = 16)
+@Preview(name = "Tab Bar Dark", widthDp = 430, uiMode = 32)
+@Composable
+private fun ConversationTabBarPreview() {
+    ConversationComponentPreview {
+        ConversationTabBar(hasUnread = true, onHome = {})
+    }
+}
+
+@Preview(widthDp = 216)
+@Composable
+private fun ConversationTabPreview() {
+    ConversationComponentPreview {
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            ConversationTab("홈", Modifier.weight(1f), onClick = {})
+            ConversationTab("대화", Modifier.weight(1f), selected = true, hasUnread = true)
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun ConversationAvatarPreview() {
+    ConversationComponentPreview {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ConversationCharacter.entries.forEach { ConversationAvatar(it) }
+        }
+    }
 }

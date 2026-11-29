@@ -88,6 +88,28 @@ private val DarkConversationColors =
     )
 
 @Composable
+internal fun ConversationTheme(
+    darkTheme: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val pretendard =
+        FontFamily(
+            Font(Res.font.pretendard_regular, FontWeight.Normal),
+            Font(Res.font.pretendard_medium, FontWeight.Medium),
+            Font(Res.font.pretendard_bold, FontWeight.Bold),
+            Font(Res.font.pretendard_extra_bold, FontWeight.ExtraBold),
+        )
+    MaterialTheme(
+        colorScheme = if (darkTheme) DarkConversationColors else LightConversationColors,
+        typography =
+            MaterialTheme.typography.copy(
+                bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontFamily = pretendard, letterSpacing = 0.sp),
+            ),
+        content = content,
+    )
+}
+
+@Composable
 internal fun ConversationScreen(
     repository: ConversationRepository,
     onHome: () -> Unit,
@@ -104,20 +126,7 @@ private fun ConversationScreenContent(
     onHome: () -> Unit,
 ) {
     val darkTheme = isSystemInDarkTheme()
-    val pretendard =
-        FontFamily(
-            Font(Res.font.pretendard_regular, FontWeight.Normal),
-            Font(Res.font.pretendard_medium, FontWeight.Medium),
-            Font(Res.font.pretendard_bold, FontWeight.Bold),
-            Font(Res.font.pretendard_extra_bold, FontWeight.ExtraBold),
-        )
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkConversationColors else LightConversationColors,
-        typography =
-            MaterialTheme.typography.copy(
-                bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontFamily = pretendard, letterSpacing = 0.sp),
-            ),
-    ) {
+    ConversationTheme(darkTheme) {
         Column(
             modifier =
                 Modifier
