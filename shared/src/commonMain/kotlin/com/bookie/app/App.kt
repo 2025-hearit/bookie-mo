@@ -16,12 +16,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bookie.app.presentation.reader.ReaderPalette
 import com.bookie.app.presentation.reader.ReaderViewModel
 import com.bookie.app.presentation.reader.ui.ReaderScreen
 import com.bookie.app.presentation.common.SystemBarsAppearance
-import com.bookie.app.di.AppContainer
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** 서재 화면이 생기기 전까지 바로 여는 책 */
 private const val BOOK_ID = "demian"
@@ -30,7 +30,7 @@ private const val BOOK_ID = "demian"
 @Composable
 fun App() {
     MaterialTheme {
-        val vm = viewModel { ReaderViewModel(BOOK_ID, AppContainer.bookRepository, AppContainer.readerPreferences) }
+        val vm = koinViewModel<ReaderViewModel> { parametersOf(BOOK_ID) }
         val state by vm.state.collectAsState()
         val settings by vm.settings.collectAsState()
         val palette = ReaderPalette.of(settings.dark)

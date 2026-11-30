@@ -3,15 +3,6 @@ package com.bookie.app.presentation.reader
 import androidx.compose.ui.graphics.Color
 import com.bookie.app.domain.book.BookCharacter
 
-/** 커스텀 리더 보기 설정 (글자 크기, 줄 간격, 테마, 넘김 방식). */
-data class ReaderSettings(
-    val dark: Boolean = true,
-    val fontScale: Float = 1.0f,
-    /** 줄 간격이 정해지지 않은 블록(본문)에 쓰는 줄 간격 배수 */
-    val lineHeight: Float = 1.9f,
-    val scroll: Boolean = false,
-)
-
 /** 책 안의 위치: 챕터 / 블록 / 블록 안 글자 오프셋. */
 data class ReadingPosition(val chapter: Int = 0, val block: Int = 0, val offset: Int = 0) : Comparable<ReadingPosition> {
     override fun compareTo(other: ReadingPosition): Int =

@@ -77,7 +77,7 @@ import androidx.compose.ui.unit.sp
 import com.bookie.app.presentation.reader.Annotation
 import com.bookie.app.presentation.reader.PopupState
 import com.bookie.app.presentation.reader.ReaderPalette
-import com.bookie.app.presentation.reader.ReaderSettings
+import com.bookie.app.domain.reader.ReaderSettings
 import com.bookie.app.presentation.reader.ReaderViewModel
 import com.bookie.app.presentation.reader.ReadingPosition
 import com.bookie.app.presentation.reader.ReaderBlock

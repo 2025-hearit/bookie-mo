@@ -2,8 +2,9 @@ package com.bookie.app.presentation.reader
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.bookie.app.data.reader.ReaderPreferences
-import com.bookie.app.data.reader.SavedPosition
+import com.bookie.app.domain.reader.ReaderPreferences
+import com.bookie.app.domain.reader.ReaderSettings
+import com.bookie.app.domain.reader.SavedPosition
 import com.bookie.app.domain.book.BookRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
