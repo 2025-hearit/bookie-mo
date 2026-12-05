@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ import bookie.shared.generated.resources.conversation_book_title_format
 import bookie.shared.generated.resources.conversation_description
 import bookie.shared.generated.resources.conversation_empty
 import bookie.shared.generated.resources.conversation_filter_all
+import bookie.shared.generated.resources.conversation_load_error
 import bookie.shared.generated.resources.conversation_title
 import bookie.shared.generated.resources.conversation_unread_messages
 import bookie.shared.generated.resources.gothic_a1_bold
@@ -68,6 +70,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringResource
+import kotlin.coroutines.cancellation.CancellationException
 
 private val LightConversationColors =
     lightColorScheme(
@@ -117,20 +120,38 @@ internal fun ConversationTheme(
     )
 }
 
+private sealed interface ConversationUiState {
+    data object Loading : ConversationUiState
+
+    data class Success(
+        val conversations: ImmutableList<Conversation>,
+    ) : ConversationUiState
+
+    data object Error : ConversationUiState
+}
+
 @Composable
 internal fun ConversationScreen(
     repository: ConversationRepository,
     onHome: () -> Unit,
 ) {
-    val conversations by produceState<ImmutableList<Conversation>?>(initialValue = null, key1 = repository) {
-        value = repository.fetchConversations()
+    val uiState by produceState<ConversationUiState>(initialValue = ConversationUiState.Loading, key1 = repository) {
+        value = ConversationUiState.Loading
+        value =
+            try {
+                ConversationUiState.Success(repository.fetchConversations())
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                ConversationUiState.Error
+            }
     }
-    ConversationScreenContent(conversations = conversations, onHome = onHome)
+    ConversationScreenContent(uiState = uiState, onHome = onHome)
 }
 
 @Composable
 private fun ConversationScreenContent(
-    conversations: ImmutableList<Conversation>?,
+    uiState: ConversationUiState,
     onHome: () -> Unit,
 ) {
     val darkTheme = isSystemInDarkTheme()
@@ -143,19 +164,34 @@ private fun ConversationScreenContent(
                     .safeDrawingPadding(),
         ) {
             ConversationHeader(darkTheme)
-            if (conversations == null) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.inverseSurface)
+            when (uiState) {
+                ConversationUiState.Loading -> {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.inverseSurface)
+                    }
                 }
-            } else {
-                ConversationList(
-                    conversations = conversations,
-                    darkTheme = darkTheme,
-                    modifier = Modifier.weight(1f),
-                )
+
+                is ConversationUiState.Success -> {
+                    ConversationList(
+                        conversations = uiState.conversations,
+                        darkTheme = darkTheme,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                ConversationUiState.Error -> {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(Res.string.conversation_load_error),
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
             ConversationTabBar(
-                hasUnread = conversations?.any { it.unreadCount > 0 } == true,
+                hasUnread = uiState is ConversationUiState.Success && uiState.conversations.any { it.unreadCount > 0 },
                 onHome = onHome,
             )
         }
@@ -166,29 +202,27 @@ private fun ConversationScreenContent(
 @Preview(name = "Dark", widthDp = 430, heightDp = 872, uiMode = 32)
 @Composable
 private fun ConversationScreenPreview() {
-    ConversationScreenContent(
-        conversations =
-            persistentListOf(
-                Conversation(
-                    id = "preview-1",
-                    character = ConversationCharacter.DEMIAN,
-                    name = "데미안",
-                    bookTitle = "데미안",
-                    excerpt = "“두려움을 이용하는 사람은…”",
-                    lastActivity = "2분 전",
-                    unreadCount = 2,
-                ),
-                Conversation(
-                    id = "preview-2",
-                    character = ConversationCharacter.ELIZABETH,
-                    name = "엘리자베스",
-                    bookTitle = "오만과 편견",
-                    excerpt = "“첫인상이 다 틀린 건 아니잖아요?”",
-                    lastActivity = "어제",
-                ),
+    val conversations =
+        persistentListOf(
+            Conversation(
+                id = "preview-1",
+                character = ConversationCharacter.DEMIAN,
+                name = "데미안",
+                bookTitle = "데미안",
+                excerpt = "“두려움을 이용하는 사람은…”",
+                lastActivity = "2분 전",
+                unreadCount = 2,
             ),
-        onHome = {},
-    )
+            Conversation(
+                id = "preview-2",
+                character = ConversationCharacter.ELIZABETH,
+                name = "엘리자베스",
+                bookTitle = "오만과 편견",
+                excerpt = "“첫인상이 다 틀린 건 아니잖아요?”",
+                lastActivity = "어제",
+            ),
+        )
+    ConversationScreenContent(uiState = ConversationUiState.Success(conversations), onHome = {})
 }
 
 @Composable
