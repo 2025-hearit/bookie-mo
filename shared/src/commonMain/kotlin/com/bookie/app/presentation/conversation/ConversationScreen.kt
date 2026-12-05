@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -169,6 +170,7 @@ private fun ConversationScreenPreview() {
         conversations =
             persistentListOf(
                 Conversation(
+                    id = "preview-1",
                     character = ConversationCharacter.DEMIAN,
                     name = "데미안",
                     bookTitle = "데미안",
@@ -177,6 +179,7 @@ private fun ConversationScreenPreview() {
                     unreadCount = 2,
                 ),
                 Conversation(
+                    id = "preview-2",
                     character = ConversationCharacter.ELIZABETH,
                     name = "엘리자베스",
                     bookTitle = "오만과 편견",
@@ -195,11 +198,13 @@ private fun ConversationList(
     modifier: Modifier = Modifier,
 ) {
     var selectedBook by rememberSaveable { mutableStateOf<String?>(null) }
-    val bookTitles = conversations.map(Conversation::bookTitle).distinct().toImmutableList()
+    val bookTitles = remember(conversations) { conversations.map(Conversation::bookTitle).distinct().toImmutableList() }
     val visibleConversations =
-        selectedBook?.let { bookTitle ->
-            conversations.filter { it.bookTitle == bookTitle }.toImmutableList()
-        } ?: conversations
+        remember(conversations, selectedBook) {
+            selectedBook?.let { bookTitle ->
+                conversations.filter { it.bookTitle == bookTitle }.toImmutableList()
+            } ?: conversations
+        }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -250,12 +255,7 @@ private fun ConversationList(
                 )
             }
         }
-        itemsIndexed(visibleConversations, key = {
-            _,
-            conversation,
-            ->
-            "${conversation.bookTitle}/${conversation.name}"
-        }) { index, conversation ->
+        itemsIndexed(visibleConversations, key = { _, conversation -> conversation.id }) { index, conversation ->
             ConversationRow(conversation)
             if (index < visibleConversations.lastIndex) {
                 HorizontalDivider(

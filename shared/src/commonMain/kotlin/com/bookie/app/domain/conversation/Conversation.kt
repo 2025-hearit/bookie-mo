@@ -1,6 +1,7 @@
 package com.bookie.app.domain.conversation
 
 internal data class Conversation(
+    val id: String,
     val character: ConversationCharacter,
     val name: String,
     val bookTitle: String,
