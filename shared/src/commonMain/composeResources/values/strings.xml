@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings">설정</string>
+    <string name="tab_home">홈</string>
+    <string name="tab_conversation">대화</string>
+    <string name="tab_library">서재</string>
+    <string name="tab_sentences">문장</string>
+    <string name="open_conversation">대화하기</string>
+    <string name="conversation_title">나의 대화</string>
+    <string name="conversation_description">인물들과 나눈 이야기가 여기 남아요.</string>
+    <string name="conversation_filter_all">전체</string>
+    <string name="conversation_empty">아직 나눈 대화가 없어요.</string>
+    <string name="conversation_book_title_format">『%1$s』</string>
+    <string name="conversation_unread_messages">읽지 않은 메시지 %1$d개</string>
+    <string name="conversation_recommendation_title">새로운 인물을 만나볼까요?</string>
+    <string name="conversation_recommendation_description">『프랑켄슈타인』의 괴물이 기다려요</string>
+    <string name="conversation_recommendation_action">만나러 가기</string>
+</resources>

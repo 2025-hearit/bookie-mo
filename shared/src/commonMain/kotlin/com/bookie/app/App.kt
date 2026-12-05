@@ -21,11 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.compose_multiplatform
+import bookie.shared.generated.resources.open_conversation
 import com.bookie.app.data.conversation.SampleConversationRepository
 import com.bookie.app.data.platform.getPlatform
 import com.bookie.app.domain.greeting.sayHello
 import com.bookie.app.presentation.conversation.ConversationScreen
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
@@ -55,7 +57,7 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
                 Text("Click me!")
             }
             Button(onClick = { showConversations = true }) {
-                Text("대화하기")
+                Text(stringResource(Res.string.open_conversation))
             }
             AnimatedVisibility(showContent) {
                 val greeting = remember { sayHello(getPlatform().name) }

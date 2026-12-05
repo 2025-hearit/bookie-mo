@@ -56,19 +56,30 @@ import bookie.shared.generated.resources.conversation_cover_ring
 import bookie.shared.generated.resources.conversation_darcy
 import bookie.shared.generated.resources.conversation_demian
 import bookie.shared.generated.resources.conversation_elizabeth
+import bookie.shared.generated.resources.conversation_filter_all
 import bookie.shared.generated.resources.conversation_glow_dark
 import bookie.shared.generated.resources.conversation_glow_light
 import bookie.shared.generated.resources.conversation_gregor
 import bookie.shared.generated.resources.conversation_kromer
+import bookie.shared.generated.resources.conversation_recommendation_action
+import bookie.shared.generated.resources.conversation_recommendation_description
+import bookie.shared.generated.resources.conversation_recommendation_title
 import bookie.shared.generated.resources.conversation_unread_dot
 import bookie.shared.generated.resources.ic_setting
+import bookie.shared.generated.resources.settings
+import bookie.shared.generated.resources.tab_conversation
+import bookie.shared.generated.resources.tab_home
+import bookie.shared.generated.resources.tab_library
+import bookie.shared.generated.resources.tab_sentences
 import bookie.shared.generated.resources.unbounded_bold
 import com.bookie.app.domain.conversation.ConversationCharacter
 import com.bookie.app.presentation.common.noRippleSelectable
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 private val RecommendationTextColor = Color(0xFFFFF6EC)
 
@@ -76,6 +87,7 @@ private val RecommendationTextColor = Color(0xFFFFF6EC)
 internal fun ConversationHeader(darkTheme: Boolean) {
     val colors = MaterialTheme.colorScheme
     val wordmarkFont = FontFamily(Font(Res.font.unbounded_bold, FontWeight.Bold))
+    val settingsLabel = stringResource(Res.string.settings)
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -110,7 +122,7 @@ internal fun ConversationHeader(darkTheme: Boolean) {
                     .size(36.dp)
                     .background(colors.surface, CircleShape)
                     .semantics {
-                        contentDescription = "설정"
+                        contentDescription = settingsLabel
                         role = Role.Button
                         disabled()
                     },
@@ -201,21 +213,21 @@ internal fun CharacterRecommendation(
         )
         Column(Modifier.padding(start = 20.dp, end = 96.dp, top = 12.dp, bottom = 12.dp)) {
             Text(
-                text = "새로운 인물을 만나볼까요?",
+                text = stringResource(Res.string.conversation_recommendation_title),
                 color = RecommendationTextColor,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 19.sp,
             )
             Text(
-                text = "『프랑켄슈타인』의 괴물이 기다려요",
+                text = stringResource(Res.string.conversation_recommendation_description),
                 modifier = Modifier.padding(top = 3.dp),
                 color = RecommendationTextColor.copy(alpha = 0.75f),
                 fontSize = 13.sp,
                 lineHeight = 16.sp,
             )
             Text(
-                text = "만나러 가기",
+                text = stringResource(Res.string.conversation_recommendation_action),
                 modifier =
                     Modifier
                         .padding(top = 16.dp)
@@ -291,17 +303,17 @@ internal fun ConversationTabBar(
     Column {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth().selectableGroup()) {
-            ConversationTab("홈", Modifier.weight(1f), onClick = onHome)
-            ConversationTab("대화", Modifier.weight(1f), selected = true, hasUnread = hasUnread)
-            ConversationTab("서재", Modifier.weight(1f))
-            ConversationTab("문장", Modifier.weight(1f))
+            ConversationTab(Res.string.tab_home, Modifier.weight(1f), onClick = onHome)
+            ConversationTab(Res.string.tab_conversation, Modifier.weight(1f), selected = true, hasUnread = hasUnread)
+            ConversationTab(Res.string.tab_library, Modifier.weight(1f))
+            ConversationTab(Res.string.tab_sentences, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
 private fun ConversationTab(
-    label: String,
+    label: StringResource,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     hasUnread: Boolean = false,
@@ -331,7 +343,7 @@ private fun ConversationTab(
             }
         }
         Text(
-            text = label,
+            text = stringResource(label),
             color = if (selected) colors.onBackground else colors.outline,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -396,12 +408,15 @@ private fun ConversationHeaderPreview() {
 @Composable
 private fun ConversationFilterPreview() {
     ConversationComponentPreview { darkTheme ->
-        var selectedBook by remember { mutableStateOf("전체") }
+        var selectedBook by remember { mutableStateOf<String?>(null) }
         Row(
             modifier = Modifier.padding(horizontal = 24.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            persistentListOf("전체", "데미안", "오만과 편견", "변신").forEach { bookTitle ->
+            ConversationFilter(stringResource(Res.string.conversation_filter_all), selectedBook == null, darkTheme) {
+                selectedBook = null
+            }
+            persistentListOf("데미안", "오만과 편견", "변신").forEach { bookTitle ->
                 ConversationFilter(bookTitle, selectedBook == bookTitle, darkTheme) {
                     selectedBook = bookTitle
                 }
@@ -441,8 +456,8 @@ private fun ConversationTabBarPreview() {
 private fun ConversationTabPreview() {
     ConversationComponentPreview {
         Row(Modifier.fillMaxWidth().selectableGroup()) {
-            ConversationTab("홈", Modifier.weight(1f), onClick = {})
-            ConversationTab("대화", Modifier.weight(1f), selected = true, hasUnread = true)
+            ConversationTab(Res.string.tab_home, Modifier.weight(1f), onClick = {})
+            ConversationTab(Res.string.tab_conversation, Modifier.weight(1f), selected = true, hasUnread = true)
         }
     }
 }

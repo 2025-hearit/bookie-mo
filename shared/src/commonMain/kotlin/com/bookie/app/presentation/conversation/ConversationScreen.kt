@@ -48,6 +48,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.conversation_book_title_format
+import bookie.shared.generated.resources.conversation_description
+import bookie.shared.generated.resources.conversation_empty
+import bookie.shared.generated.resources.conversation_filter_all
+import bookie.shared.generated.resources.conversation_title
+import bookie.shared.generated.resources.conversation_unread_messages
 import bookie.shared.generated.resources.gothic_a1_bold
 import bookie.shared.generated.resources.pretendard_bold
 import bookie.shared.generated.resources.pretendard_extra_bold
@@ -60,6 +66,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.Font
+import org.jetbrains.compose.resources.stringResource
 
 private val LightConversationColors =
     lightColorScheme(
@@ -201,7 +208,7 @@ private fun ConversationList(
         item {
             Column(Modifier.padding(horizontal = 24.dp)) {
                 Text(
-                    text = "나의 대화",
+                    text = stringResource(Res.string.conversation_title),
                     modifier = Modifier.semantics { heading() },
                     color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 27.sp,
@@ -211,7 +218,7 @@ private fun ConversationList(
                 )
                 Spacer(Modifier.height(7.dp))
                 Text(
-                    text = "인물들과 나눈 이야기가 여기 남아요.",
+                    text = stringResource(Res.string.conversation_description),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
                     lineHeight = 18.sp,
@@ -224,7 +231,9 @@ private fun ConversationList(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
-                    ConversationFilter("전체", selectedBook == null, darkTheme) { selectedBook = null }
+                    ConversationFilter(stringResource(Res.string.conversation_filter_all), selectedBook == null, darkTheme) {
+                        selectedBook = null
+                    }
                 }
                 items(bookTitles) { bookTitle ->
                     ConversationFilter(bookTitle, selectedBook == bookTitle, darkTheme) { selectedBook = bookTitle }
@@ -235,7 +244,7 @@ private fun ConversationList(
         if (visibleConversations.isEmpty()) {
             item {
                 Text(
-                    text = "아직 나눈 대화가 없어요.",
+                    text = stringResource(Res.string.conversation_empty),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                 )
@@ -284,7 +293,7 @@ private fun ConversationRow(conversation: Conversation) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "『${conversation.bookTitle}』",
+                    text = stringResource(Res.string.conversation_book_title_format, conversation.bookTitle),
                     modifier = Modifier.alignByBaseline().weight(1f, fill = false),
                     color = colors.outline,
                     fontSize = 12.sp,
@@ -317,12 +326,13 @@ private fun ConversationRow(conversation: Conversation) {
                 maxLines = 1,
             )
             if (conversation.unreadCount > 0) {
+                val unreadDescription = stringResource(Res.string.conversation_unread_messages, conversation.unreadCount)
                 Badge(
                     modifier =
                         Modifier
                             .size(22.dp)
                             .clearAndSetSemantics {
-                                contentDescription = "읽지 않은 메시지 ${conversation.unreadCount}개"
+                                contentDescription = unreadDescription
                             },
                     containerColor = Color(0xFFF05A28),
                     contentColor = Color(0xFFFFF6EC),
