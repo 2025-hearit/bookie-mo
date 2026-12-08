@@ -6,7 +6,6 @@
     <string name="tab_library">서재</string>
     <string name="tab_sentences">문장</string>
     <string name="open_conversation">대화하기</string>
-    <string name="open_reader">책 읽기</string>
     <string name="conversation_title">나의 대화</string>
     <string name="conversation_description">인물들과 나눈 이야기가 여기 남아요.</string>
     <string name="conversation_filter_all">전체</string>
