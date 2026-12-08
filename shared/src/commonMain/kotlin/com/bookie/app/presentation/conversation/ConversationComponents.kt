@@ -16,11 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,17 +65,13 @@ import bookie.shared.generated.resources.conversation_recommendation_title
 import bookie.shared.generated.resources.conversation_unread_dot
 import bookie.shared.generated.resources.ic_setting
 import bookie.shared.generated.resources.settings
-import bookie.shared.generated.resources.tab_conversation
-import bookie.shared.generated.resources.tab_home
-import bookie.shared.generated.resources.tab_library
-import bookie.shared.generated.resources.tab_sentences
 import bookie.shared.generated.resources.unbounded_bold
 import com.bookie.app.domain.conversation.ConversationCharacter
+import com.bookie.app.presentation.common.BookieTabBar
 import com.bookie.app.presentation.common.noRippleSelectable
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -300,56 +294,11 @@ internal fun ConversationTabBar(
     hasUnread: Boolean,
     onHome: () -> Unit,
 ) {
-    Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
-            ConversationTab(Res.string.tab_home, Modifier.weight(1f), onClick = onHome)
-            ConversationTab(Res.string.tab_conversation, Modifier.weight(1f), selected = true, hasUnread = hasUnread)
-            ConversationTab(Res.string.tab_library, Modifier.weight(1f))
-            ConversationTab(Res.string.tab_sentences, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun ConversationTab(
-    label: StringResource,
-    modifier: Modifier = Modifier,
-    selected: Boolean = false,
-    hasUnread: Boolean = false,
-    onClick: (() -> Unit)? = null,
-) {
-    val colors = MaterialTheme.colorScheme
-    val iconStyle =
-        if (selected) {
-            Modifier.background(colors.onBackground, CircleShape)
-        } else {
-            Modifier.border(1.8.dp, colors.outline, RoundedCornerShape(8.dp))
-        }
-    Column(
-        modifier =
-            modifier
-                .selectable(selected, enabled = selected || onClick != null, role = Role.Tab, onClick = { onClick?.invoke() })
-                .padding(top = 15.dp, bottom = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.size(24.dp).then(iconStyle)) {
-            if (hasUnread) {
-                ConversationArtwork(
-                    resource = Res.drawable.conversation_unread_dot,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp).size(8.dp),
-                )
-            }
-        }
-        Text(
-            text = stringResource(label),
-            color = if (selected) colors.onBackground else colors.outline,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            lineHeight = 14.sp,
-        )
-    }
+    BookieTabBar(
+        homeSelected = false,
+        unreadIndicator = if (hasUnread) Res.drawable.conversation_unread_dot else null,
+        onHome = onHome,
+    )
 }
 
 private data class AvatarStyle(
@@ -448,17 +397,6 @@ private fun FrankensteinCoverPreview() {
 private fun ConversationTabBarPreview() {
     ConversationComponentPreview {
         ConversationTabBar(hasUnread = true, onHome = {})
-    }
-}
-
-@Preview(widthDp = 216)
-@Composable
-private fun ConversationTabPreview() {
-    ConversationComponentPreview {
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
-            ConversationTab(Res.string.tab_home, Modifier.weight(1f), onClick = {})
-            ConversationTab(Res.string.tab_conversation, Modifier.weight(1f), selected = true, hasUnread = true)
-        }
     }
 }
 
