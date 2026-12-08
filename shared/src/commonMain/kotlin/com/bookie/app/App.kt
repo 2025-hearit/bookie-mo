@@ -14,9 +14,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.splash_confirm
+import bookie.shared.generated.resources.splash_sign_in_notice
 import com.bookie.app.data.conversation.SampleConversationRepository
 import com.bookie.app.presentation.conversation.ConversationScreen
 import com.bookie.app.presentation.splash.SplashScreen
+import org.jetbrains.compose.resources.stringResource
 
 private val LightColors =
     lightColorScheme(
@@ -50,7 +54,7 @@ internal fun BookieTheme(
 fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
     val darkTheme = isSystemInDarkTheme()
     var showConversations by rememberSaveable { mutableStateOf(false) }
-    var comingSoonMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSignInNotice by rememberSaveable { mutableStateOf(false) }
     val returnHome: () -> Unit = { showConversations = false }
 
     BookieTheme(darkTheme) {
@@ -66,16 +70,16 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
         SplashScreen(
             darkTheme = darkTheme,
             onStartConversation = { showConversations = true },
-            onSignIn = { comingSoonMessage = "로그인 기능은 준비 중이에요." },
+            onSignIn = { showSignInNotice = true },
         )
 
-        comingSoonMessage?.let { message ->
+        if (showSignInNotice) {
             AlertDialog(
-                onDismissRequest = { comingSoonMessage = null },
-                text = { Text(message) },
+                onDismissRequest = { showSignInNotice = false },
+                text = { Text(stringResource(Res.string.splash_sign_in_notice)) },
                 confirmButton = {
-                    TextButton(onClick = { comingSoonMessage = null }) {
-                        Text("확인")
+                    TextButton(onClick = { showSignInNotice = false }) {
+                        Text(stringResource(Res.string.splash_confirm))
                     }
                 },
             )

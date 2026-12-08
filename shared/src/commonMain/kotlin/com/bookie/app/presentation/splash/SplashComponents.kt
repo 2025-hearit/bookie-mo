@@ -48,10 +48,21 @@ import bookie.shared.generated.resources.splash_body
 import bookie.shared.generated.resources.splash_brand
 import bookie.shared.generated.resources.splash_cool_glow_dark
 import bookie.shared.generated.resources.splash_cool_glow_light
+import bookie.shared.generated.resources.splash_demian_author
 import bookie.shared.generated.resources.splash_demian_avatar
 import bookie.shared.generated.resources.splash_demian_ellipse
+import bookie.shared.generated.resources.splash_demian_quote
+import bookie.shared.generated.resources.splash_demian_title
 import bookie.shared.generated.resources.splash_elizabeth_avatar
+import bookie.shared.generated.resources.splash_elizabeth_name
+import bookie.shared.generated.resources.splash_elizabeth_quote
+import bookie.shared.generated.resources.splash_intro_description
+import bookie.shared.generated.resources.splash_intro_title
+import bookie.shared.generated.resources.splash_pride_author
 import bookie.shared.generated.resources.splash_pride_ellipse
+import bookie.shared.generated.resources.splash_pride_title
+import bookie.shared.generated.resources.splash_sign_in
+import bookie.shared.generated.resources.splash_start_conversation
 import bookie.shared.generated.resources.splash_warm_glow_dark
 import bookie.shared.generated.resources.splash_warm_glow_light
 import com.bookie.app.BookieTheme
@@ -60,6 +71,7 @@ import com.bookie.app.presentation.common.artOffset
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 private val CoverText = Color(0xFFFFF6EC)
 private val QuoteText = Color(0xFF242B35)
@@ -123,7 +135,7 @@ internal fun SplashIntroduction(
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = "책 속 인물에게\n말을 걸어보세요.",
+            text = stringResource(Res.string.splash_intro_title),
             modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() },
             color = colors.onBackground,
             fontFamily = bodyFont,
@@ -135,7 +147,7 @@ internal fun SplashIntroduction(
         )
         Spacer(Modifier.height(12.dp * scale))
         Text(
-            text = "읽던 장면 그대로, 그 순간의 인물과 대화해요.\n줄거리를 몰라도 괜찮아요.",
+            text = stringResource(Res.string.splash_intro_description),
             modifier = Modifier.padding(horizontal = 20.dp),
             color = colors.onSurfaceVariant,
             fontFamily = bodyFont,
@@ -178,13 +190,18 @@ internal fun SplashActions(
                     ),
             shape = shape,
         ) {
-            Text("첫 대화 시작하기", fontFamily = bodyFont, fontWeight = FontWeight.Bold, fontSize = 16.sp * scale)
+            Text(
+                text = stringResource(Res.string.splash_start_conversation),
+                fontFamily = bodyFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp * scale,
+            )
         }
         Spacer(Modifier.height(2.dp * scale))
         TextButton(onClick = onSignIn, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(
-                text = "이미 계정이 있어요",
-                color = colors.outline,
+                text = stringResource(Res.string.splash_sign_in),
+                color = colors.onSurfaceVariant,
                 fontFamily = bodyFont,
                 fontWeight = FontWeight.Medium,
                 fontSize = 13.sp * scale,
@@ -232,9 +249,16 @@ internal fun SplashArtwork(
                     7.5f * scale,
                     CoverText.copy(alpha = 0.85f),
                 )
-                ArtworkText("데미안", Modifier.artOffset(scale, 12.5f, 26.25f), bodyFont, FontWeight.ExtraBold, 22.5f * scale, CoverText)
                 ArtworkText(
-                    "헤르만 헤세",
+                    stringResource(Res.string.splash_demian_title),
+                    Modifier.artOffset(scale, 12.5f, 26.25f),
+                    bodyFont,
+                    FontWeight.ExtraBold,
+                    22.5f * scale,
+                    CoverText,
+                )
+                ArtworkText(
+                    stringResource(Res.string.splash_demian_author),
                     Modifier.artOffset(scale, 12.5f, 57f),
                     bodyFont,
                     FontWeight.Medium,
@@ -258,9 +282,16 @@ internal fun SplashArtwork(
                     7f * scale,
                     CoverText.copy(alpha = 0.85f),
                 )
-                ArtworkText("오만과 편견", Modifier.artOffset(scale, 11.67f, 31.5f), bodyFont, FontWeight.ExtraBold, 17.5f * scale, CoverText)
                 ArtworkText(
-                    "제인 오스틴",
+                    stringResource(Res.string.splash_pride_title),
+                    Modifier.artOffset(scale, 11.67f, 31.5f),
+                    bodyFont,
+                    FontWeight.ExtraBold,
+                    17.5f * scale,
+                    CoverText,
+                )
+                ArtworkText(
+                    stringResource(Res.string.splash_pride_author),
                     Modifier.artOffset(scale, 11.67f, 56f),
                     bodyFont,
                     FontWeight.Medium,
@@ -271,8 +302,8 @@ internal fun SplashArtwork(
             QuoteBubble(
                 modifier = Modifier.artBounds(scale, x = 186f, y = 64f, width = 206f, height = 62f),
                 scale = scale,
-                character = "데미안",
-                quote = "“새는 알을 깨고 나와.”",
+                character = stringResource(Res.string.splash_demian_title),
+                quote = stringResource(Res.string.splash_demian_quote),
                 avatarBackground = Color(0xFFC9D2E3),
                 font = bodyFont,
             ) {
@@ -281,8 +312,8 @@ internal fun SplashArtwork(
             QuoteBubble(
                 modifier = Modifier.artBounds(scale, x = 30f, y = 280f, width = 236f, height = 62f),
                 scale = scale,
-                character = "엘리자베스",
-                quote = "“당신이라면 어떻게 했겠어요?”",
+                character = stringResource(Res.string.splash_elizabeth_name),
+                quote = stringResource(Res.string.splash_elizabeth_quote),
                 avatarBackground = Color(0xFFF2D3C2),
                 font = bodyFont,
             ) {
