@@ -3,8 +3,10 @@ package com.bookie.app.presentation.common
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 /**
@@ -31,3 +33,16 @@ internal fun Modifier.artOffset(
     x: Float,
     y: Float,
 ): Modifier = absoluteOffset(x.dp * scale, y.dp * scale)
+
+internal fun Modifier.noRippleSelectable(
+    selected: Boolean,
+    role: Role? = null,
+    onClick: () -> Unit,
+): Modifier =
+    selectable(
+        selected = selected,
+        interactionSource = null,
+        indication = null,
+        role = role,
+        onClick = onClick,
+    )

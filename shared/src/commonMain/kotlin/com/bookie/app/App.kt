@@ -14,6 +14,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
+import com.bookie.app.data.conversation.SampleConversationRepository
+import com.bookie.app.presentation.conversation.ConversationScreen
 import com.bookie.app.presentation.splash.SplashScreen
 
 private val LightColors =
@@ -45,15 +47,25 @@ internal fun BookieTheme(
 }
 
 @Composable
-@Preview
-fun App() {
+fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
     val darkTheme = isSystemInDarkTheme()
+    var showConversations by rememberSaveable { mutableStateOf(false) }
     var comingSoonMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    val returnHome: () -> Unit = { showConversations = false }
 
     BookieTheme(darkTheme) {
+        systemBackHandler(showConversations, returnHome)
+        if (showConversations) {
+            ConversationScreen(
+                repository = SampleConversationRepository,
+                onHome = returnHome,
+            )
+            return@BookieTheme
+        }
+
         SplashScreen(
             darkTheme = darkTheme,
-            onStartConversation = { comingSoonMessage = "첫 대화 기능은 준비 중이에요." },
+            onStartConversation = { showConversations = true },
             onSignIn = { comingSoonMessage = "로그인 기능은 준비 중이에요." },
         )
 
@@ -69,4 +81,10 @@ fun App() {
             )
         }
     }
+}
+
+@Preview
+@Composable
+private fun AppPreview() {
+    App()
 }
