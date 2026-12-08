@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
@@ -19,6 +20,7 @@ import bookie.shared.generated.resources.splash_confirm
 import bookie.shared.generated.resources.splash_sign_in_notice
 import com.bookie.app.data.conversation.SampleConversationRepository
 import com.bookie.app.presentation.conversation.ConversationScreen
+import com.bookie.app.presentation.home.HomeScreen
 import com.bookie.app.presentation.splash.SplashScreen
 import org.jetbrains.compose.resources.stringResource
 
@@ -26,8 +28,10 @@ private val LightColors =
     lightColorScheme(
         background = Color(0xFFF2F3F5),
         onBackground = Color(0xFF292E36),
+        surface = Color(0xFFFAFBFC),
         onSurfaceVariant = Color(0xFF5E6775),
         outline = Color(0xFF8C99AD),
+        outlineVariant = Color(0xFFC8CED7),
         primary = Color(0xFF43536B),
         onPrimary = Color.White,
     )
@@ -36,8 +40,10 @@ private val DarkColors =
     darkColorScheme(
         background = Color(0xFF171A1F),
         onBackground = Color(0xFFEDF0F4),
+        surface = Color(0xFF22272F),
         onSurfaceVariant = Color(0xFFAAB2BE),
         outline = Color(0xFF8C99AD),
+        outlineVariant = Color(0xFF3A414C),
         primary = Color(0xFFC2CBD8),
         onPrimary = Color(0xFF242B35),
     )
@@ -50,28 +56,44 @@ internal fun BookieTheme(
     MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
 }
 
+private enum class AppScreen {
+    Splash,
+    Home,
+    Conversations,
+}
+
 @Composable
 fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
     val darkTheme = isSystemInDarkTheme()
-    var showConversations by rememberSaveable { mutableStateOf(false) }
+    var screen by rememberSaveable { mutableStateOf(AppScreen.Splash) }
     var showSignInNotice by rememberSaveable { mutableStateOf(false) }
-    val returnHome: () -> Unit = { showConversations = false }
+    val screenStateHolder = rememberSaveableStateHolder()
+    val openHome: () -> Unit = { screen = AppScreen.Home }
 
     BookieTheme(darkTheme) {
-        systemBackHandler(showConversations, returnHome)
-        if (showConversations) {
-            ConversationScreen(
-                repository = SampleConversationRepository,
-                onHome = returnHome,
-            )
-            return@BookieTheme
-        }
+        systemBackHandler(screen == AppScreen.Conversations, openHome)
+        when (screen) {
+            AppScreen.Splash ->
+                SplashScreen(
+                    darkTheme = darkTheme,
+                    onStartConversation = openHome,
+                    onSignIn = { showSignInNotice = true },
+                )
 
-        SplashScreen(
-            darkTheme = darkTheme,
-            onStartConversation = { showConversations = true },
-            onSignIn = { showSignInNotice = true },
-        )
+            AppScreen.Home ->
+                screenStateHolder.SaveableStateProvider(AppScreen.Home.name) {
+                    HomeScreen(
+                        darkTheme = darkTheme,
+                        onConversations = { screen = AppScreen.Conversations },
+                    )
+                }
+
+            AppScreen.Conversations ->
+                ConversationScreen(
+                    repository = SampleConversationRepository,
+                    onHome = openHome,
+                )
+        }
 
         if (showSignInNotice) {
             AlertDialog(
