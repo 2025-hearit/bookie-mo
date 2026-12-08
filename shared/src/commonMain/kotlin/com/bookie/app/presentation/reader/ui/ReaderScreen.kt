@@ -40,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -78,7 +77,9 @@ import com.bookie.app.presentation.reader.Annotation
 import com.bookie.app.presentation.reader.PopupState
 import com.bookie.app.presentation.reader.ReaderPalette
 import com.bookie.app.domain.reader.ReaderSettings
-import com.bookie.app.presentation.reader.ReaderViewModel
+import com.bookie.app.presentation.reader.ReaderEffect
+import com.bookie.app.presentation.reader.ReaderIntent
+import kotlinx.coroutines.flow.Flow
 import com.bookie.app.presentation.reader.ReadingPosition
 import com.bookie.app.presentation.reader.ReaderBlock
 import com.bookie.app.presentation.reader.ReaderBook
@@ -115,15 +116,32 @@ private class BlockEnv(
 )
 
 @Composable
-internal fun ReaderScreen(vm: ReaderViewModel, book: ReaderBook, onBack: (() -> Unit)? = null) {
-    val settings by vm.settings.collectAsState()
-    val annotations by vm.annotations.collectAsState()
-    val popup by vm.popup.collectAsState()
+internal fun ReaderScreen(
+    book: ReaderBook,
+    settings: ReaderSettings,
+    annotations: List<Annotation>,
+    popup: PopupState?,
+    /** 지금 읽는 위치. 페이지를 다시 나눌 때만 읽으므로 상태로 받지 않는다. */
+    currentPosition: () -> ReadingPosition,
+    effects: Flow<ReaderEffect>,
+    onIntent: (ReaderIntent) -> Unit,
+    onBack: (() -> Unit)? = null,
+) {
     val palette = ReaderPalette.of(settings.dark)
     val density = LocalDensity.current
     // Android 의 Toast 대신 두 플랫폼에서 같이 쓸 수 있는 Snackbar 로 안내한다.
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(effects) {
+        effects.collect { effect ->
+            when (effect) {
+                is ReaderEffect.ShowMessage -> {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(effect.text)
+                }
+            }
+        }
+    }
 
     val navigator = remember { ReaderNavigator() }
     var showSettings by remember { mutableStateOf(false) }
@@ -148,17 +166,19 @@ internal fun ReaderScreen(vm: ReaderViewModel, book: ReaderBook, onBack: (() -> 
         popup = popup,
         readerTop = { readerTop },
         onLongPress = { paragraph, top, bottom ->
-            vm.showPopup(
-                PopupState(
-                    paragraphId = paragraph.paragraphId,
-                    sentenceId = paragraph.sentences.first().id,
-                    text = paragraph.text.normalized(),
-                    anchorTop = top,
-                    anchorBottom = bottom,
+            onIntent(
+                ReaderIntent.OpenPopup(
+                    PopupState(
+                        paragraphId = paragraph.paragraphId,
+                        sentenceId = paragraph.sentences.first().id,
+                        text = paragraph.text.normalized(),
+                        anchorTop = top,
+                        anchorBottom = bottom,
+                    ),
                 ),
             )
         },
-        onDismiss = { vm.showPopup(null) },
+        onDismiss = { onIntent(ReaderIntent.DismissPopup) },
     )
 
     Column(
@@ -172,7 +192,7 @@ internal fun ReaderScreen(vm: ReaderViewModel, book: ReaderBook, onBack: (() -> 
             palette = palette,
             dark = settings.dark,
             onBack = onBack,
-            onToggleTheme = { vm.updateSettings { it.copy(dark = !it.dark) } },
+            onToggleTheme = { onIntent(ReaderIntent.ToggleTheme) },
             onSettings = { showSettings = true },
         )
 
@@ -183,9 +203,9 @@ internal fun ReaderScreen(vm: ReaderViewModel, book: ReaderBook, onBack: (() -> 
                 .onGloballyPositioned { readerTop = it.positionInRoot().y }
         ) {
             if (settings.scroll) {
-                ScrollReader(vm, env, navigator)
+                ScrollReader(env, navigator, currentPosition, onIntent)
             } else {
-                PagedReader(vm, env, navigator)
+                PagedReader(env, navigator, currentPosition, onIntent)
             }
 
             popup?.let { p ->
@@ -196,15 +216,10 @@ internal fun ReaderScreen(vm: ReaderViewModel, book: ReaderBook, onBack: (() -> 
                         characters = p.characters,
                         liked = annotation?.liked == true,
                         memo = annotation?.memo,
-                        onCharacter = { character ->
-                            scope.launch {
-                                snackbar.currentSnackbarData?.dismiss()
-                                snackbar.showSnackbar("${character.name}와(과)의 대화 → 04 인물 대화 화면 (미구현)")
-                            }
-                        },
-                        onLike = { vm.toggleLike(p.paragraphId, p.text) },
+                        onCharacter = { onIntent(ReaderIntent.SelectCharacter(it)) },
+                        onLike = { onIntent(ReaderIntent.ToggleLike(p.paragraphId, p.text)) },
                         onMemo = { memoTarget = p },
-                        onClose = { vm.showPopup(null) },
+                        onClose = { onIntent(ReaderIntent.DismissPopup) },
                     )
                 }
             }
@@ -227,30 +242,30 @@ internal fun ReaderScreen(vm: ReaderViewModel, book: ReaderBook, onBack: (() -> 
             settings = settings,
             annotations = annotations,
             palette = palette,
-            onChange = { s -> vm.updateSettings { s } },
+            onChange = { onIntent(ReaderIntent.ChangeSettings(it)) },
             onOpen = { position ->
                 showSettings = false
-                vm.showPopup(null)
+                onIntent(ReaderIntent.DismissPopup)
                 navigator.goTo(position)
             },
-            onDeleteAnnotation = { vm.deleteAnnotation(it.id) },
+            onDeleteAnnotation = { onIntent(ReaderIntent.DeleteAnnotation(it.id)) },
             onDismiss = { showSettings = false },
         )
     }
 
     memoTarget?.let { target ->
-        val existing = vm.annotationFor(target.paragraphId)?.memo.orEmpty()
+        val existing = annotations.firstOrNull { it.paragraphId == target.paragraphId }?.memo.orEmpty()
         MemoSheet(
             palette = palette,
             initial = existing,
             quote = target.text,
             onSave = { memo ->
-                vm.saveMemo(target.paragraphId, target.text, memo)
+                onIntent(ReaderIntent.SaveMemo(target.paragraphId, target.text, memo))
                 memoTarget = null
             },
             onDelete = if (existing.isBlank()) null else {
                 {
-                    vm.saveMemo(target.paragraphId, target.text, "")
+                    onIntent(ReaderIntent.SaveMemo(target.paragraphId, target.text, ""))
                     memoTarget = null
                 }
             },
@@ -262,7 +277,12 @@ internal fun ReaderScreen(vm: ReaderViewModel, book: ReaderBook, onBack: (() -> 
 // ───────────────────────────── 페이지 모드 ─────────────────────────────
 
 @Composable
-private fun PagedReader(vm: ReaderViewModel, env: BlockEnv, navigator: ReaderNavigator) {
+private fun PagedReader(
+    env: BlockEnv,
+    navigator: ReaderNavigator,
+    currentPosition: () -> ReadingPosition,
+    onIntent: (ReaderIntent) -> Unit,
+) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val scope = rememberCoroutineScope()
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -286,17 +306,17 @@ private fun PagedReader(vm: ReaderViewModel, env: BlockEnv, navigator: ReaderNav
         }
 
         key(list) {
-            val pagerState = rememberPagerState(initialPage = list.indexOf(vm.position)) { list.size }
+            val pagerState = rememberPagerState(initialPage = list.indexOf(currentPosition())) { list.size }
 
             LaunchedEffect(pagerState) {
-                snapshotFlow { pagerState.settledPage }.drop(1).collect { vm.savePosition(list[it].position) }
+                snapshotFlow { pagerState.settledPage }.drop(1).collect { onIntent(ReaderIntent.MovePosition(list[it].position)) }
             }
             LaunchedEffect(pagerState) {
-                snapshotFlow { pagerState.isScrollInProgress }.filter { it }.collect { vm.showPopup(null) }
+                snapshotFlow { pagerState.isScrollInProgress }.filter { it }.collect { onIntent(ReaderIntent.DismissPopup) }
             }
 
             LaunchedEffect(pagerState) {
-                snapshotFlow { pagerState.settledPage }.collect { env.reportVisible(vm, list[it].items.map { i -> i.chapter to i.block }) }
+                snapshotFlow { pagerState.settledPage }.collect { env.reportVisible(onIntent, list[it].items.map { i -> i.chapter to i.block }) }
             }
 
             val current = pagerState.currentPage
@@ -306,7 +326,7 @@ private fun PagedReader(vm: ReaderViewModel, env: BlockEnv, navigator: ReaderNav
                 navigator.previous = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } }
                 navigator.next = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(list.lastIndex)) } }
                 navigator.goTo = { position ->
-                    vm.savePosition(position)
+                    onIntent(ReaderIntent.MovePosition(position))
                     scope.launch { pagerState.scrollToPage(list.indexOf(position)) }
                 }
             }
@@ -316,7 +336,7 @@ private fun PagedReader(vm: ReaderViewModel, env: BlockEnv, navigator: ReaderNav
                 Column(
                     Modifier
                         .fillMaxSize()
-                        .clickable(remember { MutableInteractionSource() }, indication = null) { vm.showPopup(null) }
+                        .clickable(remember { MutableInteractionSource() }, indication = null) { onIntent(ReaderIntent.DismissPopup) }
                         .padding(vertical = vPadding)
                 ) {
                     page.items.forEach { item ->
@@ -332,7 +352,12 @@ private fun PagedReader(vm: ReaderViewModel, env: BlockEnv, navigator: ReaderNav
 // ───────────────────────────── 스크롤 모드 ─────────────────────────────
 
 @Composable
-private fun ScrollReader(vm: ReaderViewModel, env: BlockEnv, navigator: ReaderNavigator) {
+private fun ScrollReader(
+    env: BlockEnv,
+    navigator: ReaderNavigator,
+    currentPosition: () -> ReadingPosition,
+    onIntent: (ReaderIntent) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val entries = remember(env.book) {
         env.book.chapters.flatMap { ch -> ch.blocks.indices.map { ReadingPosition(ch.index, it) } }
@@ -340,21 +365,21 @@ private fun ScrollReader(vm: ReaderViewModel, env: BlockEnv, navigator: ReaderNa
     fun indexOf(position: ReadingPosition) =
         entries.indexOfLast { it <= position.copy(offset = 0) }.coerceAtLeast(0)
 
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = indexOf(vm.position))
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = indexOf(currentPosition()))
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.firstVisibleItemIndex }.drop(1).collect { i ->
-            entries.getOrNull(i)?.let(vm::savePosition)
+            entries.getOrNull(i)?.let { onIntent(ReaderIntent.MovePosition(it)) }
         }
     }
     LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { vm.showPopup(null) }
+        snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { onIntent(ReaderIntent.DismissPopup) }
     }
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }
             .filter { it.isNotEmpty() }
-            .collect { visible -> env.reportVisible(vm, visible.mapNotNull(entries::getOrNull).map { it.chapter to it.block }) }
+            .collect { visible -> env.reportVisible(onIntent, visible.mapNotNull(entries::getOrNull).map { it.chapter to it.block }) }
     }
 
     val currentChapter = entries.getOrNull(listState.firstVisibleItemIndex)?.chapter ?: 0
@@ -375,7 +400,7 @@ private fun ScrollReader(vm: ReaderViewModel, env: BlockEnv, navigator: ReaderNa
             }
         }
         navigator.goTo = { position ->
-            vm.savePosition(position)
+            onIntent(ReaderIntent.MovePosition(position))
             scope.launch { listState.scrollToItem(indexOf(position)) }
         }
     }
@@ -384,7 +409,7 @@ private fun ScrollReader(vm: ReaderViewModel, env: BlockEnv, navigator: ReaderNa
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .clickable(remember { MutableInteractionSource() }, indication = null) { vm.showPopup(null) },
+            .clickable(remember { MutableInteractionSource() }, indication = null) { onIntent(ReaderIntent.DismissPopup) },
         contentPadding = PaddingValues(vertical = 24.dp),
     ) {
         itemsIndexed(entries, key = { _, p -> "${p.chapter}-${p.block}" }) { i, p ->
@@ -500,9 +525,9 @@ private fun BlockView(env: BlockEnv, chapter: Int, blockIndex: Int, start: Int, 
 }
 
 /** 화면에 보이는 블록(장, 블록 순서) 가운데 본문 문단의 처음과 끝을 알린다. */
-private fun BlockEnv.reportVisible(vm: ReaderViewModel, blocks: List<Pair<Int, Int>>) {
+private fun BlockEnv.reportVisible(onIntent: (ReaderIntent) -> Unit, blocks: List<Pair<Int, Int>>) {
     val ids = blocks.mapNotNull { (chapter, block) -> book.chapters[chapter].blocks[block].paragraphId }
-    if (ids.isNotEmpty()) vm.onVisibleParagraphs(ids.first(), ids.last())
+    if (ids.isNotEmpty()) onIntent(ReaderIntent.ChangeVisibleParagraphs(ids.first(), ids.last()))
 }
 
 /** 페이지 경계에서 잘린 범위. 끝의 줄바꿈은 빈 줄이 생기지 않게 제거한다. */
