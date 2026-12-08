@@ -1,53 +1,72 @@
 package com.bookie.app
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeContentPadding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
-import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.compose_multiplatform
-import org.jetbrains.compose.resources.painterResource
+import com.bookie.app.presentation.splash.SplashScreen
+
+private val LightColors =
+    lightColorScheme(
+        background = Color(0xFFF2F3F5),
+        onBackground = Color(0xFF292E36),
+        onSurfaceVariant = Color(0xFF5E6775),
+        outline = Color(0xFF8C99AD),
+        primary = Color(0xFF43536B),
+        onPrimary = Color.White,
+    )
+
+private val DarkColors =
+    darkColorScheme(
+        background = Color(0xFF171A1F),
+        onBackground = Color(0xFFEDF0F4),
+        onSurfaceVariant = Color(0xFFAAB2BE),
+        outline = Color(0xFF8C99AD),
+        primary = Color(0xFFC2CBD8),
+        onPrimary = Color(0xFF242B35),
+    )
+
+@Composable
+internal fun BookieTheme(
+    darkTheme: Boolean,
+    content: @Composable () -> Unit,
+) {
+    MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
+}
 
 @Composable
 @Preview
 fun App() {
-    MaterialTheme {
-        var showContent by remember { mutableStateOf(false) }
-        Column(
-            modifier =
-                Modifier
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-                    .safeContentPadding()
-                    .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Button(onClick = { showContent = !showContent }) {
-                Text("Click me!")
-            }
-            AnimatedVisibility(showContent) {
-                val greeting = remember { Greeting().greet() }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(painterResource(Res.drawable.compose_multiplatform), null)
-                    Text("Compose: $greeting")
-                }
-            }
+    val darkTheme = isSystemInDarkTheme()
+    var comingSoonMessage by rememberSaveable { mutableStateOf<String?>(null) }
+
+    BookieTheme(darkTheme) {
+        SplashScreen(
+            darkTheme = darkTheme,
+            onStartConversation = { comingSoonMessage = "첫 대화 기능은 준비 중이에요." },
+            onSignIn = { comingSoonMessage = "로그인 기능은 준비 중이에요." },
+        )
+
+        comingSoonMessage?.let { message ->
+            AlertDialog(
+                onDismissRequest = { comingSoonMessage = null },
+                text = { Text(message) },
+                confirmButton = {
+                    TextButton(onClick = { comingSoonMessage = null }) {
+                        Text("확인")
+                    }
+                },
+            )
         }
     }
 }
