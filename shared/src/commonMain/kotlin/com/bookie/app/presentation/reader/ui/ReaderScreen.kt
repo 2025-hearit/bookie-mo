@@ -79,6 +79,8 @@ import com.bookie.app.presentation.reader.ReaderPalette
 import com.bookie.app.domain.reader.ReaderSettings
 import com.bookie.app.presentation.reader.ReaderEffect
 import com.bookie.app.presentation.reader.ReaderIntent
+import com.bookie.app.presentation.reader.ShareState
+import com.bookie.app.presentation.reader.share.ShareSheet
 import kotlinx.coroutines.flow.Flow
 import com.bookie.app.presentation.reader.ReadingPosition
 import com.bookie.app.presentation.reader.ReaderBlock
@@ -121,6 +123,7 @@ internal fun ReaderScreen(
     settings: ReaderSettings,
     annotations: List<Annotation>,
     popup: PopupState?,
+    share: ShareState?,
     /** 지금 읽는 위치. 페이지를 다시 나눌 때만 읽으므로 상태로 받지 않는다. */
     currentPosition: () -> ReadingPosition,
     effects: Flow<ReaderEffect>,
@@ -219,6 +222,7 @@ internal fun ReaderScreen(
                         onCharacter = { onIntent(ReaderIntent.SelectCharacter(it)) },
                         onLike = { onIntent(ReaderIntent.ToggleLike(p.paragraphId, p.text)) },
                         onMemo = { memoTarget = p },
+                        onShare = { onIntent(ReaderIntent.OpenShare(p)) },
                         onClose = { onIntent(ReaderIntent.DismissPopup) },
                     )
                 }
@@ -250,6 +254,16 @@ internal fun ReaderScreen(
             },
             onDeleteAnnotation = { onIntent(ReaderIntent.DeleteAnnotation(it.id)) },
             onDismiss = { showSettings = false },
+        )
+    }
+
+    share?.let {
+        ShareSheet(
+            share = it,
+            palette = palette,
+            onStyle = { style -> onIntent(ReaderIntent.ChangeShareStyle(style)) },
+            onResult = { result -> onIntent(ReaderIntent.ReportShareResult(result)) },
+            onDismiss = { onIntent(ReaderIntent.DismissShare) },
         )
     }
 

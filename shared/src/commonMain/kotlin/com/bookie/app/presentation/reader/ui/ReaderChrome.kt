@@ -190,6 +190,7 @@ internal fun SentencePopup(
     onCharacter: (BookCharacter) -> Unit,
     onLike: () -> Unit,
     onMemo: () -> Unit,
+    onShare: () -> Unit,
     onClose: () -> Unit,
 ) {
     val hasMemo = !memo.isNullOrBlank()
@@ -269,6 +270,14 @@ internal fun SentencePopup(
                 tint = if (hasMemo) palette.highlightTint else palette.text,
                 textColor = palette.text,
                 onClick = onMemo,
+            )
+            Spacer(Modifier.width(20.dp))
+            PopupAction(
+                icon = ReaderIcons.Share,
+                label = "공유",
+                tint = palette.text,
+                textColor = palette.text,
+                onClick = onShare,
             )
         }
     }

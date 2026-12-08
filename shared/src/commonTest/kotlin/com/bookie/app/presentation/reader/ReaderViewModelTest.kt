@@ -197,6 +197,38 @@ class ReaderViewModelTest {
         assertIs<ReaderEffect.ShowMessage>(vm.effects.first())
     }
 
+    @Test
+    fun `공유를 누르면 팝업을 닫고 장 번호와 함께 카드 시트를 연다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.OpenPopup(popup))
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        val share = vm.state.value.share
+        assertNull(vm.state.value.popup)
+        assertEquals("하나.", share?.text)
+        assertEquals("Chapter 01", share?.chapterLabel)
+        assertEquals("이야기", share?.bookTitle)
+    }
+
+    @Test
+    fun `고른 카드 스타일은 다음에 시트를 열 때도 남는다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        vm.onIntent(ReaderIntent.ChangeShareStyle(ShareCardStyle.Marker))
+        vm.onIntent(ReaderIntent.DismissShare)
+        assertNull(vm.state.value.share)
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        assertEquals(ShareCardStyle.Marker, vm.state.value.share?.style)
+    }
+
+    @Test
+    fun `저장하면 시트를 닫고 안내한다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        vm.onIntent(ReaderIntent.ReportShareResult(ShareResult.Saved))
+        assertNull(vm.state.value.share)
+        assertEquals(ReaderEffect.ShowMessage("사진에 저장했어요"), vm.effects.first())
+    }
+
     private companion object {
         val book =
             Book(

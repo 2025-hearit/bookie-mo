@@ -32,6 +32,9 @@ internal class ReaderViewModel(
     private var uploadJob: Job? = null
     private var characterJob: Job? = null
 
+    /** 마지막으로 고른 카드 스타일. 다음에 시트를 열 때 그대로 쓴다. */
+    private var shareStyle = ShareCardStyle.Night
+
     init {
         onIntent(ReaderIntent.Load)
     }
@@ -51,6 +54,13 @@ internal class ReaderViewModel(
             is ReaderIntent.SaveMemo ->
                 setState { copy(annotations = annotations.withMemo(intent.paragraphId, intent.text, intent.memo)) }
             is ReaderIntent.DeleteAnnotation -> setState { copy(annotations = annotations.filterNot { it.id == intent.id }) }
+            is ReaderIntent.OpenShare -> openShare(intent.popup)
+            is ReaderIntent.ChangeShareStyle -> {
+                shareStyle = intent.style
+                setState { copy(share = share?.copy(style = intent.style)) }
+            }
+            ReaderIntent.DismissShare -> setState { copy(share = null) }
+            is ReaderIntent.ReportShareResult -> reportShare(intent.result)
         }
     }
 
@@ -136,6 +146,42 @@ internal class ReaderViewModel(
                     if (this.popup?.paragraphId == popup.paragraphId) copy(popup = this.popup.copy(characters = result)) else this
                 }
             }
+    }
+
+    private fun openShare(popup: PopupState) {
+        val book = (currentState.content as? ReaderContent.Ready)?.book ?: return
+        val number = chapterNumberOf(popup.paragraphId)
+        val label =
+            when (number) {
+                null -> book.title
+                0 -> "Prologue"
+                else -> "Chapter ${number.toString().padStart(2, '0')}"
+            }
+        dismissPopup()
+        setState {
+            copy(
+                share =
+                    ShareState(
+                        paragraphId = popup.paragraphId,
+                        text = popup.text,
+                        bookTitle = book.title,
+                        author = book.author.ifBlank { null },
+                        chapterLabel = label,
+                        style = shareStyle,
+                    ),
+            )
+        }
+    }
+
+    private fun reportShare(result: ShareResult) {
+        val message =
+            when (result) {
+                ShareResult.Saved -> "사진에 저장했어요"
+                ShareResult.SaveUnavailable -> "이 기기에서는 바로 저장할 수 없어요. 공유하기로 저장해 주세요"
+                ShareResult.Failed -> "카드를 만들지 못했어요. 다시 시도해 주세요"
+            }
+        if (result == ShareResult.Saved) setState { copy(share = null) }
+        sendEffect(ReaderEffect.ShowMessage(message))
     }
 
     private fun List<Annotation>.toggleLike(
