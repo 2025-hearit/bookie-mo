@@ -1,4 +1,4 @@
-package com.bookie.app
+package com.bookie.app.data.platform
 
 import android.os.Build
 
