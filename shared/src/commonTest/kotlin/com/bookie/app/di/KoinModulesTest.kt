@@ -1,5 +1,9 @@
 package com.bookie.app.di
 
+import com.bookie.app.data.auth.Authenticator
+import com.bookie.app.data.auth.DevAuthenticator
+import com.bookie.app.data.auth.SettingsTokenStore
+import com.bookie.app.data.auth.TokenStore
 import com.bookie.app.domain.book.BookRepository
 import com.bookie.app.domain.reader.ReaderPreferences
 import com.bookie.app.presentation.reader.ReaderViewModel
@@ -35,6 +39,8 @@ class KoinModulesTest {
         assertIs<ReaderViewModel>(koin.get<ReaderViewModel> { parametersOf("demian") })
         assertSame(koin.get<BookRepository>(), koin.get<BookRepository>())
         assertSame(koin.get<ReaderPreferences>(), koin.get<ReaderPreferences>())
+        assertIs<SettingsTokenStore>(koin.get<TokenStore>())
+        assertIs<DevAuthenticator>(koin.get<Authenticator>())
         app.close()
     }
 }

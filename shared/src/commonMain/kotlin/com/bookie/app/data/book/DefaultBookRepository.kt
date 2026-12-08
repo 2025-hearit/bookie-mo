@@ -1,6 +1,7 @@
 package com.bookie.app.data.book
 
 import com.bookie.app.data.network.BookieJson
+import com.bookie.app.data.network.mapDataErrors
 import com.bookie.app.domain.book.Book
 import com.bookie.app.domain.book.BookCharacter
 import com.bookie.app.domain.book.BookRepository
@@ -15,29 +16,32 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 
-internal class RemoteBookRepository(
+/** 서버에서 책을 받고 [BookCache] 에 둔다. 서버에 닿지 않으면 저장해 둔 책을 준다. 실패는 모두 DataError 로 던진다. */
+internal class DefaultBookRepository(
     private val api: BookApi,
     private val cache: BookCache,
     private val dispatcher: CoroutineDispatcher,
 ) : BookRepository {
     override suspend fun openBook(bookId: String): Book =
-        withContext(dispatcher) {
-            try {
-                fetch(bookId)
-            } catch (e: IOException) {
-                cached(bookId) ?: throw e
-            } catch (e: ServerResponseException) {
-                cached(bookId) ?: throw e
+        mapDataErrors {
+            withContext(dispatcher) {
+                try {
+                    fetch(bookId)
+                } catch (e: IOException) {
+                    cached(bookId) ?: throw e
+                } catch (e: ServerResponseException) {
+                    cached(bookId) ?: throw e
+                }
             }
         }
 
-    override suspend fun currentParagraph(bookId: String): String? = api.progress(bookId)?.current
+    override suspend fun currentParagraph(bookId: String): String? = mapDataErrors { api.progress(bookId)?.current }
 
     override suspend fun saveProgress(
         bookId: String,
         current: String,
         furthest: String,
-    ) {
+    ) = mapDataErrors {
         // 서버는 보낸 문단을 current 로 두고 더 멀면 furthest 도 옮긴다. 그래서 먼 곳을 먼저 보낸다.
         if (furthest != current) api.putProgress(bookId, furthest)
         api.putProgress(bookId, current)
@@ -46,16 +50,18 @@ internal class RemoteBookRepository(
     override suspend fun characters(
         bookId: String,
         sentenceId: String,
-    ): List<BookCharacter> = api.characters(bookId, sentenceId).characters.map { it.toDomain() }
+    ): List<BookCharacter> = mapDataErrors { api.characters(bookId, sentenceId).characters.map { it.toDomain() } }
 
-    private suspend fun fetch(bookId: String): Book =
-        try {
-            download(api.book(bookId))
+    private suspend fun fetch(bookId: String): Book {
+        val book = api.book(bookId)
+        return try {
+            download(book)
         } catch (e: ClientRequestException) {
-            // 서명 URL 이 만료되면 403(GCS). 목록을 다시 받아 한 번만 더 해 본다.
-            val expiredUrl = e.response.status == HttpStatusCode.Forbidden
-            if (expiredUrl) download(api.book(bookId)) else throw e
+            // 장 파일의 서명 URL 이 만료되면 403(GCS). 목록을 다시 받아 한 번만 더 해 본다.
+            if (e.response.status != HttpStatusCode.Forbidden) throw e
+            download(api.book(bookId))
         }
+    }
 
     private suspend fun download(book: BookDto): Book {
         val chapters =
@@ -75,7 +81,7 @@ internal class RemoteBookRepository(
     ): Chapter {
         cache.readChapter(bookId, info)?.let { return parse(it) }
         val bytes = api.chapterFile(checkNotNull(info.url) { "${info.chapter}장의 주소가 없습니다" })
-        check(bytes.matches(info)) { "${info.chapter}장 파일이 깨졌습니다. 다시 시도해 주세요" }
+        check(bytes.matches(info)) { "${info.chapter}장 파일이 깨졌습니다" }
         val chapter = parse(bytes)
         cache.writeChapter(bookId, info, bytes)
         return chapter

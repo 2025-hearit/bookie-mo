@@ -6,6 +6,7 @@ import com.bookie.app.domain.reader.ReaderPreferences
 import com.bookie.app.domain.reader.ReaderSettings
 import com.bookie.app.domain.reader.SavedPosition
 import com.bookie.app.domain.book.BookRepository
+import com.bookie.app.domain.common.DataError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -16,7 +17,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.io.IOException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -72,10 +72,9 @@ internal class ReaderViewModel(
                     UiState.Ready(book)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: IOException) {
+                } catch (_: DataError.Network) {
                     UiState.Error("인터넷 연결을 확인해 주세요")
                 } catch (_: Exception) {
-                    // 예외 메시지에 서명 URL 이 들어갈 수 있어 화면에 그대로 보이지 않는다.
                     UiState.Error("잠시 뒤 다시 시도해 주세요")
                 }
         }

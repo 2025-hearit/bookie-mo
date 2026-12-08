@@ -2,9 +2,13 @@ package com.bookie.app.data.book
 
 import com.bookie.app.data.auth.AuthApi
 import com.bookie.app.data.auth.AuthSession
+import com.bookie.app.data.auth.DevAuthenticator
+import com.bookie.app.data.auth.SettingsTokenStore
+import com.bookie.app.data.network.ApiConfig
 import com.bookie.app.data.network.apiHttpClient
 import com.bookie.app.data.network.plainHttpClient
 import com.bookie.app.domain.book.Book
+import com.bookie.app.domain.common.DataError
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -31,7 +35,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class RemoteBookRepositoryTest {
+class DefaultBookRepositoryTest {
     /** 로그인, 책, 장 파일을 흉내 내는 서버 */
     private class FakeServer {
         val requests = mutableListOf<String>()
@@ -42,6 +46,7 @@ class RemoteBookRepositoryTest {
         var expiredUrls = 0
         var corrupted = false
         var lockedChapter: Int? = null
+        var bookStatus: HttpStatusCode? = null
         var chapters = mutableMapOf(1 to chapter(1, "a"), 2 to chapter(2, "a"))
         private var tokenCount = 0
 
@@ -76,6 +81,8 @@ class RemoteBookRepositoryTest {
                 path.endsWith("/characters") ->
                     json("""{"characters":[{"id":"mina","name":"미나","in_scene":true,"card":"."}]}""")
 
+                bookStatus != null -> respond("", bookStatus!!)
+
                 else -> json(book())
             }
         }
@@ -108,18 +115,20 @@ class RemoteBookRepositoryTest {
     private val fileSystem = FakeFileSystem()
     private val repository = newRepository()
 
-    private fun newRepository(): RemoteBookRepository {
+    private fun newRepository(): DefaultBookRepository {
         val engine =
             MockEngine(
                 MockEngineConfig().apply {
-                    dispatcher = this@RemoteBookRepositoryTest.dispatcher
+                    dispatcher = this@DefaultBookRepositoryTest.dispatcher
                     addHandler { request -> with(server) { handle(request) } }
                 },
             )
-        val plain = plainHttpClient(engine)
-        val session = AuthSession(AuthApi(plain), settings)
-        return RemoteBookRepository(
-            api = BookApi(apiHttpClient(session, engine), plain),
+        val config = ApiConfig(baseUrl = "https://api.test/", devUserName = "dev")
+        val plain = plainHttpClient(config, engine)
+        val authApi = AuthApi(plain)
+        val session = AuthSession(authApi, DevAuthenticator(authApi, config), SettingsTokenStore(settings))
+        return DefaultBookRepository(
+            api = BookApi(apiHttpClient(config, session, engine), plain),
             cache = BookCache(fileSystem, "/cache".toPath()),
             dispatcher = dispatcher,
         )
@@ -166,7 +175,7 @@ class RemoteBookRepositoryTest {
     @Test
     fun `sha256이 다르면 저장하지 않고 실패한다`() = runTest {
         server.corrupted = true
-        assertFailsWith<IllegalStateException> { repository.openBook("tale") }
+        assertFailsWith<DataError.InvalidData> { repository.openBook("tale") }
         assertNull(fileSystem.listOrNull("/cache/books/tale/chapters".toPath()))
     }
 
@@ -180,7 +189,7 @@ class RemoteBookRepositoryTest {
     @Test
     fun `오프라인이고 저장해 둔 책도 없으면 실패한다`() = runTest {
         server.offline = true
-        assertFailsWith<IOException> { repository.openBook("tale") }
+        assertFailsWith<DataError.Network> { repository.openBook("tale") }
     }
 
     @Test
@@ -195,6 +204,27 @@ class RemoteBookRepositoryTest {
         server.expiredUrls = 1
         assertEquals(listOf("1장 a", "2장 a"), repository.openBook("tale").firstSentences())
         assertEquals(2, server.requests.count { it == "GET /v1/books/tale" })
+    }
+
+    @Test
+    fun `목록 요청이 403이면 다시 받지 않고 Http 오류로 실패한다`() = runTest {
+        server.bookStatus = HttpStatusCode.Forbidden
+        val error = assertFailsWith<DataError.Http> { repository.openBook("tale") }
+        assertEquals(403, error.status)
+        assertEquals(1, server.requests.count { it == "GET /v1/books/tale" })
+    }
+
+    @Test
+    fun `서버 오류이고 저장해 둔 책도 없으면 Http 오류로 실패한다`() = runTest {
+        server.bookStatus = HttpStatusCode.InternalServerError
+        assertEquals(500, assertFailsWith<DataError.Http> { repository.openBook("tale") }.status)
+    }
+
+    @Test
+    fun `서버 오류여도 저장해 둔 책이 있으면 준다`() = runTest {
+        repository.openBook("tale")
+        server.bookStatus = HttpStatusCode.ServiceUnavailable
+        assertEquals(listOf("1장 a", "2장 a"), newRepository().openBook("tale").firstSentences())
     }
 
     @Test

@@ -1,7 +1,7 @@
 package com.bookie.app.di
 
 import com.bookie.app.data.book.BookCache
-import com.bookie.app.data.book.RemoteBookRepository
+import com.bookie.app.data.book.DefaultBookRepository
 import com.bookie.app.data.platform.cacheDirectory
 import com.bookie.app.data.reader.SettingsReaderPreferences
 import com.bookie.app.domain.book.BookRepository
@@ -18,6 +18,6 @@ internal val dataModule =
     module {
         single<Settings> { Settings() }
         single { BookCache(FileSystem.SYSTEM, cacheDirectory) }
-        single<BookRepository> { RemoteBookRepository(get(), get(), Dispatchers.IO) }
+        single<BookRepository> { DefaultBookRepository(get(), get(), Dispatchers.IO) }
         single<ReaderPreferences> { SettingsReaderPreferences(get()) }
     }

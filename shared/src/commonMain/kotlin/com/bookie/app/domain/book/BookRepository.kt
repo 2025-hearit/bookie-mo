@@ -1,5 +1,6 @@
 package com.bookie.app.domain.book
 
+/** 모든 함수는 실패하면 [com.bookie.app.domain.common.DataError] 를 던진다. */
 interface BookRepository {
     /** 지금 판의 책. 서버에 닿지 않으면 저장해 둔 책을 준다. */
     suspend fun openBook(bookId: String): Book
