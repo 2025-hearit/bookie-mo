@@ -1,59 +1,100 @@
 package com.bookie.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeContentPadding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import com.bookie.app.presentation.reader.ReaderPalette
-import com.bookie.app.presentation.reader.ReaderViewModel
-import com.bookie.app.presentation.reader.ui.ReaderScreen
-import com.bookie.app.presentation.common.SystemBarsAppearance
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.parameter.parametersOf
+import androidx.compose.ui.tooling.preview.Preview
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.compose_multiplatform
+import bookie.shared.generated.resources.open_conversation
+import bookie.shared.generated.resources.open_reader
+import com.bookie.app.data.conversation.SampleConversationRepository
+import com.bookie.app.data.platform.getPlatform
+import com.bookie.app.domain.greeting.sayHello
+import com.bookie.app.presentation.conversation.ConversationScreen
+import com.bookie.app.presentation.reader.ReaderRoute
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
-/** 서재 화면이 생기기 전까지 바로 여는 책 */
+/** 서재 화면이 생기기 전까지 `책 읽기` 로 여는 책 */
 private const val BOOK_ID = "demian"
 
-/** Android(MainActivity)와 iOS(MainViewController)가 같이 띄우는 첫 화면. 지금은 바로 리더를 연다. */
 @Composable
-fun App() {
+fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
     MaterialTheme {
-        val vm = koinViewModel<ReaderViewModel> { parametersOf(BOOK_ID) }
-        val state by vm.state.collectAsState()
-        val settings by vm.settings.collectAsState()
-        val palette = ReaderPalette.of(settings.dark)
+        var showContent by remember { mutableStateOf(false) }
+        var showConversations by rememberSaveable { mutableStateOf(false) }
+        var showReader by rememberSaveable { mutableStateOf(false) }
+        val returnHome: () -> Unit = {
+            showConversations = false
+            showReader = false
+        }
+        systemBackHandler(showConversations || showReader, returnHome)
 
-        SystemBarsAppearance(dark = settings.dark)
+        if (showReader) {
+            ReaderRoute(
+                bookId = BOOK_ID,
+                onBack = returnHome,
+            )
+            return@MaterialTheme
+        }
 
-        when (val s = state) {
-            ReaderViewModel.UiState.Loading -> Box(
-                Modifier.fillMaxSize().background(palette.background),
-                contentAlignment = Alignment.Center,
-            ) { CircularProgressIndicator(color = palette.text) }
+        if (showConversations) {
+            ConversationScreen(
+                repository = SampleConversationRepository,
+                onHome = returnHome,
+            )
+            return@MaterialTheme
+        }
 
-            is ReaderViewModel.UiState.Error -> Box(
-                Modifier.fillMaxSize().background(palette.background).padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("책을 열 수 없어요\n${s.message}", color = palette.text, textAlign = TextAlign.Center)
-                    TextButton(onClick = vm::load) { Text("다시 시도", color = palette.selectionTint) }
+        Column(
+            modifier =
+                Modifier
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .safeContentPadding()
+                    .fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Button(onClick = { showContent = !showContent }) {
+                Text("Click me!")
+            }
+            Button(onClick = { showConversations = true }) {
+                Text(stringResource(Res.string.open_conversation))
+            }
+            Button(onClick = { showReader = true }) {
+                Text(stringResource(Res.string.open_reader))
+            }
+            AnimatedVisibility(showContent) {
+                val greeting = remember { sayHello(getPlatform().name) }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Image(painterResource(Res.drawable.compose_multiplatform), null)
+                    Text("Compose: $greeting")
                 }
             }
-
-            is ReaderViewModel.UiState.Ready -> ReaderScreen(vm = vm, book = s.book)
         }
     }
+}
+
+@Preview
+@Composable
+private fun AppPreview() {
+    App()
 }

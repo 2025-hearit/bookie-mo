@@ -26,6 +26,14 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 - Android tests: `./gradlew :shared:testAndroidHostTest`
 - iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
 
+### 코드 리뷰 (Claude)
+
+- develop/main 대상 PR을 열거나 푸시하면 자동으로 리뷰가 달립니다 (Kotlin·Gradle·Swift 등 변경 시)
+- 다시 받기: PR에 `@claude review` 코멘트
+- 건너뛰기: PR 제목이나 본문에 `/skip-review`, 또는 `skip-review` 라벨 (본문에 설명으로 적어도 건너뜁니다)
+- 로컬: Claude Code에서 `/kmp-review`
+- 자세한 내용: [kmp-review README](./.claude/skills/kmp-review/README.md)
+
 ---
 
 Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
