@@ -3,6 +3,7 @@ package com.bookie.app.presentation.conversation
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +74,7 @@ import bookie.shared.generated.resources.tab_library
 import bookie.shared.generated.resources.tab_sentences
 import bookie.shared.generated.resources.unbounded_bold
 import com.bookie.app.domain.conversation.ConversationCharacter
+import com.bookie.app.presentation.account.LocalOpenAccount
 import com.bookie.app.presentation.common.noRippleSelectable
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.DrawableResource
@@ -88,6 +90,7 @@ internal fun ConversationHeader(darkTheme: Boolean) {
     val colors = MaterialTheme.colorScheme
     val wordmarkFont = FontFamily(Font(Res.font.unbounded_bold, FontWeight.Bold))
     val settingsLabel = stringResource(Res.string.settings)
+    val openAccount = LocalOpenAccount.current
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -120,12 +123,22 @@ internal fun ConversationHeader(darkTheme: Boolean) {
             modifier =
                 Modifier
                     .size(36.dp)
+                    .clip(CircleShape)
                     .background(colors.surface, CircleShape)
-                    .semantics {
-                        contentDescription = settingsLabel
-                        role = Role.Button
-                        disabled()
-                    },
+                    .then(
+                        if (openAccount != null) {
+                            Modifier
+                                .clickable(role = Role.Button, onClick = openAccount)
+                                .semantics { contentDescription = settingsLabel }
+                        } else {
+                            // 로그인 없이 그릴 때(iOS, 프리뷰)는 아직 열 화면이 없다.
+                            Modifier.semantics {
+                                contentDescription = settingsLabel
+                                role = Role.Button
+                                disabled()
+                            }
+                        },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
