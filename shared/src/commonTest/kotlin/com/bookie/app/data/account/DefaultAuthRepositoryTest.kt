@@ -222,6 +222,24 @@ class DefaultAuthRepositoryTest {
             assertTrue(requests.isEmpty())
         }
 
+    @Test
+    fun unreadableStorageStartsSignedOut() =
+        runTest {
+            val broken =
+                object : TokenStorage {
+                    override suspend fun read(): StoredSession = throw IllegalStateException("keystore")
+
+                    override suspend fun write(session: StoredSession) = Unit
+
+                    override suspend fun clear() = Unit
+                }
+            val repository = repository(broken) { respondError(HttpStatusCode.NotFound) }
+
+            repository.restore()
+
+            assertEquals(AuthState.SignedOut(), repository.authState.value)
+        }
+
     private fun MockRequestHandleScope.json(body: String) =
         respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
 

@@ -43,6 +43,7 @@ import bookie.shared.generated.resources.account_load_error
 import bookie.shared.generated.resources.account_logging_out
 import bookie.shared.generated.resources.account_logout
 import bookie.shared.generated.resources.account_name_unknown
+import bookie.shared.generated.resources.account_provider_dev
 import bookie.shared.generated.resources.account_provider_format
 import bookie.shared.generated.resources.account_retry
 import bookie.shared.generated.resources.account_title
@@ -156,8 +157,18 @@ private fun AccountScreenContent(
                     Text(text = it, color = colors.onSurfaceVariant, fontSize = 14.sp)
                 }
                 account?.providers?.firstOrNull()?.let { provider ->
+                    val label =
+                        if (provider.equals(
+                                "dev",
+                                ignoreCase = true,
+                            )
+                        ) {
+                            stringResource(Res.string.account_provider_dev)
+                        } else {
+                            provider.providerLabel()
+                        }
                     Text(
-                        text = stringResource(Res.string.account_provider_format, provider.providerLabel()),
+                        text = stringResource(Res.string.account_provider_format, label),
                         color = colors.outline,
                         fontSize = 13.sp,
                     )
@@ -215,12 +226,11 @@ private fun AccountScreenContent(
     }
 }
 
-/** 서버의 공급자 이름(`google`, `apple`, `dev`)을 화면에 쓰는 이름으로 */
+/** 서버의 공급자 이름(`google`, `apple`)을 고유명사로. `dev` 는 문자열 리소스를 쓴다. */
 private fun String.providerLabel(): String =
     when (lowercase()) {
         "google" -> "Google"
         "apple" -> "Apple"
-        "dev" -> "개발용 계정"
         else -> this
     }
 

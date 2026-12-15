@@ -18,6 +18,7 @@
     <string name="account_back">뒤로</string>
     <string name="account_name_unknown">이름 없음</string>
     <string name="account_provider_format">로그인 방법: %1$s</string>
+    <string name="account_provider_dev">개발용 계정</string>
     <string name="account_load_error">계정 정보를 새로 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.</string>
     <string name="account_retry">다시 불러오기</string>
     <string name="account_logout">로그아웃</string>

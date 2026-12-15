@@ -42,15 +42,25 @@ internal class EncryptedTokenStorage(
     /** Keystore 작업이 느려 처음 쓸 때 IO 스레드에서 만든다. */
     private val dataStore: DataStore<StoredAuth> by lazy { createDataStore() }
 
-    override suspend fun read(): StoredSession? = withContext(Dispatchers.IO) { dataStore.data.first().session }
+    override suspend fun read(): StoredSession? = io { dataStore.data.first().session }
 
     override suspend fun write(session: StoredSession) {
-        withContext(Dispatchers.IO) { dataStore.updateData { StoredAuth(session) } }
+        io { dataStore.updateData { StoredAuth(session) } }
     }
 
     override suspend fun clear() {
-        withContext(Dispatchers.IO) { dataStore.updateData { StoredAuth() } }
+        io { dataStore.updateData { StoredAuth() } }
     }
+
+    /** Keystore·Tink 실패는 [IllegalStateException] 으로 바꿔, 저장소 쪽에서 [com.bookie.app.domain.auth.AuthError] 로 다루게 한다. */
+    private suspend fun <T> io(block: suspend () -> T): T =
+        withContext(Dispatchers.IO) {
+            try {
+                block()
+            } catch (e: GeneralSecurityException) {
+                throw IllegalStateException("토큰 저장소를 열 수 없음", e)
+            }
+        }
 
     private fun createDataStore(): DataStore<StoredAuth> =
         DataStoreFactory.create(

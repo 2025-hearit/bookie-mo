@@ -43,7 +43,15 @@ internal class DefaultAuthRepository(
     val authorizedClient: HttpClient by lazy { createAuthorizedClient(this) }
 
     override suspend fun restore() {
-        val session = lock.withLock { storage.read() }
+        val session =
+            try {
+                lock.withLock { storage.read() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 저장소를 열 수 없으면(Keystore 실패 등) 앱이 멈추지 않게 로그아웃 상태로 시작한다.
+                null
+            }
         state.value = session?.let { AuthState.SignedIn(it.user?.toAccount()) } ?: AuthState.SignedOut()
     }
 
