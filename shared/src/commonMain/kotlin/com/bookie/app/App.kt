@@ -22,20 +22,37 @@ import androidx.compose.ui.tooling.preview.Preview
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.compose_multiplatform
 import bookie.shared.generated.resources.open_conversation
+import bookie.shared.generated.resources.open_reader
 import com.bookie.app.data.conversation.SampleConversationRepository
 import com.bookie.app.data.platform.getPlatform
 import com.bookie.app.domain.greeting.sayHello
 import com.bookie.app.presentation.conversation.ConversationScreen
+import com.bookie.app.presentation.reader.ReaderRoute
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+/** 서재 화면이 생기기 전까지 `책 읽기` 로 여는 책 */
+private const val BOOK_ID = "demian"
 
 @Composable
 fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
     MaterialTheme {
         var showContent by remember { mutableStateOf(false) }
         var showConversations by rememberSaveable { mutableStateOf(false) }
-        val returnHome: () -> Unit = { showConversations = false }
-        systemBackHandler(showConversations, returnHome)
+        var showReader by rememberSaveable { mutableStateOf(false) }
+        val returnHome: () -> Unit = {
+            showConversations = false
+            showReader = false
+        }
+        systemBackHandler(showConversations || showReader, returnHome)
+
+        if (showReader) {
+            ReaderRoute(
+                bookId = BOOK_ID,
+                onBack = returnHome,
+            )
+            return@MaterialTheme
+        }
 
         if (showConversations) {
             ConversationScreen(
@@ -58,6 +75,9 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
             }
             Button(onClick = { showConversations = true }) {
                 Text(stringResource(Res.string.open_conversation))
+            }
+            Button(onClick = { showReader = true }) {
+                Text(stringResource(Res.string.open_reader))
             }
             AnimatedVisibility(showContent) {
                 val greeting = remember { sayHello(getPlatform().name) }
