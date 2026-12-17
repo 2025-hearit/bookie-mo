@@ -54,4 +54,9 @@
     <string name="reader_search_count">%1$d건</string>
     <string name="reader_search_count_max">%1$d건 이상</string>
     <string name="reader_search_empty">찾는 단어가 없어요</string>
+
+    <string name="reader_toc_current">읽는 중</string>
+    <string name="reader_toc_done">다 읽음</string>
+    <string name="reader_filter_all">전체</string>
+    <string name="reader_annotations_filter_empty">이 조건에 맞는 문장이 없어요</string>
 </resources>

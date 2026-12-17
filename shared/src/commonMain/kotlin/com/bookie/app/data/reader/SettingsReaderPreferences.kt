@@ -2,18 +2,19 @@ package com.bookie.app.data.reader
 
 import com.bookie.app.domain.reader.ReaderPreferences
 import com.bookie.app.domain.reader.ReaderSettings
+import com.bookie.app.domain.reader.SavedAnnotation
 import com.bookie.app.domain.reader.SavedPosition
 import com.russhwolf.settings.Settings
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
- * 테마와 보기 설정, 마지막 읽은 위치, 책갈피를 저장한다.
+ * 테마와 보기 설정, 마지막 읽은 위치, 책갈피, 좋아요·메모를 저장한다.
  *
  * [Settings] 는 Android 에서는 SharedPreferences, iOS 에서는 NSUserDefaults 를 쓴다.
- * 좋아요·메모는 원본과 같이 메모리에만 둔다.
  */
 internal class SettingsReaderPreferences(private val settings: Settings) : ReaderPreferences {
 
@@ -44,28 +45,43 @@ internal class SettingsReaderPreferences(private val settings: Settings) : Reade
         settings.putInt(offsetKey(bookId), value.offset)
     }
 
-    override fun loadBookmarks(bookId: String): List<SavedPosition> {
-        val raw = settings.getStringOrNull(bookmarksKey(bookId)) ?: return emptyList()
+    override fun loadBookmarks(bookId: String): List<SavedPosition> =
+        readList(bookmarksKey(bookId), BookmarkListSerializer).map { SavedPosition(it.paragraph, it.offset) }
+
+    override fun saveBookmarks(bookId: String, value: List<SavedPosition>) =
+        writeList(bookmarksKey(bookId), BookmarkListSerializer, value.map { StoredBookmark(it.paragraphId, it.offset) })
+
+    override fun loadAnnotations(bookId: String): List<SavedAnnotation> =
+        readList(annotationsKey(bookId), AnnotationListSerializer).map {
+            SavedAnnotation(it.id, it.paragraph, it.text, it.liked, it.memo)
+        }
+
+    override fun saveAnnotations(bookId: String, value: List<SavedAnnotation>) =
+        writeList(
+            annotationsKey(bookId),
+            AnnotationListSerializer,
+            value.map { StoredAnnotation(it.id, it.paragraphId, it.text, it.liked, it.memo) },
+        )
+
+    /** 형식이 바뀌었거나 깨졌으면 빈 목록으로 시작한다. 읽기를 막지 않는다. */
+    private fun <T> readList(key: String, serializer: KSerializer<List<T>>): List<T> {
+        val raw = settings.getStringOrNull(key) ?: return emptyList()
         return try {
-            Json.decodeFromString(BookmarkListSerializer, raw).map { SavedPosition(it.paragraph, it.offset) }
+            Json.decodeFromString(serializer, raw)
         } catch (_: SerializationException) {
-            // 형식이 바뀌었거나 깨졌으면 책갈피 없이 시작한다. 읽기를 막지 않는다.
             emptyList()
         } catch (_: IllegalArgumentException) {
             emptyList()
         }
     }
 
-    override fun saveBookmarks(bookId: String, value: List<SavedPosition>) {
-        if (value.isEmpty()) {
-            settings.remove(bookmarksKey(bookId))
-            return
-        }
-        val stored = value.map { StoredBookmark(it.paragraphId, it.offset) }
-        settings.putString(bookmarksKey(bookId), Json.encodeToString(BookmarkListSerializer, stored))
+    private fun <T> writeList(key: String, serializer: KSerializer<List<T>>, value: List<T>) {
+        if (value.isEmpty()) settings.remove(key) else settings.putString(key, Json.encodeToString(serializer, value))
     }
 
     private fun bookmarksKey(bookId: String) = "reader.bookmarks.$bookId"
+
+    private fun annotationsKey(bookId: String) = "reader.annotations.$bookId"
 
     private fun paragraphKey(bookId: String) = "reader.position.$bookId.paragraph"
 
@@ -74,8 +90,18 @@ internal class SettingsReaderPreferences(private val settings: Settings) : Reade
     @Serializable
     private data class StoredBookmark(val paragraph: String, val offset: Int)
 
+    @Serializable
+    private data class StoredAnnotation(
+        val id: String,
+        val paragraph: String,
+        val text: String,
+        val liked: Boolean = false,
+        val memo: String? = null,
+    )
+
     private companion object {
         val BookmarkListSerializer = ListSerializer(StoredBookmark.serializer())
+        val AnnotationListSerializer = ListSerializer(StoredAnnotation.serializer())
         const val KEY_DARK = "reader.dark"
         const val KEY_FONT_SCALE = "reader.fontScale"
         const val KEY_LINE_HEIGHT = "reader.lineHeight"

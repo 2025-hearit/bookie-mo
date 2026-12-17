@@ -107,4 +107,24 @@ class ReadingToolsTest {
         assertTrue(!end.isWithin(start, end))
         assertTrue(ReadingPosition(1, 0, 0).isWithin(start, null))
     }
+
+    @Test
+    fun `내 문장은 책 순서로 보여 주고 좋아요·메모로 거른다`() {
+        val notes =
+            listOf(
+                Annotation("a", "c2-p001", "셋", memo = "메모"),
+                Annotation("b", "c1-p002", "둘", liked = true),
+                Annotation("c", "c1-p001", "하나", liked = true, memo = "또"),
+            )
+        assertEquals(listOf("c", "b", "a"), notes.inBookOrder(book, AnnotationFilter.All).map { it.first.id })
+        assertEquals(listOf("c", "b"), notes.inBookOrder(book, AnnotationFilter.Liked).map { it.first.id })
+        assertEquals(listOf("c", "a"), notes.inBookOrder(book, AnnotationFilter.Memo).map { it.first.id })
+    }
+
+    @Test
+    fun `목차의 장 상태`() {
+        assertEquals(ChapterState.Done, chapterState(0, current = 1))
+        assertEquals(ChapterState.Current, chapterState(1, current = 1))
+        assertEquals(ChapterState.Ahead, chapterState(2, current = 1))
+    }
 }

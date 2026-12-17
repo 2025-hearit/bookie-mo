@@ -66,6 +66,9 @@ internal sealed interface ReaderIntent {
     data class ToggleBookmark(val start: ReadingPosition, val end: ReadingPosition?) : ReaderIntent
 
     data class RemoveBookmark(val bookmark: SavedPosition) : ReaderIntent
+
+    /** 리더를 떠난다. 아직 못 올린 읽던 위치를 화면이 닫혀도 끝까지 올린다. */
+    data object Leave : ReaderIntent
 }
 
 /** 한 번만 처리할 일 */

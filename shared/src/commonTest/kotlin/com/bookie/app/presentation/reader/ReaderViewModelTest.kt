@@ -9,6 +9,7 @@ import com.bookie.app.domain.book.Sentence
 import com.bookie.app.domain.common.DataError
 import com.bookie.app.domain.reader.ReaderPreferences
 import com.bookie.app.domain.reader.ReaderSettings
+import com.bookie.app.domain.reader.SavedAnnotation
 import com.bookie.app.domain.reader.SavedPosition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,6 +66,7 @@ class ReaderViewModelTest {
         var settings = ReaderSettings()
         val positions = mutableMapOf<String, SavedPosition>()
         val bookmarks = mutableMapOf<String, List<SavedPosition>>()
+        val annotations = mutableMapOf<String, List<SavedAnnotation>>()
 
         override fun loadSettings() = settings
 
@@ -89,6 +91,15 @@ class ReaderViewModelTest {
         ) {
             bookmarks[bookId] = value
         }
+
+        override fun loadAnnotations(bookId: String) = annotations[bookId].orEmpty()
+
+        override fun saveAnnotations(
+            bookId: String,
+            value: List<SavedAnnotation>,
+        ) {
+            annotations[bookId] = value
+        }
     }
 
     private val dispatcher = StandardTestDispatcher()
@@ -101,7 +112,7 @@ class ReaderViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.newViewModel(): ReaderViewModel = ReaderViewModel("tale", repository, preferences).also { advanceUntilIdle() }
+    private fun TestScope.newViewModel(): ReaderViewModel = ReaderViewModel("tale", repository, preferences, appScope = this).also { advanceUntilIdle() }
 
     private fun ReaderViewModel.book() = (state.value.content as ReaderContent.Ready).book
 
@@ -261,5 +272,54 @@ class ReaderViewModelTest {
         val vm = newViewModel()
         assertEquals(0, vm.state.value.progress?.percent)
         assertNull(ReaderUiState().progress)
+    }
+
+    @Test
+    fun `좋아요와 메모를 기기에 저장하고 다시 열면 불러온다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "하나."))
+        vm.onIntent(ReaderIntent.SaveMemo("c1-p002", "둘.", "  기억할 문장  "))
+
+        val saved = preferences.annotations["tale"].orEmpty()
+        assertEquals(listOf("c1-p001" to true, "c1-p002" to false), saved.map { it.paragraphId to it.liked })
+        assertEquals("기억할 문장", saved.last().memo)
+
+        val reopened = newViewModel()
+        assertEquals(vm.state.value.annotations, reopened.state.value.annotations)
+    }
+
+    @Test
+    fun `좋아요를 지우면 저장된 것도 지운다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "하나."))
+        val id = vm.state.value.annotations.single().id
+        vm.onIntent(ReaderIntent.DeleteAnnotation(id))
+        assertEquals(emptyList(), preferences.annotations["tale"])
+    }
+
+    @Test
+    fun `나가면 디바운스를 기다리지 않고 남은 위치를 올린다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.ChangeVisibleParagraphs("c1-p002", "c1-p002"))
+        advanceTimeBy(100)
+        assertTrue(repository.uploads.isEmpty())
+
+        vm.onIntent(ReaderIntent.Leave)
+        advanceTimeBy(1)
+        assertEquals(listOf("c1-p002" to "c1-p002"), repository.uploads)
+
+        // 디바운스 업로드는 취소돼서 두 번 올리지 않는다.
+        advanceUntilIdle()
+        assertEquals(1, repository.uploads.size)
+    }
+
+    @Test
+    fun `이미 올린 위치면 나갈 때 다시 올리지 않는다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.ChangeVisibleParagraphs("c1-p002", "c1-p002"))
+        advanceUntilIdle()
+        vm.onIntent(ReaderIntent.Leave)
+        advanceUntilIdle()
+        assertEquals(1, repository.uploads.size)
     }
 }

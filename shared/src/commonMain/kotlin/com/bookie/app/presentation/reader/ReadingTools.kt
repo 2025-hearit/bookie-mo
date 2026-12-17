@@ -116,3 +116,33 @@ fun ReadingPosition.isWithin(
     start: ReadingPosition,
     end: ReadingPosition?,
 ): Boolean = this >= start && (end == null || this < end)
+
+/** 「내 문장」 목록의 필터 */
+enum class AnnotationFilter { All, Liked, Memo }
+
+/** 「내 문장」 목록: [filter] 에 맞는 것만 책 순서로, 각자의 위치와 함께. */
+fun List<Annotation>.inBookOrder(
+    book: ReaderBook,
+    filter: AnnotationFilter,
+): List<Pair<Annotation, ReadingPosition>> =
+    filter {
+        when (filter) {
+            AnnotationFilter.All -> true
+            AnnotationFilter.Liked -> it.liked
+            AnnotationFilter.Memo -> !it.memo.isNullOrBlank()
+        }
+    }.map { it to book.positionOf(it.paragraphId) }
+        .sortedBy { it.second }
+
+/** 목차에서 장의 상태: 지나온 장, 읽는 중인 장, 아직 안 읽은 장 */
+enum class ChapterState { Done, Current, Ahead }
+
+fun chapterState(
+    chapter: Int,
+    current: Int,
+): ChapterState =
+    when {
+        chapter < current -> ChapterState.Done
+        chapter == current -> ChapterState.Current
+        else -> ChapterState.Ahead
+    }

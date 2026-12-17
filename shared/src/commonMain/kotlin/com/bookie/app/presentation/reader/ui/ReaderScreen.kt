@@ -2,6 +2,10 @@ package com.bookie.app.presentation.reader.ui
 
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.reader_tab_bookmarks
+import bookie.shared.generated.resources.reader_filter_all
+import bookie.shared.generated.resources.reader_annotations_filter_empty
+import bookie.shared.generated.resources.reader_like
+import bookie.shared.generated.resources.reader_memo
 import bookie.shared.generated.resources.reader_annotations_empty
 import bookie.shared.generated.resources.reader_delete
 import bookie.shared.generated.resources.reader_font_size
@@ -18,6 +22,7 @@ import bookie.shared.generated.resources.reader_character_chat_unavailable
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -106,6 +111,8 @@ import com.bookie.app.presentation.reader.ReaderBlock
 import com.bookie.app.presentation.reader.ReaderBook
 import com.bookie.app.presentation.reader.ReadingProgress
 import com.bookie.app.presentation.reader.isWithin
+import com.bookie.app.presentation.reader.AnnotationFilter
+import com.bookie.app.presentation.reader.inBookOrder
 import com.bookie.app.domain.reader.SavedPosition
 import com.bookie.app.presentation.reader.layout.*
 import kotlinx.coroutines.Dispatchers
@@ -293,6 +300,7 @@ internal fun ReaderScreen(
             settings = settings,
             annotations = annotations,
             bookmarks = bookmarks,
+            currentChapter = currentPosition().chapter,
             palette = palette,
             onChange = { onIntent(ReaderIntent.ChangeSettings(it)) },
             onOpen = goTo,
@@ -628,6 +636,8 @@ private fun CustomSettingsSheet(
     settings: ReaderSettings,
     annotations: List<Annotation>,
     bookmarks: List<SavedPosition>,
+    /** 목차에서 강조할 지금 장 */
+    currentChapter: Int,
     palette: ReaderPalette,
     onChange: (ReaderSettings) -> Unit,
     onOpen: (ReadingPosition) -> Unit,
@@ -703,20 +713,7 @@ private fun CustomSettingsSheet(
                     }
                 }
 
-                1 -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    itemsIndexed(book.chapters) { _, chapter ->
-                        Text(
-                            chapter.title,
-                            color = palette.text,
-                            fontSize = 14.sp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpen(ReadingPosition(chapter.index)) }
-                                .padding(vertical = 14.dp),
-                        )
-                        HorizontalDivider(color = palette.divider)
-                    }
-                }
+                1 -> TableOfContents(book, currentChapter, palette, onOpen)
 
                 2 -> if (annotations.isEmpty()) {
                     Text(
@@ -726,9 +723,29 @@ private fun CustomSettingsSheet(
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
                 } else {
+                    var filter by rememberSaveable { mutableStateOf(AnnotationFilter.All) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+                        AnnotationFilter.entries.forEach { f ->
+                            val label =
+                                when (f) {
+                                    AnnotationFilter.All -> Res.string.reader_filter_all
+                                    AnnotationFilter.Liked -> Res.string.reader_like
+                                    AnnotationFilter.Memo -> Res.string.reader_memo
+                                }
+                            ThemeChip(stringResource(label), filter == f, palette) { filter = f }
+                        }
+                    }
+                    val rows = remember(annotations, book, filter) { annotations.inBookOrder(book, filter) }
+                    if (rows.isEmpty()) {
+                        Text(
+                            stringResource(Res.string.reader_annotations_filter_empty),
+                            color = palette.subText,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(vertical = 24.dp),
+                        )
+                    }
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                        itemsIndexed(annotations, key = { _, a -> a.id }) { _, a ->
-                            val position = book.positionOf(a.paragraphId)
+                        itemsIndexed(rows, key = { _, (a, _) -> a.id }) { _, (a, position) ->
                             AnnotationRow(
                                 annotation = a,
                                 chapterTitle = book.chapters[position.chapter].title,

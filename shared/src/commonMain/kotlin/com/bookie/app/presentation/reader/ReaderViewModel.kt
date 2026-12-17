@@ -7,7 +7,9 @@ import com.bookie.app.domain.reader.ReaderPreferences
 import com.bookie.app.domain.reader.ReaderSettings
 import com.bookie.app.domain.reader.SavedPosition
 import com.bookie.app.presentation.common.mvi.MviViewModel
+import com.bookie.app.domain.reader.SavedAnnotation
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -21,8 +23,14 @@ internal class ReaderViewModel(
     private val bookId: String,
     private val repository: BookRepository,
     private val preferences: ReaderPreferences,
+    /** 화면이 닫혀도 끝내야 하는 업로드에 쓴다. */
+    private val appScope: CoroutineScope,
 ) : MviViewModel<ReaderUiState, ReaderIntent, ReaderEffect>(
-        ReaderUiState(settings = preferences.loadSettings(), bookmarks = preferences.loadBookmarks(bookId)),
+        ReaderUiState(
+            settings = preferences.loadSettings(),
+            bookmarks = preferences.loadBookmarks(bookId),
+            annotations = preferences.loadAnnotations(bookId).map { it.toUi() },
+        ),
     ) {
     private data class VisibleRange(val first: String, val last: String)
 
@@ -47,12 +55,12 @@ internal class ReaderViewModel(
             ReaderIntent.DismissPopup -> dismissPopup()
             is ReaderIntent.SelectCharacter ->
                 sendEffect(ReaderEffect.CharacterChatUnavailable(intent.character.name))
-            is ReaderIntent.ToggleLike -> setState { copy(annotations = annotations.toggleLike(intent.paragraphId, intent.text)) }
-            is ReaderIntent.SaveMemo ->
-                setState { copy(annotations = annotations.withMemo(intent.paragraphId, intent.text, intent.memo)) }
-            is ReaderIntent.DeleteAnnotation -> setState { copy(annotations = annotations.filterNot { it.id == intent.id }) }
+            is ReaderIntent.ToggleLike -> saveAnnotations(currentState.annotations.toggleLike(intent.paragraphId, intent.text))
+            is ReaderIntent.SaveMemo -> saveAnnotations(currentState.annotations.withMemo(intent.paragraphId, intent.text, intent.memo))
+            is ReaderIntent.DeleteAnnotation -> saveAnnotations(currentState.annotations.filterNot { it.id == intent.id })
             is ReaderIntent.ToggleBookmark -> toggleBookmark(intent.start, intent.end)
             is ReaderIntent.RemoveBookmark -> saveBookmarks(currentState.bookmarks - intent.bookmark)
+            ReaderIntent.Leave -> leave()
         }
     }
 
@@ -105,6 +113,17 @@ internal class ReaderViewModel(
             val mark = book.savedPositionAt(start) ?: return
             saveBookmarks(currentState.bookmarks + mark)
         }
+    }
+
+    private fun saveAnnotations(annotations: List<Annotation>) {
+        setState { copy(annotations = annotations) }
+        preferences.saveAnnotations(bookId, annotations.map { it.toSaved() })
+    }
+
+    /** 디바운스를 기다리지 않고 남은 위치를 바로 올린다. viewModelScope 는 곧 취소되므로 앱 스코프에서 한다. */
+    private fun leave() {
+        uploadJob?.cancel()
+        appScope.launch { uploadProgress() }
     }
 
     private fun saveBookmarks(bookmarks: List<SavedPosition>) {
@@ -199,3 +218,7 @@ internal class ReaderViewModel(
         const val UPLOAD_DELAY_MS = 1_000L
     }
 }
+
+private fun SavedAnnotation.toUi() = Annotation(id, paragraphId, text, liked, memo)
+
+private fun Annotation.toSaved() = SavedAnnotation(id, paragraphId, text, liked, memo)
