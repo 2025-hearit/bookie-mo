@@ -22,7 +22,7 @@ internal class ReaderViewModel(
     private val repository: BookRepository,
     private val preferences: ReaderPreferences,
 ) : MviViewModel<ReaderUiState, ReaderIntent, ReaderEffect>(
-        ReaderUiState(settings = preferences.loadSettings()),
+        ReaderUiState(settings = preferences.loadSettings(), bookmarks = preferences.loadBookmarks(bookId)),
     ) {
     private data class VisibleRange(val first: String, val last: String)
 
@@ -51,6 +51,8 @@ internal class ReaderViewModel(
             is ReaderIntent.SaveMemo ->
                 setState { copy(annotations = annotations.withMemo(intent.paragraphId, intent.text, intent.memo)) }
             is ReaderIntent.DeleteAnnotation -> setState { copy(annotations = annotations.filterNot { it.id == intent.id }) }
+            is ReaderIntent.ToggleBookmark -> toggleBookmark(intent.start, intent.end)
+            is ReaderIntent.RemoveBookmark -> saveBookmarks(currentState.bookmarks - intent.bookmark)
         }
     }
 
@@ -81,10 +83,33 @@ internal class ReaderViewModel(
         if (p == currentState.position) return
         setState { copy(position = p) }
         val book = (currentState.content as? ReaderContent.Ready)?.book ?: return
-        val paragraphId = book.paragraphIdAt(p) ?: return
-        // 장 제목·구분선 위치면 뒤따르는 문단의 처음으로 저장한다.
-        val onParagraph = book.chapters[p.chapter].blocks[p.block].paragraphId != null
-        preferences.savePosition(bookId, SavedPosition(paragraphId, if (onParagraph) p.offset else 0))
+        preferences.savePosition(bookId, book.savedPositionAt(p) ?: return)
+    }
+
+    /** 장 제목·구분선 위치면 뒤따르는 문단의 처음으로 저장한다. */
+    private fun ReaderBook.savedPositionAt(p: ReadingPosition): SavedPosition? {
+        val paragraphId = paragraphIdAt(p) ?: return null
+        val onParagraph = chapters[p.chapter].blocks.getOrNull(p.block)?.paragraphId != null
+        return SavedPosition(paragraphId, if (onParagraph) p.offset else 0)
+    }
+
+    private fun toggleBookmark(
+        start: ReadingPosition,
+        end: ReadingPosition?,
+    ) {
+        val book = (currentState.content as? ReaderContent.Ready)?.book ?: return
+        val here = currentState.bookmarks.filter { book.positionOf(it.paragraphId, it.offset).isWithin(start, end) }
+        if (here.isNotEmpty()) {
+            saveBookmarks(currentState.bookmarks - here.toSet())
+        } else {
+            val mark = book.savedPositionAt(start) ?: return
+            saveBookmarks(currentState.bookmarks + mark)
+        }
+    }
+
+    private fun saveBookmarks(bookmarks: List<SavedPosition>) {
+        setState { copy(bookmarks = bookmarks) }
+        preferences.saveBookmarks(bookId, bookmarks)
     }
 
     private fun changeVisible(range: VisibleRange) {

@@ -38,4 +38,20 @@
     <string name="reader_theme_light">라이트</string>
     <string name="reader_scroll_mode">스크롤 모드</string>
     <string name="reader_annotations_empty">아직 좋아요하거나 메모한 문장이 없어요.\n문장을 꾹 눌러서 좋아요/메모를 남겨보세요.</string>
+
+    <string name="reader_chapter_number">%1$d장</string>
+    <string name="reader_progress">%1$s · %2$d%</string>
+    <string name="reader_chapter_minutes_left">이 장 %1$d분 남음</string>
+    <string name="reader_chapter_almost_done">이 장 곧 끝나요</string>
+
+    <string name="reader_bookmark_add">책갈피 꽂기</string>
+    <string name="reader_bookmark_remove">책갈피 빼기</string>
+    <string name="reader_tab_bookmarks">책갈피 %1$d</string>
+    <string name="reader_bookmarks_empty">아직 꽂은 책갈피가 없어요.\n위쪽 책갈피 버튼으로 지금 페이지를 남겨 보세요.</string>
+
+    <string name="reader_search">책 안에서 찾기</string>
+    <string name="reader_search_hint">찾을 단어</string>
+    <string name="reader_search_count">%1$d건</string>
+    <string name="reader_search_count_max">%1$d건 이상</string>
+    <string name="reader_search_empty">찾는 단어가 없어요</string>
 </resources>
