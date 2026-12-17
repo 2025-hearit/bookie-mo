@@ -31,6 +31,15 @@ data class ReaderBook(
         return ReadingPosition(chapter.index, before?.index ?: 0)
     }
 
+    /** 문장이 시작하는 화면 위치. 문장이 없어졌으면 그 문단 처음. */
+    fun positionOfSentence(paragraphId: String, sentenceId: String): ReadingPosition {
+        val start = paragraph(paragraphId)?.sentences?.firstOrNull { it.id == sentenceId }?.start ?: 0
+        return positionOf(paragraphId, start)
+    }
+
+    fun paragraph(paragraphId: String): ReaderBlock.Paragraph? =
+        chapters.asSequence().flatMap { it.blocks }.filterIsInstance<ReaderBlock.Paragraph>().firstOrNull { it.paragraphId == paragraphId }
+
     /** 화면 위치 → 문단 id. 장 제목·구분선이면 바로 뒤 문단. */
     fun paragraphIdAt(position: ReadingPosition): String? =
         chapters.getOrNull(position.chapter)?.blocks?.drop(position.block)?.firstNotNullOfOrNull { it.paragraphId }

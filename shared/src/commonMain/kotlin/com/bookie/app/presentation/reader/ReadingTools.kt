@@ -56,6 +56,24 @@ fun ReaderBook.progressAt(position: ReadingPosition): ReadingProgress {
     )
 }
 
+/**
+ * 책 전체에서 [fraction](0~1) 만큼 읽은 곳. 진행 바를 끌어 옮길 때 쓴다.
+ * 본문 글자 수로 나누므로 [progressAt] 과 짝이 맞는다.
+ */
+fun ReaderBook.positionAtFraction(fraction: Float): ReadingPosition {
+    val total = chapters.sumOf { it.length() }
+    if (total == 0) return ReadingPosition()
+    var left = (fraction.coerceIn(0f, 1f) * total).toInt().coerceAtMost(total - 1)
+    for (chapter in chapters) {
+        chapter.blocks.forEach { block ->
+            val length = block.readableLength()
+            if (left < length) return positionOf(block.paragraphId ?: return@forEach, left)
+            left -= length
+        }
+    }
+    return ReadingPosition()
+}
+
 /** 본문 문단에서 [query] 를 찾는다. 대소문자는 가리지 않는다. 앞뒤 공백만 있거나 비어 있으면 결과가 없다. */
 fun ReaderBook.search(query: String): List<SearchHit> {
     val needle = query.trim()
@@ -131,7 +149,7 @@ fun List<Annotation>.inBookOrder(
             AnnotationFilter.Liked -> it.liked
             AnnotationFilter.Memo -> !it.memo.isNullOrBlank()
         }
-    }.map { it to book.positionOf(it.paragraphId) }
+    }.map { it to book.positionOfSentence(it.paragraphId, it.sentenceId) }
         .sortedBy { it.second }
 
 /** 목차에서 장의 상태: 지나온 장, 읽는 중인 장, 아직 안 읽은 장 */

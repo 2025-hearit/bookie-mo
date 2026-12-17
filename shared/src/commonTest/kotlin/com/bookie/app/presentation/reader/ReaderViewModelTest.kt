@@ -154,18 +154,46 @@ class ReaderViewModelTest {
     @Test
     fun `좋아요를 두 번 누르면 지워진다`() = runTest(dispatcher) {
         val vm = newViewModel()
-        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "하나."))
+        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "c1-p001-s1", "하나."))
         assertTrue(vm.state.value.annotations.single().liked)
-        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "하나."))
+        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "c1-p001-s1", "하나."))
         assertTrue(vm.state.value.annotations.isEmpty())
+    }
+
+    @Test
+    fun `좋아요는 문장마다 따로 남는다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "c1-p001-s1", "하나."))
+        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "c1-p001-s2", "또 하나."))
+        assertEquals(listOf("c1-p001-s1", "c1-p001-s2"), vm.state.value.annotations.map { it.sentenceId })
+
+        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "c1-p001-s1", "하나."))
+        assertEquals(listOf("또 하나."), vm.state.value.annotations.map { it.text })
+        assertEquals(listOf("c1-p001-s2"), preferences.annotations["tale"].orEmpty().map { it.sentenceId })
+    }
+
+    @Test
+    fun `멀리 이동하면 처음 읽던 곳을 남기고 닫으면 지운다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        val reading = ReadingPosition(0, 2, 0)
+        vm.onIntent(ReaderIntent.MovePosition(reading))
+
+        vm.onIntent(ReaderIntent.MarkReturnPoint)
+        vm.onIntent(ReaderIntent.MovePosition(ReadingPosition(0, 3, 0)))
+        // 한 번 더 옮겨 다녀도 처음 읽던 곳 그대로
+        vm.onIntent(ReaderIntent.MarkReturnPoint)
+        assertEquals(reading, vm.state.value.returnPoint)
+
+        vm.onIntent(ReaderIntent.ClearReturnPoint)
+        assertNull(vm.state.value.returnPoint)
     }
 
     @Test
     fun `빈 메모를 저장하면 메모가 지워진다`() = runTest(dispatcher) {
         val vm = newViewModel()
-        vm.onIntent(ReaderIntent.SaveMemo("c1-p001", "하나.", " 생각 "))
+        vm.onIntent(ReaderIntent.SaveMemo("c1-p001", "c1-p001-s1", "하나.", " 생각 "))
         assertEquals("생각", vm.state.value.annotations.single().memo)
-        vm.onIntent(ReaderIntent.SaveMemo("c1-p001", "하나.", " "))
+        vm.onIntent(ReaderIntent.SaveMemo("c1-p001", "c1-p001-s1", "하나.", " "))
         assertTrue(vm.state.value.annotations.isEmpty())
     }
 
@@ -232,7 +260,7 @@ class ReaderViewModelTest {
                             "첫 장",
                             "r1",
                             listOf(
-                                Paragraph("c1-p001", listOf(Sentence("c1-p001-s1", "하나."))),
+                                Paragraph("c1-p001", listOf(Sentence("c1-p001-s1", "하나."), Sentence("c1-p001-s2", "또 하나."))),
                                 Paragraph("c1-p002", listOf(Sentence("c1-p002-s1", "둘."))),
                             ),
                         ),
@@ -277,8 +305,8 @@ class ReaderViewModelTest {
     @Test
     fun `좋아요와 메모를 기기에 저장하고 다시 열면 불러온다`() = runTest(dispatcher) {
         val vm = newViewModel()
-        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "하나."))
-        vm.onIntent(ReaderIntent.SaveMemo("c1-p002", "둘.", "  기억할 문장  "))
+        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "c1-p001-s1", "하나."))
+        vm.onIntent(ReaderIntent.SaveMemo("c1-p002", "c1-p002-s1", "둘.", "  기억할 문장  "))
 
         val saved = preferences.annotations["tale"].orEmpty()
         assertEquals(listOf("c1-p001" to true, "c1-p002" to false), saved.map { it.paragraphId to it.liked })
@@ -291,7 +319,7 @@ class ReaderViewModelTest {
     @Test
     fun `좋아요를 지우면 저장된 것도 지운다`() = runTest(dispatcher) {
         val vm = newViewModel()
-        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "하나."))
+        vm.onIntent(ReaderIntent.ToggleLike("c1-p001", "c1-p001-s1", "하나."))
         val id = vm.state.value.annotations.single().id
         vm.onIntent(ReaderIntent.DeleteAnnotation(id))
         assertEquals(emptyList(), preferences.annotations["tale"])

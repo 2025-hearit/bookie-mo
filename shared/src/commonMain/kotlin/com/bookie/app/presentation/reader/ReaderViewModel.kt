@@ -55,11 +55,15 @@ internal class ReaderViewModel(
             ReaderIntent.DismissPopup -> dismissPopup()
             is ReaderIntent.SelectCharacter ->
                 sendEffect(ReaderEffect.CharacterChatUnavailable(intent.character.name))
-            is ReaderIntent.ToggleLike -> saveAnnotations(currentState.annotations.toggleLike(intent.paragraphId, intent.text))
-            is ReaderIntent.SaveMemo -> saveAnnotations(currentState.annotations.withMemo(intent.paragraphId, intent.text, intent.memo))
+            is ReaderIntent.ToggleLike ->
+                saveAnnotations(currentState.annotations.toggleLike(intent.paragraphId, intent.sentenceId, intent.text))
+            is ReaderIntent.SaveMemo ->
+                saveAnnotations(currentState.annotations.withMemo(intent.paragraphId, intent.sentenceId, intent.text, intent.memo))
             is ReaderIntent.DeleteAnnotation -> saveAnnotations(currentState.annotations.filterNot { it.id == intent.id })
             is ReaderIntent.ToggleBookmark -> toggleBookmark(intent.start, intent.end)
             is ReaderIntent.RemoveBookmark -> saveBookmarks(currentState.bookmarks - intent.bookmark)
+            ReaderIntent.MarkReturnPoint -> setState { copy(returnPoint = returnPoint ?: position) }
+            ReaderIntent.ClearReturnPoint -> setState { copy(returnPoint = null) }
             ReaderIntent.Leave -> leave()
         }
     }
@@ -177,27 +181,31 @@ internal class ReaderViewModel(
                 val result =
                     if (characters == null) PopupCharacters.Failed else PopupCharacters.Loaded(characters.filter { it.inScene })
                 setState {
-                    if (this.popup?.paragraphId == popup.paragraphId) copy(popup = this.popup.copy(characters = result)) else this
+                    if (this.popup?.sentenceId == popup.sentenceId) copy(popup = this.popup.copy(characters = result)) else this
                 }
             }
     }
 
     private fun List<Annotation>.toggleLike(
         paragraphId: String,
+        sentenceId: String,
         text: String,
     ): List<Annotation> {
-        val existing = firstOrNull { it.paragraphId == paragraphId } ?: return this + Annotation(newId(), paragraphId, text, liked = true)
+        val existing =
+            firstOrNull { it.sentenceId == sentenceId }
+                ?: return this + Annotation(newId(), paragraphId, sentenceId, text, liked = true)
         return map { if (it.id == existing.id) it.copy(liked = !it.liked) else it }.filterNot { it.isEmpty }
     }
 
     private fun List<Annotation>.withMemo(
         paragraphId: String,
+        sentenceId: String,
         text: String,
         memo: String,
     ): List<Annotation> {
         val value = memo.trim().ifBlank { null }
-        val existing = firstOrNull { it.paragraphId == paragraphId }
-        if (existing == null) return if (value == null) this else this + Annotation(newId(), paragraphId, text, memo = value)
+        val existing = firstOrNull { it.sentenceId == sentenceId }
+        if (existing == null) return if (value == null) this else this + Annotation(newId(), paragraphId, sentenceId, text, memo = value)
         return map { if (it.id == existing.id) it.copy(memo = value) else it }.filterNot { it.isEmpty }
     }
 
@@ -219,6 +227,6 @@ internal class ReaderViewModel(
     }
 }
 
-private fun SavedAnnotation.toUi() = Annotation(id, paragraphId, text, liked, memo)
+private fun SavedAnnotation.toUi() = Annotation(id, paragraphId, sentenceId, text, liked, memo)
 
-private fun Annotation.toSaved() = SavedAnnotation(id, paragraphId, text, liked, memo)
+private fun Annotation.toSaved() = SavedAnnotation(id, paragraphId, sentenceId, text, liked, memo)

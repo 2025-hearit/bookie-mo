@@ -12,6 +12,8 @@ internal data class ReaderUiState(
     val popup: PopupState? = null,
     /** 마지막 읽은 위치. 설정이 바뀌어 페이지를 다시 나눌 때 여기로 돌아온다. */
     val position: ReadingPosition = ReadingPosition(),
+    /** 목차·검색·책갈피·진행 바로 이동하기 전에 읽던 곳. 「읽던 곳으로」를 띄운다. */
+    val returnPoint: ReadingPosition? = null,
     /** 이 기기에 저장한 책갈피. 꽂은 순서대로. */
     val bookmarks: List<SavedPosition> = emptyList(),
 ) {
@@ -45,17 +47,17 @@ internal sealed interface ReaderIntent {
 
     data object ToggleTheme : ReaderIntent
 
-    /** 문단을 길게 눌렀다. */
+    /** 문장을 길게 눌렀다. */
     data class OpenPopup(val popup: PopupState) : ReaderIntent
 
     data object DismissPopup : ReaderIntent
 
     data class SelectCharacter(val character: BookCharacter) : ReaderIntent
 
-    data class ToggleLike(val paragraphId: String, val text: String) : ReaderIntent
+    data class ToggleLike(val paragraphId: String, val sentenceId: String, val text: String) : ReaderIntent
 
     /** 빈 메모를 보내면 메모를 지운다. */
-    data class SaveMemo(val paragraphId: String, val text: String, val memo: String) : ReaderIntent
+    data class SaveMemo(val paragraphId: String, val sentenceId: String, val text: String, val memo: String) : ReaderIntent
 
     data class DeleteAnnotation(val id: String) : ReaderIntent
 
@@ -66,6 +68,15 @@ internal sealed interface ReaderIntent {
     data class ToggleBookmark(val start: ReadingPosition, val end: ReadingPosition?) : ReaderIntent
 
     data class RemoveBookmark(val bookmark: SavedPosition) : ReaderIntent
+
+    /**
+     * 목차·검색·책갈피·진행 바로 멀리 이동하기 직전이다. 지금 위치를 「읽던 곳」으로 남긴다.
+     * 이미 남긴 곳이 있으면 그대로 둔다. 여러 번 옮겨 다녀도 처음 읽던 곳으로 돌아가게.
+     */
+    data object MarkReturnPoint : ReaderIntent
+
+    /** 「읽던 곳으로」를 눌렀거나 닫았다. */
+    data object ClearReturnPoint : ReaderIntent
 
     /** 리더를 떠난다. 아직 못 올린 읽던 위치를 화면이 닫혀도 끝까지 올린다. */
     data object Leave : ReaderIntent

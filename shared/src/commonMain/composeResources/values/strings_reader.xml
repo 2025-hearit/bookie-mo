@@ -59,4 +59,6 @@
     <string name="reader_toc_done">다 읽음</string>
     <string name="reader_filter_all">전체</string>
     <string name="reader_annotations_filter_empty">이 조건에 맞는 문장이 없어요</string>
+
+    <string name="reader_return">읽던 곳으로</string>
 </resources>
