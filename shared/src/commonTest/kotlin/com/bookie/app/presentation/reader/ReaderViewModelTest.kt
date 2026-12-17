@@ -116,7 +116,7 @@ class ReaderViewModelTest {
     fun `연결이 끊기면 연결 확인 문구를 보이고 다시 시도할 수 있다`() = runTest(dispatcher) {
         repository.openError = DataError.Network()
         val vm = newViewModel()
-        assertEquals(ReaderContent.Error("인터넷 연결을 확인해 주세요"), vm.state.value.content)
+        assertEquals(ReaderContent.Error(LoadError.Network), vm.state.value.content)
 
         repository.openError = null
         vm.onIntent(ReaderIntent.Load)
@@ -127,7 +127,7 @@ class ReaderViewModelTest {
     @Test
     fun `그 밖의 실패는 잠시 뒤 다시 시도하라고 한다`() = runTest(dispatcher) {
         repository.openError = DataError.Http(500)
-        assertEquals(ReaderContent.Error("잠시 뒤 다시 시도해 주세요"), newViewModel().state.value.content)
+        assertEquals(ReaderContent.Error(LoadError.Unknown), newViewModel().state.value.content)
     }
 
     @Test
@@ -194,7 +194,7 @@ class ReaderViewModelTest {
     fun `인물을 고르면 안내 메시지를 한 번 보낸다`() = runTest(dispatcher) {
         val vm = newViewModel()
         vm.onIntent(ReaderIntent.SelectCharacter(BookCharacter("mina", "미나", inScene = true)))
-        assertIs<ReaderEffect.ShowMessage>(vm.effects.first())
+        assertIs<ReaderEffect.CharacterChatUnavailable>(vm.effects.first())
     }
 
     private companion object {

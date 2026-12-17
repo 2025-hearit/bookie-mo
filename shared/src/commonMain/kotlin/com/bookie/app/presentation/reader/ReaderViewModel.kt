@@ -46,7 +46,7 @@ internal class ReaderViewModel(
             is ReaderIntent.OpenPopup -> openPopup(intent.popup)
             ReaderIntent.DismissPopup -> dismissPopup()
             is ReaderIntent.SelectCharacter ->
-                sendEffect(ReaderEffect.ShowMessage("${intent.character.name}와(과)의 대화 → 04 인물 대화 화면 (미구현)"))
+                sendEffect(ReaderEffect.CharacterChatUnavailable(intent.character.name))
             is ReaderIntent.ToggleLike -> setState { copy(annotations = annotations.toggleLike(intent.paragraphId, intent.text)) }
             is ReaderIntent.SaveMemo ->
                 setState { copy(annotations = annotations.withMemo(intent.paragraphId, intent.text, intent.memo)) }
@@ -64,9 +64,9 @@ internal class ReaderViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: DataError.Network) {
-                setState { copy(content = ReaderContent.Error("인터넷 연결을 확인해 주세요")) }
+                setState { copy(content = ReaderContent.Error(LoadError.Network)) }
             } catch (_: Exception) {
-                setState { copy(content = ReaderContent.Error("잠시 뒤 다시 시도해 주세요")) }
+                setState { copy(content = ReaderContent.Error(LoadError.Unknown)) }
             }
         }
     }

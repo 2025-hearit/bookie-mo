@@ -13,7 +13,10 @@ internal interface TokenStore {
     fun clear()
 }
 
-/** 임시 구현: 일반 설정(SharedPreferences / NSUserDefaults)에 그대로 둔다. 암호화되지 않는다. */
+/**
+ * 임시 구현: 일반 설정(SharedPreferences / NSUserDefaults)에 그대로 둔다. 암호화되지 않는다.
+ * Android 는 이 파일을 백업에서 뺀다(androidApp `res/xml/data_extraction_rules.xml`).
+ */
 internal class SettingsTokenStore(private val settings: Settings) : TokenStore {
     override fun load(): Tokens? {
         val access = settings.getStringOrNull(KEY_ACCESS) ?: return null

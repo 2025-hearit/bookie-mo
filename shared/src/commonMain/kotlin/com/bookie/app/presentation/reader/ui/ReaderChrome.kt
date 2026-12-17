@@ -1,5 +1,20 @@
 package com.bookie.app.presentation.reader.ui
 
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.reader_back
+import bookie.shared.generated.resources.reader_characters_empty
+import bookie.shared.generated.resources.reader_characters_failed
+import bookie.shared.generated.resources.reader_characters_loading
+import bookie.shared.generated.resources.reader_close
+import bookie.shared.generated.resources.reader_like
+import bookie.shared.generated.resources.reader_memo
+import bookie.shared.generated.resources.reader_memo_edit
+import bookie.shared.generated.resources.reader_next
+import bookie.shared.generated.resources.reader_previous
+import bookie.shared.generated.resources.reader_scene_characters
+import bookie.shared.generated.resources.reader_switch_to_dark
+import bookie.shared.generated.resources.reader_switch_to_light
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,7 +86,7 @@ internal fun ReaderTopBar(
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(ReaderIcons.ChevronLeft, "뒤로", tint = palette.text, modifier = Modifier.size(22.dp))
+                    Icon(ReaderIcons.ChevronLeft, stringResource(Res.string.reader_back), tint = palette.text, modifier = Modifier.size(22.dp))
                 }
             } else {
                 Spacer(Modifier.width(12.dp))
@@ -90,7 +105,7 @@ internal fun ReaderTopBar(
             ) {
                 Icon(
                     if (dark) ReaderIcons.LightMode else ReaderIcons.DarkMode,
-                    if (dark) "라이트 모드로 전환" else "다크 모드로 전환",
+                    stringResource(if (dark) Res.string.reader_switch_to_light else Res.string.reader_switch_to_dark),
                     tint = palette.text,
                     modifier = Modifier.size(20.dp),
                 )
@@ -136,7 +151,7 @@ internal fun ReaderBottomBar(
             ) {
                 Icon(ReaderIcons.ChevronLeft, null, tint = palette.subText, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(2.dp))
-                Text("이전", color = palette.subText, fontSize = 12.sp)
+                Text(stringResource(Res.string.reader_previous), color = palette.subText, fontSize = 12.sp)
             }
             Text(
                 pageLabel,
@@ -152,7 +167,7 @@ internal fun ReaderBottomBar(
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("다음", color = palette.text, fontSize = 12.sp)
+                Text(stringResource(Res.string.reader_next), color = palette.text, fontSize = 12.sp)
                 Spacer(Modifier.width(4.dp))
                 Icon(ReaderIcons.ArrowForward, null, tint = palette.text, modifier = Modifier.size(14.dp))
             }
@@ -209,7 +224,7 @@ internal fun SentencePopup(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(ReaderIcons.ChatBubble, null, tint = palette.subText, modifier = Modifier.size(11.dp))
             Spacer(Modifier.width(5.dp))
-            Text("이 장면의 인물과 대화", color = palette.subText, fontSize = 10.sp, modifier = Modifier.weight(1f))
+            Text(stringResource(Res.string.reader_scene_characters), color = palette.subText, fontSize = 10.sp, modifier = Modifier.weight(1f))
             Box(
                 Modifier
                     .size(28.dp)
@@ -217,7 +232,7 @@ internal fun SentencePopup(
                     .clickable(onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(ReaderIcons.Close, "닫기", tint = palette.subText, modifier = Modifier.size(14.dp))
+                Icon(ReaderIcons.Close, stringResource(Res.string.reader_close), tint = palette.subText, modifier = Modifier.size(14.dp))
             }
         }
         Row(
@@ -233,9 +248,9 @@ internal fun SentencePopup(
             if (list.isEmpty()) {
                 Text(
                     when (characters) {
-                        PopupCharacters.Loading -> "인물을 불러오는 중이에요"
-                        PopupCharacters.Failed -> "인물을 불러오지 못했어요"
-                        is PopupCharacters.Loaded -> "이 장면에는 대화할 인물이 없어요"
+                        PopupCharacters.Loading -> stringResource(Res.string.reader_characters_loading)
+                        PopupCharacters.Failed -> stringResource(Res.string.reader_characters_failed)
+                        is PopupCharacters.Loaded -> stringResource(Res.string.reader_characters_empty)
                     },
                     color = palette.subText,
                     fontSize = 12.sp,
@@ -257,7 +272,7 @@ internal fun SentencePopup(
         ) {
             PopupAction(
                 icon = if (liked) ReaderIcons.Favorite else ReaderIcons.FavoriteBorder,
-                label = "좋아요",
+                label = stringResource(Res.string.reader_like),
                 tint = if (liked) palette.highlightTint else palette.text,
                 textColor = palette.text,
                 onClick = onLike,
@@ -265,7 +280,7 @@ internal fun SentencePopup(
             Spacer(Modifier.width(20.dp))
             PopupAction(
                 icon = ReaderIcons.Edit,
-                label = if (hasMemo) "메모 수정" else "메모",
+                label = stringResource(if (hasMemo) Res.string.reader_memo_edit else Res.string.reader_memo),
                 tint = if (hasMemo) palette.highlightTint else palette.text,
                 textColor = palette.text,
                 onClick = onMemo,

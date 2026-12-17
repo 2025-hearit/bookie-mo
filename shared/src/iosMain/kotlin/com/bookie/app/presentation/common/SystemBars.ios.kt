@@ -1,11 +1,12 @@
 package com.bookie.app.presentation.common
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import platform.UIKit.UIApplication
 import platform.UIKit.UIStatusBarStyleDarkContent
 import platform.UIKit.UIStatusBarStyleLightContent
 import platform.UIKit.setStatusBarStyle
+import platform.UIKit.statusBarStyle
 
 /**
  * iOS 는 Info.plist 의 `UIViewControllerBasedStatusBarAppearance = NO` 설정이 있어야
@@ -14,9 +15,11 @@ import platform.UIKit.setStatusBarStyle
 @Suppress("DEPRECATION")
 @Composable
 actual fun SystemBarsAppearance(dark: Boolean) {
-    LaunchedEffect(dark) {
-        UIApplication.sharedApplication.setStatusBarStyle(
-            if (dark) UIStatusBarStyleLightContent else UIStatusBarStyleDarkContent,
-        )
+    DisposableEffect(dark) {
+        val app = UIApplication.sharedApplication
+        val previous = app.statusBarStyle
+        app.setStatusBarStyle(if (dark) UIStatusBarStyleLightContent else UIStatusBarStyleDarkContent)
+        // 화면을 떠나면 들어오기 전 스타일로 되돌린다.
+        onDispose { app.setStatusBarStyle(previous) }
     }
 }

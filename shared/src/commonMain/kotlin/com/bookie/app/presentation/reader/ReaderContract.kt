@@ -16,10 +16,13 @@ internal data class ReaderUiState(
 internal sealed interface ReaderContent {
     data object Loading : ReaderContent
 
-    data class Error(val message: String) : ReaderContent
+    /** 문구는 화면이 [reason] 에 맞춰 고른다. */
+    data class Error(val reason: LoadError) : ReaderContent
 
     data class Ready(val book: ReaderBook) : ReaderContent
 }
+
+internal enum class LoadError { Network, Unknown }
 
 /** 리더 화면이 보내는 입력 */
 internal sealed interface ReaderIntent {
@@ -52,5 +55,6 @@ internal sealed interface ReaderIntent {
 
 /** 한 번만 처리할 일 */
 internal sealed interface ReaderEffect {
-    data class ShowMessage(val text: String) : ReaderEffect
+    /** 인물 대화 화면이 아직 없어서 안내만 한다. */
+    data class CharacterChatUnavailable(val name: String) : ReaderEffect
 }
