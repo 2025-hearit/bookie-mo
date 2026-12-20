@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.login_dev
+import bookie.shared.generated.resources.login_error_apple_unavailable
 import bookie.shared.generated.resources.login_error_canceled
 import bookie.shared.generated.resources.login_error_dev_disabled
 import bookie.shared.generated.resources.login_error_google_unavailable
@@ -54,6 +55,7 @@ import bookie.shared.generated.resources.login_google
 import bookie.shared.generated.resources.login_in_progress
 import bookie.shared.generated.resources.login_tagline
 import bookie.shared.generated.resources.unbounded_bold
+import com.bookie.app.domain.auth.AppleSignInProvider
 import com.bookie.app.domain.auth.GoogleIdTokenProvider
 import com.bookie.app.presentation.conversation.ConversationTheme
 import org.jetbrains.compose.resources.Font
@@ -61,19 +63,22 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * @param googleIdTokenProvider null 이면 Google 버튼을 숨긴다 (iOS 는 Apple 로그인 예정)
+ * @param googleIdTokenProvider null 이면 Google 버튼을 숨긴다 (iOS)
+ * @param appleSignInProvider null 이면 Apple 버튼을 숨긴다 (Android)
  * @param devLoginEnabled 개발용 로그인 버튼을 보여 줄지. 디버그 빌드에서만 true
  */
 @Composable
 internal fun LoginScreen(
     viewModel: LoginViewModel,
     googleIdTokenProvider: GoogleIdTokenProvider?,
+    appleSignInProvider: AppleSignInProvider?,
     devLoginEnabled: Boolean,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LoginScreenContent(
         uiState = uiState,
         onGoogle = googleIdTokenProvider?.let { provider -> { viewModel.signInWithGoogle(provider) } },
+        onApple = appleSignInProvider?.let { provider -> { viewModel.signInWithApple(provider) } },
         onDevLogin = if (devLoginEnabled) viewModel::signInForDevelopment else null,
     )
 }
@@ -82,6 +87,7 @@ internal fun LoginScreen(
 private fun LoginScreenContent(
     uiState: LoginUiState,
     onGoogle: (() -> Unit)?,
+    onApple: (() -> Unit)?,
     onDevLogin: (() -> Unit)?,
 ) {
     ConversationTheme(isSystemInDarkTheme()) {
@@ -123,7 +129,11 @@ private fun LoginScreenContent(
                 )
             }
 
+            if (onApple != null) {
+                AppleButton(loading = uiState.loading, onClick = onApple)
+            }
             if (onGoogle != null) {
+                if (onApple != null) Spacer(Modifier.height(12.dp))
                 GoogleButton(loading = uiState.loading, onClick = onGoogle)
             }
             if (onDevLogin != null) {
@@ -216,11 +226,39 @@ private fun GoogleButton(
     }
 }
 
+/**
+ * Apple HIG: 시스템 버튼(`ASAuthorizationAppleIDButton`)을 그대로 쓴다. 로그인 중에는 같은 자리에 진행 표시를 둔다.
+ * 높이는 HIG 최소(44pt)보다 큰 52dp 로 Google 버튼과 맞춘다.
+ */
+@Composable
+private fun AppleButton(
+    loading: Boolean,
+    onClick: () -> Unit,
+) {
+    val modifier = Modifier.fillMaxWidth().height(52.dp)
+    if (loading) {
+        val progressLabel = stringResource(Res.string.login_in_progress)
+        Box(
+            modifier = modifier.background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp).semantics { contentDescription = progressLabel },
+                color = MaterialTheme.colorScheme.inverseOnSurface,
+                strokeWidth = 2.dp,
+            )
+        }
+    } else {
+        AppleSignInButton(onClick = onClick, modifier = modifier)
+    }
+}
+
 private fun LoginError.message(): StringResource =
     when (this) {
         LoginError.NoGoogleAccount -> Res.string.login_error_no_account
         LoginError.Canceled -> Res.string.login_error_canceled
         LoginError.GoogleUnavailable -> Res.string.login_error_google_unavailable
+        LoginError.AppleUnavailable -> Res.string.login_error_apple_unavailable
         LoginError.NotConfigured -> Res.string.login_error_not_configured
         LoginError.Network -> Res.string.login_error_network
         LoginError.Rejected -> Res.string.login_error_rejected
@@ -234,5 +272,5 @@ private fun LoginError.message(): StringResource =
 @Preview(name = "Dark", widthDp = 430, heightDp = 872, uiMode = 32)
 @Composable
 private fun LoginScreenPreview() {
-    LoginScreenContent(uiState = LoginUiState(error = LoginError.Network), onGoogle = {}, onDevLogin = {})
+    LoginScreenContent(uiState = LoginUiState(error = LoginError.Network), onGoogle = {}, onApple = null, onDevLogin = {})
 }

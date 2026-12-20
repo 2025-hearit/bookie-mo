@@ -1,6 +1,9 @@
 package com.bookie.app.presentation.login
 
+import com.bookie.app.data.account.AppleNonce
 import com.bookie.app.domain.auth.Account
+import com.bookie.app.domain.auth.AppleSignInProvider
+import com.bookie.app.domain.auth.AppleSignInResult
 import com.bookie.app.domain.auth.AuthError
 import com.bookie.app.domain.auth.AuthRepository
 import com.bookie.app.domain.auth.AuthState
@@ -88,6 +91,42 @@ class LoginViewModelTest {
         }
 
     @Test
+    fun appleSendsHashedNonceToAppleAndRawNonceToBackend() =
+        runTest {
+            val repository = FakeAuthRepository()
+            val apple = FakeApple(AppleSignInResult.Success("apple-token", "싱클레어"))
+            val viewModel = LoginViewModel(repository, newAppleNonce = { AppleNonce.from("raw-1") })
+
+            viewModel.signInWithApple(apple)
+
+            assertEquals(listOf(AppleNonce.from("raw-1").hashed), apple.nonces)
+            assertEquals(listOf(Triple("apple-token", "raw-1", "싱클레어")), repository.appleSignIns)
+            assertEquals(LoginUiState(), viewModel.uiState.value)
+        }
+
+    @Test
+    fun appleResultsBecomeErrors() =
+        runTest {
+            val repository = FakeAuthRepository()
+            val viewModel = LoginViewModel(repository, newAppleNonce = { AppleNonce.from("raw") })
+
+            viewModel.signInWithApple(FakeApple(AppleSignInResult.Canceled))
+            assertEquals(LoginError.Canceled, viewModel.uiState.value.error)
+
+            viewModel.signInWithApple(FakeApple(AppleSignInResult.Failed(null)))
+            assertEquals(LoginError.AppleUnavailable, viewModel.uiState.value.error)
+
+            repository.failure = AuthError.Rejected(401)
+            viewModel.signInWithApple(FakeApple(AppleSignInResult.Success("t", null)))
+            assertEquals(LoginError.Rejected, viewModel.uiState.value.error)
+
+            val noRandom = LoginViewModel(FakeAuthRepository(), newAppleNonce = { error("no random") })
+            noRandom.signInWithApple(FakeApple(AppleSignInResult.Success("t", null)))
+            assertEquals(LoginError.AppleUnavailable, noRandom.uiState.value.error)
+            assertEquals(emptyList(), repository.appleSignIns)
+        }
+
+    @Test
     fun expiredSessionShowsNoticeFirst() {
         val viewModel = LoginViewModel(FakeAuthRepository(), sessionExpired = true)
 
@@ -102,6 +141,17 @@ class LoginViewModelTest {
         override suspend fun clearCredentialState() = Unit
     }
 
+    private class FakeApple(
+        private val result: AppleSignInResult,
+    ) : AppleSignInProvider {
+        val nonces = mutableListOf<String>()
+
+        override suspend fun requestCredential(hashedNonce: String): AppleSignInResult {
+            nonces += hashedNonce
+            return result
+        }
+    }
+
     private class FakeAuthRepository : AuthRepository {
         private val account = Account("u_1", null, null, listOf("google"))
         override val authState: StateFlow<AuthState> = MutableStateFlow(AuthState.SignedOut())
@@ -113,6 +163,18 @@ class LoginViewModelTest {
         override suspend fun signInWithGoogle(idToken: String): Account {
             failure?.let { throw it }
             googleTokens += idToken
+            return account
+        }
+
+        val appleSignIns = mutableListOf<Triple<String, String, String?>>()
+
+        override suspend fun signInWithApple(
+            identityToken: String,
+            rawNonce: String,
+            fullName: String?,
+        ): Account {
+            failure?.let { throw it }
+            appleSignIns += Triple(identityToken, rawNonce, fullName)
             return account
         }
 

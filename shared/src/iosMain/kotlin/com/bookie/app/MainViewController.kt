@@ -1,7 +1,20 @@
 package com.bookie.app
 
 import androidx.compose.ui.window.ComposeUIViewController
+import com.bookie.app.data.account.AppleSignInBridge
+import com.bookie.app.di.createIosAppAuth
+import platform.UIKit.UIViewController
 
-// TODO(#7): iOS 로그인은 Sign in with Apple(POST /v1/auth/apple)로 붙인다. 그때 Keychain TokenStorage 와
-//  AppleIdTokenProvider 를 만들어 BookieApp(auth) 로 바꾼다. 지금은 로그인 없이 바로 홈을 보여 준다.
-fun MainViewController() = ComposeUIViewController { App() }
+/**
+ * iOS 진입점. 로그인하지 않았으면 Sign in with Apple 화면, 로그인했으면 홈.
+ *
+ * @param appleSignIn Swift 의 `AppleSignInController` (iosApp `AppleSignIn.swift`)
+ * @param devLoginEnabled 디버그 빌드에서만 true
+ */
+fun MainViewController(
+    appleSignIn: AppleSignInBridge,
+    devLoginEnabled: Boolean,
+): UIViewController {
+    val auth = createIosAppAuth(appleSignIn, devLoginEnabled)
+    return ComposeUIViewController { BookieApp(auth) }
+}

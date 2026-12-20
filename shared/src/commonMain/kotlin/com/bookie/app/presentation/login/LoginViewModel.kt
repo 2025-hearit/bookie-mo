@@ -2,6 +2,9 @@ package com.bookie.app.presentation.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.bookie.app.data.account.AppleNonce
+import com.bookie.app.domain.auth.AppleSignInProvider
+import com.bookie.app.domain.auth.AppleSignInResult
 import com.bookie.app.domain.auth.AuthError
 import com.bookie.app.domain.auth.AuthRepository
 import com.bookie.app.domain.auth.GoogleIdTokenProvider
@@ -22,6 +25,7 @@ internal enum class LoginError {
     NoGoogleAccount,
     Canceled,
     GoogleUnavailable,
+    AppleUnavailable,
     NotConfigured,
     Network,
     Rejected,
@@ -35,10 +39,12 @@ internal enum class LoginError {
  * 로그인 화면. 성공하면 [AuthRepository.authState] 가 바뀌어 화면이 홈으로 넘어가므로 여기서는 이동하지 않는다.
  *
  * @param sessionExpired 갱신이 거절돼 로그인 화면으로 왔으면 true. 처음부터 안내를 보여 준다.
+ * @param newAppleNonce Apple 로그인마다 새 nonce 를 만든다. 테스트에서 바꾼다
  */
 internal class LoginViewModel(
     private val repository: AuthRepository,
     sessionExpired: Boolean = false,
+    private val newAppleNonce: () -> AppleNonce = { AppleNonce.create() },
 ) : ViewModel() {
     private val state = MutableStateFlow(LoginUiState(error = LoginError.SessionExpired.takeIf { sessionExpired }))
     val uiState: StateFlow<LoginUiState> = state.asStateFlow()
@@ -68,6 +74,34 @@ internal class LoginViewModel(
 
                 is GoogleIdTokenResult.Failed -> {
                     LoginError.GoogleUnavailable
+                }
+            }
+        }
+    }
+
+    /**
+     * Apple 에는 nonce 의 SHA-256 hex 를, 백엔드에는 원본을 보낸다. 이름은 첫 로그인 때만 온다.
+     */
+    fun signInWithApple(provider: AppleSignInProvider) {
+        launchSignIn(dev = false) {
+            val nonce =
+                try {
+                    newAppleNonce()
+                } catch (_: IllegalStateException) {
+                    return@launchSignIn LoginError.AppleUnavailable
+                }
+            when (val result = provider.requestCredential(nonce.hashed)) {
+                is AppleSignInResult.Success -> {
+                    repository.signInWithApple(result.identityToken, nonce.raw, result.fullName)
+                    null
+                }
+
+                AppleSignInResult.Canceled -> {
+                    LoginError.Canceled
+                }
+
+                is AppleSignInResult.Failed -> {
+                    LoginError.AppleUnavailable
                 }
             }
         }

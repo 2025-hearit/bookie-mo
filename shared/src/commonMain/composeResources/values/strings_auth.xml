@@ -2,11 +2,13 @@
 <resources>
     <string name="login_tagline">책 속 인물과 함께 읽어요.</string>
     <string name="login_google">Google로 계속하기</string>
+    <string name="login_apple">Apple로 계속하기</string>
     <string name="login_dev">개발용 로그인</string>
     <string name="login_in_progress">로그인하는 중이에요</string>
     <string name="login_error_no_account">이 기기에 Google 계정이 없어요. 기기 설정에서 Google 계정을 추가한 뒤 다시 눌러 주세요.</string>
     <string name="login_error_canceled">로그인을 취소했어요. 계속하려면 버튼을 다시 눌러 주세요.</string>
     <string name="login_error_google_unavailable">Google 로그인을 열지 못했어요. Google Play 서비스를 업데이트한 뒤 다시 시도해 주세요.</string>
+    <string name="login_error_apple_unavailable">Apple 로그인을 열지 못했어요. 기기 설정에서 Apple 계정에 로그인했는지 확인한 뒤 다시 시도해 주세요.</string>
     <string name="login_error_not_configured">이 빌드에는 Google 로그인 설정이 없어요. 개발팀에 알려 주세요.</string>
     <string name="login_error_network">서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.</string>
     <string name="login_error_rejected">서버가 로그인 정보를 확인하지 못했어요. 다시 시도해 주세요. 계속 안 되면 개발팀에 알려 주세요.</string>

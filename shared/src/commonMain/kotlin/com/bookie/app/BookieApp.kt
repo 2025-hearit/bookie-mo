@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bookie.app.domain.auth.AppleSignInProvider
 import com.bookie.app.domain.auth.AuthRepository
 import com.bookie.app.domain.auth.AuthState
 import com.bookie.app.domain.auth.GoogleIdTokenProvider
@@ -26,15 +27,17 @@ import com.bookie.app.presentation.login.LoginScreen
 import com.bookie.app.presentation.login.LoginViewModel
 
 /**
- * 로그인에 필요한 것. 플랫폼 진입점이 만든다 (Android: `createAndroidAppAuth`).
+ * 로그인에 필요한 것. 플랫폼 진입점이 만든다 (Android: `createAndroidAppAuth`, iOS: `createIosAppAuth`).
  *
- * @param googleIdTokenProvider null 이면 Google 로그인 버튼을 숨긴다
+ * @param googleIdTokenProvider null 이면 Google 로그인 버튼을 숨긴다 (iOS)
  * @param devLoginEnabled 개발용 로그인 버튼을 보여 줄지. 디버그 빌드에서만 true
+ * @param appleSignInProvider null 이면 Apple 로그인 버튼을 숨긴다 (Android)
  */
 class AppAuth internal constructor(
     internal val repository: AuthRepository,
     internal val googleIdTokenProvider: GoogleIdTokenProvider?,
     internal val devLoginEnabled: Boolean,
+    internal val appleSignInProvider: AppleSignInProvider? = null,
 )
 
 /**
@@ -63,6 +66,7 @@ fun BookieApp(
             LoginScreen(
                 viewModel = viewModel,
                 googleIdTokenProvider = auth.googleIdTokenProvider,
+                appleSignInProvider = auth.appleSignInProvider,
                 devLoginEnabled = auth.devLoginEnabled,
             )
         }
