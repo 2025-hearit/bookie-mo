@@ -1,14 +1,5 @@
 package read.book.bookie.shared.presentation.reader.ui
 
-import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.reader_cancel
-import bookie.shared.generated.resources.reader_delete
-import bookie.shared.generated.resources.reader_memo_add
-import bookie.shared.generated.resources.reader_memo_edit
-import bookie.shared.generated.resources.reader_memo_placeholder
-import bookie.shared.generated.resources.reader_my_memo
-import bookie.shared.generated.resources.reader_save
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,8 +22,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,8 +43,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import read.book.bookie.shared.presentation.reader.ReaderPalette
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.reader_cancel
+import bookie.shared.generated.resources.reader_delete
+import bookie.shared.generated.resources.reader_memo_add
+import bookie.shared.generated.resources.reader_memo_edit
+import bookie.shared.generated.resources.reader_memo_placeholder
+import bookie.shared.generated.resources.reader_my_memo
+import bookie.shared.generated.resources.reader_save
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.shared.presentation.reader.ReaderPalette
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val MEMO_MAX_LENGTH = 500
 
@@ -76,11 +78,15 @@ internal fun MemoSheet(
 ) {
     var text by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
     val canSave = text.isNotBlank() && text.trim() != initial.trim()
 
     LaunchedEffect(Unit) {
-        delay(250) // 시트가 올라온 뒤 키보드
+        delay(250.milliseconds) // 시트가 올라온 뒤 키보드
         runCatching { focus.requestFocus() }
     }
 
@@ -98,7 +104,12 @@ internal fun MemoSheet(
                 .padding(bottom = 20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(ReaderIcons.Edit, null, tint = palette.highlightTint, modifier = Modifier.size(18.dp))
+                Icon(
+                    ReaderIcons.Edit,
+                    null,
+                    tint = palette.highlightTint,
+                    modifier = Modifier.size(18.dp),
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     stringResource(if (initial.isBlank()) Res.string.reader_memo_add else Res.string.reader_memo_edit),
@@ -112,10 +123,11 @@ internal fun MemoSheet(
                         stringResource(Res.string.reader_delete),
                         color = palette.subText,
                         fontSize = 13.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = onDelete)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        modifier =
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClick = onDelete)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
                     )
                 }
             }
@@ -129,7 +141,7 @@ internal fun MemoSheet(
                         .width(3.dp)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(2.dp))
-                        .background(palette.highlightTint)
+                        .background(palette.highlightTint),
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
@@ -166,11 +178,17 @@ internal fun MemoSheet(
                 BasicTextField(
                     value = text,
                     onValueChange = { if (it.length <= MEMO_MAX_LENGTH) text = it },
-                    textStyle = TextStyle(color = palette.text, fontSize = 15.sp, lineHeight = 24.sp),
+                    textStyle =
+                        TextStyle(
+                            color = palette.text,
+                            fontSize = 15.sp,
+                            lineHeight = 24.sp,
+                        ),
                     cursorBrush = SolidColor(palette.highlightTint),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focus),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focus),
                 )
             }
 
@@ -184,8 +202,19 @@ internal fun MemoSheet(
                     modifier = Modifier.weight(1f),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SheetButton(stringResource(Res.string.reader_cancel), palette.chipBackground, palette.text, enabled = true, onClick = onDismiss)
-                    SheetButton(stringResource(Res.string.reader_save), palette.highlightTint, palette.background, enabled = canSave) { onSave(text) }
+                    SheetButton(
+                        stringResource(Res.string.reader_cancel),
+                        palette.chipBackground,
+                        palette.text,
+                        enabled = true,
+                        onClick = onDismiss,
+                    )
+                    SheetButton(
+                        stringResource(Res.string.reader_save),
+                        palette.highlightTint,
+                        palette.background,
+                        enabled = canSave,
+                    ) { onSave(text) }
                 }
             }
         }
@@ -215,7 +244,11 @@ private fun SheetButton(
 
 /** 문장 팝업 안에 들어가는 메모 미리보기 카드. 누르면 수정 시트를 연다. */
 @Composable
-internal fun MemoPreview(palette: ReaderPalette, memo: String, onClick: () -> Unit) {
+internal fun MemoPreview(
+    palette: ReaderPalette,
+    memo: String,
+    onClick: () -> Unit,
+) {
     val shape = RoundedCornerShape(8.dp)
     Row(
         Modifier
@@ -226,10 +259,20 @@ internal fun MemoPreview(palette: ReaderPalette, memo: String, onClick: () -> Un
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Icon(ReaderIcons.Edit, null, tint = palette.highlightTint, modifier = Modifier.padding(top = 2.dp).size(12.dp))
+        Icon(
+            ReaderIcons.Edit,
+            null,
+            tint = palette.highlightTint,
+            modifier = Modifier.padding(top = 2.dp).size(12.dp),
+        )
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(stringResource(Res.string.reader_my_memo), color = palette.highlightTint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(Res.string.reader_my_memo),
+                color = palette.highlightTint,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
             Spacer(Modifier.height(2.dp))
             Text(
                 memo,
