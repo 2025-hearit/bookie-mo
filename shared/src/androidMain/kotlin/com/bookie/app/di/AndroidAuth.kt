@@ -26,7 +26,7 @@ fun createAndroidAppAuth(
     )
 
 /** DI 가 들어오면(#12 의 Koin) single 로 옮긴다. */
-private object AuthRepositoryHolder {
+internal object AuthRepositoryHolder {
     @Volatile
     private var instance: DefaultAuthRepository? = null
 

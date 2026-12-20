@@ -22,10 +22,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.compose_multiplatform
 import bookie.shared.generated.resources.open_conversation
+import bookie.shared.generated.resources.store_open
 import com.bookie.app.data.conversation.SampleConversationRepository
 import com.bookie.app.data.platform.getPlatform
 import com.bookie.app.domain.greeting.sayHello
 import com.bookie.app.presentation.conversation.ConversationScreen
+import com.bookie.app.presentation.store.LocalBookStore
+import com.bookie.app.presentation.store.StoreScreen
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -34,8 +37,19 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
     MaterialTheme {
         var showContent by remember { mutableStateOf(false) }
         var showConversations by rememberSaveable { mutableStateOf(false) }
-        val returnHome: () -> Unit = { showConversations = false }
-        systemBackHandler(showConversations, returnHome)
+        // 임시 진입점. 홈(#13)·서재가 생기면 책 카드의 '사기'와 리더의 잠긴 장(LockedBookPurchase)으로 옮긴다.
+        val bookStore = LocalBookStore.current
+        var showStore by rememberSaveable { mutableStateOf(false) }
+        val returnHome: () -> Unit = {
+            showConversations = false
+            showStore = false
+        }
+        systemBackHandler(showConversations || showStore, returnHome)
+
+        if (showStore && bookStore != null) {
+            StoreScreen(viewModel = bookStore, onBack = returnHome)
+            return@MaterialTheme
+        }
 
         if (showConversations) {
             ConversationScreen(
@@ -58,6 +72,11 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
             }
             Button(onClick = { showConversations = true }) {
                 Text(stringResource(Res.string.open_conversation))
+            }
+            if (bookStore != null) {
+                Button(onClick = { showStore = true }) {
+                    Text(stringResource(Res.string.store_open))
+                }
             }
             AnimatedVisibility(showContent) {
                 val greeting = remember { sayHello(getPlatform().name) }
