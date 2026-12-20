@@ -1,0 +1,387 @@
+package read.book.bookie.shared.presentation.conversation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Badge
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.conversation_book_title_format
+import bookie.shared.generated.resources.conversation_description
+import bookie.shared.generated.resources.conversation_empty
+import bookie.shared.generated.resources.conversation_filter_all
+import bookie.shared.generated.resources.conversation_load_error
+import bookie.shared.generated.resources.conversation_title
+import bookie.shared.generated.resources.conversation_unread_messages
+import bookie.shared.generated.resources.gothic_a1_bold
+import bookie.shared.generated.resources.pretendard_bold
+import bookie.shared.generated.resources.pretendard_extra_bold
+import bookie.shared.generated.resources.pretendard_medium
+import bookie.shared.generated.resources.pretendard_regular
+import read.book.bookie.shared.domain.conversation.Conversation
+import read.book.bookie.shared.domain.conversation.ConversationCharacter
+import read.book.bookie.shared.domain.conversation.ConversationRepository
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import org.jetbrains.compose.resources.Font
+import org.jetbrains.compose.resources.stringResource
+import kotlin.coroutines.cancellation.CancellationException
+
+private val LightConversationColors =
+    lightColorScheme(
+        background = Color(0xFFF2F3F5),
+        onBackground = Color(0xFF292E36),
+        surface = Color(0xFFFAFBFC),
+        onSurface = Color(0xFF292E36),
+        onSurfaceVariant = Color(0xFF5E6775),
+        outline = Color(0xFF8C99AD),
+        outlineVariant = Color(0xFFC8CED7),
+        inverseSurface = Color(0xFF43536B),
+        inverseOnSurface = Color.White,
+    )
+
+private val DarkConversationColors =
+    darkColorScheme(
+        background = Color(0xFF171A1F),
+        onBackground = Color(0xFFEDF0F4),
+        surface = Color(0xFF22272F),
+        onSurface = Color(0xFFEDF0F4),
+        onSurfaceVariant = Color(0xFFAAB2BE),
+        outline = Color(0xFF8C99AD),
+        outlineVariant = Color(0xFF3A414C),
+        inverseSurface = Color(0xFFC2CBD8),
+        inverseOnSurface = Color(0xFF242B35),
+    )
+
+@Composable
+internal fun ConversationTheme(
+    darkTheme: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val pretendard =
+        FontFamily(
+            Font(Res.font.pretendard_regular, FontWeight.Normal),
+            Font(Res.font.pretendard_medium, FontWeight.Medium),
+            Font(Res.font.pretendard_bold, FontWeight.Bold),
+            Font(Res.font.pretendard_extra_bold, FontWeight.ExtraBold),
+        )
+    MaterialTheme(
+        colorScheme = if (darkTheme) DarkConversationColors else LightConversationColors,
+        typography =
+            MaterialTheme.typography.copy(
+                bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontFamily = pretendard, letterSpacing = 0.sp),
+            ),
+        content = content,
+    )
+}
+
+private sealed interface ConversationUiState {
+    data object Loading : ConversationUiState
+
+    data class Success(
+        val conversations: ImmutableList<Conversation>,
+    ) : ConversationUiState
+
+    data object Error : ConversationUiState
+}
+
+@Composable
+internal fun ConversationScreen(
+    repository: ConversationRepository,
+    onHome: () -> Unit,
+) {
+    val uiState by produceState<ConversationUiState>(initialValue = ConversationUiState.Loading, key1 = repository) {
+        value = ConversationUiState.Loading
+        value =
+            try {
+                ConversationUiState.Success(repository.fetchConversations())
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                ConversationUiState.Error
+            }
+    }
+    ConversationScreenContent(uiState = uiState, onHome = onHome)
+}
+
+@Composable
+private fun ConversationScreenContent(
+    uiState: ConversationUiState,
+    onHome: () -> Unit,
+) {
+    val darkTheme = isSystemInDarkTheme()
+    ConversationTheme(darkTheme) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .safeDrawingPadding(),
+        ) {
+            ConversationHeader(darkTheme)
+            when (uiState) {
+                ConversationUiState.Loading -> {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.inverseSurface)
+                    }
+                }
+
+                is ConversationUiState.Success -> {
+                    ConversationList(
+                        conversations = uiState.conversations,
+                        darkTheme = darkTheme,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                ConversationUiState.Error -> {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(Res.string.conversation_load_error),
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            ConversationTabBar(
+                hasUnread = uiState is ConversationUiState.Success && uiState.conversations.any { it.unreadCount > 0 },
+                onHome = onHome,
+            )
+        }
+    }
+}
+
+@Preview(name = "Light", widthDp = 430, heightDp = 872, uiMode = 16)
+@Preview(name = "Dark", widthDp = 430, heightDp = 872, uiMode = 32)
+@Composable
+private fun ConversationScreenPreview() {
+    val conversations =
+        persistentListOf(
+            Conversation(
+                id = "preview-1",
+                character = ConversationCharacter.DEMIAN,
+                name = "데미안",
+                bookTitle = "데미안",
+                excerpt = "“두려움을 이용하는 사람은…”",
+                lastActivity = "2분 전",
+                unreadCount = 2,
+            ),
+            Conversation(
+                id = "preview-2",
+                character = ConversationCharacter.ELIZABETH,
+                name = "엘리자베스",
+                bookTitle = "오만과 편견",
+                excerpt = "“첫인상이 다 틀린 건 아니잖아요?”",
+                lastActivity = "어제",
+            ),
+        )
+    ConversationScreenContent(uiState = ConversationUiState.Success(conversations), onHome = {})
+}
+
+@Composable
+private fun ConversationList(
+    conversations: ImmutableList<Conversation>,
+    darkTheme: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    var selectedBook by rememberSaveable { mutableStateOf<String?>(null) }
+    val bookTitles = remember(conversations) { conversations.map(Conversation::bookTitle).distinct().toImmutableList() }
+    val visibleConversations =
+        remember(conversations, selectedBook) {
+            selectedBook?.let { bookTitle ->
+                conversations.filter { it.bookTitle == bookTitle }.toImmutableList()
+            } ?: conversations
+        }
+
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(top = 22.dp, bottom = 24.dp),
+    ) {
+        item {
+            Column(Modifier.padding(horizontal = 24.dp)) {
+                Text(
+                    text = stringResource(Res.string.conversation_title),
+                    modifier = Modifier.semantics { heading() },
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = 33.sp,
+                    letterSpacing = (-0.81).sp,
+                )
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    text = stringResource(Res.string.conversation_description),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+            Spacer(Modifier.height(17.dp))
+            LazyRow(
+                modifier = Modifier.selectableGroup(),
+                contentPadding = PaddingValues(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
+                    ConversationFilter(stringResource(Res.string.conversation_filter_all), selectedBook == null, darkTheme) {
+                        selectedBook = null
+                    }
+                }
+                items(bookTitles) { bookTitle ->
+                    ConversationFilter(bookTitle, selectedBook == bookTitle, darkTheme) { selectedBook = bookTitle }
+                }
+            }
+            Spacer(Modifier.height(17.dp))
+        }
+        if (visibleConversations.isEmpty()) {
+            item {
+                Text(
+                    text = stringResource(Res.string.conversation_empty),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                )
+            }
+        }
+        itemsIndexed(visibleConversations, key = { _, conversation -> conversation.id }) { index, conversation ->
+            ConversationRow(conversation)
+            if (index < visibleConversations.lastIndex) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 94.dp, end = 20.dp, top = 4.dp, bottom = 3.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+        }
+        item {
+            Spacer(Modifier.height(36.dp))
+            CharacterRecommendation(darkTheme, Modifier.padding(horizontal = 20.dp))
+        }
+    }
+}
+
+@Composable
+private fun ConversationRow(conversation: Conversation) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(start = 24.dp, end = 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ConversationAvatar(conversation.character)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = conversation.name,
+                    modifier = Modifier.alignByBaseline(),
+                    color = colors.onBackground,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 20.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(Res.string.conversation_book_title_format, conversation.bookTitle),
+                    modifier = Modifier.alignByBaseline().weight(1f, fill = false),
+                    color = colors.outline,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = conversation.excerpt,
+                color = colors.onSurfaceVariant,
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Column(
+            modifier = Modifier.widthIn(min = 44.dp).padding(top = 2.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Text(
+                text = conversation.lastActivity,
+                color = colors.outline,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 14.sp,
+                maxLines = 1,
+            )
+            if (conversation.unreadCount > 0) {
+                val unreadDescription = stringResource(Res.string.conversation_unread_messages, conversation.unreadCount)
+                Badge(
+                    modifier =
+                        Modifier
+                            .size(22.dp)
+                            .clearAndSetSemantics {
+                                contentDescription = unreadDescription
+                            },
+                    containerColor = Color(0xFFF05A28),
+                    contentColor = Color(0xFFFFF6EC),
+                ) {
+                    Text(
+                        text = conversation.unreadCount.toString(),
+                        fontFamily = FontFamily(Font(Res.font.gothic_a1_bold, FontWeight.Bold)),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 15.sp,
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(22.dp))
+            }
+        }
+    }
+}
