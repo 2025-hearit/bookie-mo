@@ -6,7 +6,7 @@
 
 ## 이 레포의 전제
 - 타깃: Android, iOS(iosArm64, iosSimulatorArm64). 웹/데스크톱 타깃 없음
-- DI 프레임워크 없음 (도입 시 이 파일에 규칙 추가)
+- DI는 Koin. 모듈은 `shared/src/commonMain/.../di/` 에 두고, 앱 시작 때 `initKoin()` 으로 한 번 띄운다
 - iOS에 suspend/Flow를 노출하는 브리지(SKIE, KMP-NativeCoroutines)는 아직 정하지 않음
 
 ## 중점 리뷰 영역
@@ -20,3 +20,5 @@
 
 ## 팀 규칙 (반복 지적에서 옮겨 온 것)
 <!-- 예: - ViewModel은 commonMain의 androidx.lifecycle ViewModel을 상속한다 -->
+- 사용자에게 보이는 문자열은 `composeResources/values/strings*.xml` 의 `Res.string.*` 로 둔다. ViewModel은 문구 대신 에러·안내의 종류만 상태나 Effect에 담는다
+- ViewModel은 `presentationModule` 에 `viewModel {}` 로 등록하고 화면에서 `koinViewModel()` 로 받는다. 구현체는 domain 인터페이스로 바인딩한다
