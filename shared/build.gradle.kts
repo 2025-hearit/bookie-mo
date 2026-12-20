@@ -56,6 +56,8 @@ kotlin {
             implementation(libs.androidx.datastore)
             implementation(libs.androidx.datastore.tink)
             implementation(libs.tink.android)
+            // 책 구매 (Google Play 결제)
+            implementation(libs.billing)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
