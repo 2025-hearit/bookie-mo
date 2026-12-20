@@ -20,6 +20,16 @@ internal class AuthApi(
 ) {
     suspend fun google(idToken: String): TokenResponse = post("v1/auth/google", GoogleLoginRequest(idToken))
 
+    /**
+     * @param nonce 원본 nonce (토큰의 `nonce` 는 그 SHA-256 hex)
+     * @param name Apple 이 첫 로그인 때만 주는 이름. 없으면 보내지 않는다
+     */
+    suspend fun apple(
+        identityToken: String,
+        nonce: String,
+        name: String?,
+    ): TokenResponse = post("v1/auth/apple", AppleLoginRequest(identityToken, nonce, name))
+
     suspend fun dev(name: String): TokenResponse = post("v1/auth/dev", DevLoginRequest(name))
 
     /** refresh token 은 한 번 쓰면 바뀐다. 응답의 새 토큰을 바로 저장해야 한다. */
@@ -50,6 +60,14 @@ internal suspend fun fetchMe(client: HttpClient): UserDto = client.get("v1/me").
 @Serializable
 internal data class GoogleLoginRequest(
     @SerialName("id_token") val idToken: String,
+)
+
+/** null 인 필드는 보내지 않는다 (기본값은 JSON 에 쓰지 않음) */
+@Serializable
+internal data class AppleLoginRequest(
+    @SerialName("id_token") val idToken: String,
+    val nonce: String? = null,
+    val name: String? = null,
 )
 
 @Serializable

@@ -57,6 +57,12 @@ internal class DefaultAuthRepository(
 
     override suspend fun signInWithGoogle(idToken: String): Account = signIn { api.google(idToken) }
 
+    override suspend fun signInWithApple(
+        identityToken: String,
+        rawNonce: String,
+        fullName: String?,
+    ): Account = signIn { api.apple(identityToken, rawNonce, fullName) }
+
     override suspend fun signInForDevelopment(): Account = signIn { api.dev(config.devUserName) }
 
     private suspend fun signIn(request: suspend () -> TokenResponse): Account =

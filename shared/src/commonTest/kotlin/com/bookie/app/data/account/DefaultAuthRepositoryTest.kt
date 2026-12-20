@@ -62,6 +62,27 @@ class DefaultAuthRepositoryTest {
         }
 
     @Test
+    fun appleSignInSendsRawNonceAndFirstLoginName() =
+        runTest {
+            val storage = InMemoryTokenStorage()
+            val repository =
+                repository(storage) { request ->
+                    if (request.url.encodedPath == "/v1/auth/apple") json(tokenJson("a", "r")) else respondError(HttpStatusCode.NotFound)
+                }
+
+            repository.signInWithApple("apple-id-token", "raw-nonce", "싱클레어")
+            assertEquals(
+                """{"id_token":"apple-id-token","nonce":"raw-nonce","name":"싱클레어"}""",
+                bodies["/v1/auth/apple"],
+            )
+            assertEquals(StoredSession("a", "r", USER), storage.read())
+
+            // 두 번째 로그인부터 Apple 은 이름을 주지 않는다. 이름은 보내지 않는다
+            repository.signInWithApple("apple-id-token-2", "raw-nonce-2", null)
+            assertEquals("""{"id_token":"apple-id-token-2","nonce":"raw-nonce-2"}""", bodies["/v1/auth/apple"])
+        }
+
+    @Test
     fun devSignInSendsConfiguredName() =
         runTest {
             val repository =

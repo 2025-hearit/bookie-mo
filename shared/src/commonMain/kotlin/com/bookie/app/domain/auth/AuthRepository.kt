@@ -41,6 +41,18 @@ interface AuthRepository {
     /** Google ID 토큰(`aud` = 웹 클라이언트 id)을 백엔드 토큰으로 바꾼다. `POST /v1/auth/google` */
     suspend fun signInWithGoogle(idToken: String): Account
 
+    /**
+     * Apple ID 토큰(`aud` = 번들 id)을 백엔드 토큰으로 바꾼다. `POST /v1/auth/apple`
+     *
+     * @param rawNonce Apple 요청에 넣은 nonce 의 원본 (Apple 에는 SHA-256 hex 를 넣었다)
+     * @param fullName Apple 이 첫 로그인 때만 주는 이름. 백엔드가 표시 이름으로 남긴다
+     */
+    suspend fun signInWithApple(
+        identityToken: String,
+        rawNonce: String,
+        fullName: String?,
+    ): Account
+
     /** 개발용 로그인. 서버에서 켠 경우만 된다. `POST /v1/auth/dev` */
     suspend fun signInForDevelopment(): Account
 
