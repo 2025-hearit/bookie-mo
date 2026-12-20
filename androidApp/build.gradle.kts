@@ -26,6 +26,47 @@ val googleServerClientId: String =
         ).orElse(providers.gradleProperty("bookie.googleServerClientId"))
         .getOrElse("")
 
+/** local.properties (커밋하지 않음). 없으면 빈 값 */
+val localProperties: java.util.Properties =
+    java.util.Properties().apply {
+        providers
+            .fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+            .asText
+            .orNull
+            ?.let { load(it.reader()) }
+    }
+
+/** 환경 변수 → local.properties 순서로 찾는다. 비어 있으면 null */
+fun buildSetting(
+    env: String,
+    property: String,
+): String? =
+    providers.environmentVariable(env).orNull?.takeIf { it.isNotBlank() }
+        ?: localProperties.getProperty(property)?.takeIf { it.isNotBlank() }
+
+/**
+ * 출시용(업로드 키) 서명. 키 파일과 비밀번호는 저장소에 넣지 않는다(.gitignore 의 *.jks, *.keystore).
+ * 값이 모두 있을 때만 release 빌드에 서명하고, 없으면 건너뛴다(서명 안 된 release 가 나온다).
+ *
+ * - BOOKIE_UPLOAD_STORE_FILE / bookie.upload.storeFile: 키 저장소 경로 (절대 경로 또는 저장소 루트 기준)
+ * - BOOKIE_UPLOAD_STORE_PASSWORD / bookie.upload.storePassword
+ * - BOOKIE_UPLOAD_KEY_ALIAS / bookie.upload.keyAlias (기본 upload)
+ * - BOOKIE_UPLOAD_KEY_PASSWORD / bookie.upload.keyPassword
+ */
+val uploadKeystore: File? =
+    buildSetting("BOOKIE_UPLOAD_STORE_FILE", "bookie.upload.storeFile")
+        ?.let { rootProject.file(it) }
+        ?.takeIf { file ->
+            file.isFile.also { found -> if (!found) logger.warn("업로드 키 저장소를 찾지 못해 release 서명을 건너뛰어요: $file") }
+        }
+val uploadStorePassword: String? = buildSetting("BOOKIE_UPLOAD_STORE_PASSWORD", "bookie.upload.storePassword")
+val uploadKeyAlias: String = buildSetting("BOOKIE_UPLOAD_KEY_ALIAS", "bookie.upload.keyAlias") ?: "upload"
+val uploadKeyPassword: String? = buildSetting("BOOKIE_UPLOAD_KEY_PASSWORD", "bookie.upload.keyPassword")
+val canSignRelease = uploadKeystore != null && uploadStorePassword != null && uploadKeyPassword != null
+
+/** Play 에 올릴 때마다 늘려야 한다. 기본 1 */
+val bookieVersionCode: Int = buildSetting("BOOKIE_VERSION_CODE", "bookie.versionCode")?.toIntOrNull() ?: 1
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17
@@ -57,7 +98,7 @@ android {
             libs.versions.android.targetSdk
                 .get()
                 .toInt()
-        versionCode = 1
+        versionCode = bookieVersionCode
         versionName = "1.0"
 
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"$googleServerClientId\"")
@@ -67,8 +108,19 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    signingConfigs {
+        if (canSignRelease) {
+            create("release") {
+                storeFile = uploadKeystore
+                storePassword = uploadStorePassword
+                keyAlias = uploadKeyAlias
+                keyPassword = uploadKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
