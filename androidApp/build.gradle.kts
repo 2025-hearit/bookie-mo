@@ -28,7 +28,7 @@ dependencies {
 }
 
 android {
-    namespace = "com.bookie.app"
+    namespace = "read.book.bookie"
     compileSdk =
         libs.versions.android.compileSdk
             .get()

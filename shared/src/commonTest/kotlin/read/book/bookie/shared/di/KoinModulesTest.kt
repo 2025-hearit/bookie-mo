@@ -1,0 +1,46 @@
+package read.book.bookie.shared.di
+
+import read.book.bookie.shared.data.auth.Authenticator
+import read.book.bookie.shared.data.auth.DevAuthenticator
+import read.book.bookie.shared.data.auth.SettingsTokenStore
+import read.book.bookie.shared.data.auth.TokenStore
+import read.book.bookie.shared.domain.book.BookRepository
+import read.book.bookie.shared.domain.reader.ReaderPreferences
+import read.book.bookie.shared.presentation.reader.ReaderViewModel
+import com.russhwolf.settings.MapSettings
+import com.russhwolf.settings.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.koin.core.parameter.parametersOf
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertIs
+import kotlin.test.assertSame
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class KoinModulesTest {
+    // 돌리지 않는 디스패처라서 ViewModel 을 만들어도 서버를 부르지 않는다.
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `모든 의존성을 만들 수 있다`() {
+        val app = koinApplication { modules(appModules + module { single<Settings> { MapSettings() } }) }
+        val koin = app.koin
+        assertIs<ReaderViewModel>(koin.get<ReaderViewModel> { parametersOf("demian") })
+        assertSame(koin.get<BookRepository>(), koin.get<BookRepository>())
+        assertSame(koin.get<ReaderPreferences>(), koin.get<ReaderPreferences>())
+        assertIs<SettingsTokenStore>(koin.get<TokenStore>())
+        assertIs<DevAuthenticator>(koin.get<Authenticator>())
+        app.close()
+    }
+}

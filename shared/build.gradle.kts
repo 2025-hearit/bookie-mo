@@ -19,7 +19,7 @@ kotlin {
         }
     }
     android {
-        namespace = "com.bookie.app.shared"
+        namespace = "read.book.bookie.shared"
         compileSdk =
             libs.versions.android.compileSdk
                 .get()
