@@ -19,11 +19,11 @@ kotlin {
     }
 }
 dependencies {
+    // 공용 화면과 Android Activity 진입점
     implementation(project(":shared"))
-
     implementation(libs.androidx.activity.compose)
 
-    implementation(libs.compose.uiToolingPreview)
+    // 디버그 앱에서 Compose 프리뷰 실행
     debugImplementation(libs.compose.uiTooling)
 }
 
