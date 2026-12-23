@@ -68,6 +68,7 @@ import bookie.shared.generated.resources.settings
 import bookie.shared.generated.resources.unbounded_bold
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.presentation.common.BookieTabBar
+import read.book.bookie.shared.presentation.common.BookieTabPage
 import read.book.bookie.shared.presentation.common.noRippleSelectable
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.DrawableResource
@@ -293,11 +294,13 @@ private fun FrankensteinCover(
 internal fun ConversationTabBar(
     hasUnread: Boolean,
     onHome: () -> Unit,
+    onLibrary: () -> Unit,
 ) {
     BookieTabBar(
-        homeSelected = false,
+        selectedPage = BookieTabPage.Conversation,
         unreadIndicator = if (hasUnread) Res.drawable.conversation_unread_dot else null,
         onHome = onHome,
+        onLibrary = onLibrary,
     )
 }
 
@@ -396,7 +399,7 @@ private fun FrankensteinCoverPreview() {
 @Composable
 private fun ConversationTabBarPreview() {
     ConversationComponentPreview {
-        ConversationTabBar(hasUnread = true, onHome = {})
+        ConversationTabBar(hasUnread = true, onHome = {}, onLibrary = {})
     }
 }
 
