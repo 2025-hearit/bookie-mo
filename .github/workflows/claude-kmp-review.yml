@@ -1,10 +1,12 @@
 # GitHub 서버(ubuntu-latest)에서 Claude 구독 토큰(CLAUDE_CODE_OAUTH_TOKEN secret)으로 실행한다. API 키 불필요, Mac 꺼도 됨.
+# 자동 리뷰는 PR을 열 때(또는 draft → ready) 한 번만. 푸시할 때마다 새 리뷰가 쌓이지 않도록 synchronize는 뺐다.
+# 커밋을 더 올린 뒤 다시 리뷰받으려면 PR에 '@claude review' 코멘트를 단다.
 # 건너뛰기: PR 제목/본문에 /skip-review 또는 skip-review 라벨 (@claude review 코멘트는 항상 실행)
 name: Claude KMP Review
 
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, unlabeled]
+    types: [opened, ready_for_review, unlabeled]
     branches: [develop, main]
     paths:
       - '**/*.kt'
@@ -18,8 +20,9 @@ on:
   issue_comment:
     types: [created]
 
+# '@claude review'가 아닌 코멘트(봇 링크 등)는 run마다 다른 그룹에 넣어, 진행 중인 리뷰를 취소하지 않게 한다
 concurrency:
-  group: claude-kmp-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: claude-kmp-review-${{ (github.event_name == 'pull_request' || contains(github.event.comment.body, '@claude review')) && (github.event.pull_request.number || github.event.issue.number) || github.run_id }}
   cancel-in-progress: true
 
 jobs:
