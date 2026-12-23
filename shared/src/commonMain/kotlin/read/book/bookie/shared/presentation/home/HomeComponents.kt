@@ -358,6 +358,7 @@ private fun HomeSectionTitle(
 internal fun HomeTabBar(
     onConversations: () -> Unit,
     onLibrary: () -> Unit,
+    onSentences: () -> Unit,
 ) {
     Box(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
@@ -369,6 +370,7 @@ internal fun HomeTabBar(
             modifier = Modifier.widthIn(max = 430.dp),
             onConversation = onConversations,
             onLibrary = onLibrary,
+            onSentences = onSentences,
         )
     }
 }
@@ -711,7 +713,7 @@ private fun HomeSectionTitlePreview() {
 @Preview(name = "Home Tab Bar Dark", widthDp = 430, uiMode = 32)
 @Composable
 private fun HomeTabBarPreview() {
-    HomeComponentPreview { _, _ -> HomeTabBar(onConversations = {}, onLibrary = {}) }
+    HomeComponentPreview { _, _ -> HomeTabBar(onConversations = {}, onLibrary = {}, onSentences = {}) }
 }
 
 @Preview(name = "Character Portraits")

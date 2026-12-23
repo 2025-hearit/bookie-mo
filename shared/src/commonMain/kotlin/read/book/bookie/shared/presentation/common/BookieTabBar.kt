@@ -52,6 +52,7 @@ internal enum class BookieTabPage {
     Home,
     Conversation,
     Library,
+    Sentences,
 }
 
 @Composable
@@ -62,10 +63,11 @@ internal fun BookieTabBar(
     onHome: (() -> Unit)? = null,
     onConversation: (() -> Unit)? = null,
     onLibrary: (() -> Unit)? = null,
+    onSentences: (() -> Unit)? = null,
 ) {
     val dividerColor = MaterialTheme.colorScheme.outlineVariant
     val dividerThickness = DividerDefaults.Thickness
-    val mutedInactive = selectedPage == BookieTabPage.Library
+    val mutedInactive = selectedPage == BookieTabPage.Library || selectedPage == BookieTabPage.Sentences
     Row(
         modifier =
             modifier
@@ -97,7 +99,13 @@ internal fun BookieTabBar(
             mutedInactive = true,
             onClick = onLibrary,
         )
-        BookieTab(Res.string.tab_sentences, Modifier.weight(1f))
+        BookieTab(
+            Res.string.tab_sentences,
+            Modifier.weight(1f),
+            selected = selectedPage == BookieTabPage.Sentences,
+            mutedInactive = true,
+            onClick = onSentences,
+        )
     }
 }
 
@@ -180,6 +188,21 @@ private fun BookieLibraryTabBarPreview() {
             unreadIndicator = Res.drawable.conversation_unread_dot,
             onHome = {},
             onConversation = {},
+        )
+    }
+}
+
+@Preview(name = "Sentences Selected Light", widthDp = 430, uiMode = 16)
+@Preview(name = "Sentences Selected Dark", widthDp = 430, uiMode = 32)
+@Composable
+private fun BookieSentencesTabBarPreview() {
+    BookieTabsPreviewTheme {
+        BookieTabBar(
+            selectedPage = BookieTabPage.Sentences,
+            unreadIndicator = Res.drawable.conversation_unread_dot,
+            onHome = {},
+            onConversation = {},
+            onLibrary = {},
         )
     }
 }

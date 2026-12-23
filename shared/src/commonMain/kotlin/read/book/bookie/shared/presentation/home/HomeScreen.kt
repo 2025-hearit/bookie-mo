@@ -31,6 +31,7 @@ internal fun HomeScreen(
     darkTheme: Boolean,
     onConversations: () -> Unit,
     onLibrary: () -> Unit,
+    onSentences: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
@@ -66,7 +67,7 @@ internal fun HomeScreen(
                     Spacer(Modifier.height(18.dp))
                     HomeCharacters()
                 }
-                HomeTabBar(onConversations, onLibrary)
+                HomeTabBar(onConversations, onLibrary, onSentences)
             }
         }
     }
@@ -76,7 +77,7 @@ internal fun HomeScreen(
 @Composable
 private fun HomeLightPreview() {
     BookieTheme(darkTheme = false) {
-        HomeScreen(darkTheme = false, onConversations = {}, onLibrary = {})
+        HomeScreen(darkTheme = false, onConversations = {}, onLibrary = {}, onSentences = {})
     }
 }
 
@@ -84,6 +85,6 @@ private fun HomeLightPreview() {
 @Composable
 private fun HomeDarkPreview() {
     BookieTheme(darkTheme = true) {
-        HomeScreen(darkTheme = true, onConversations = {}, onLibrary = {})
+        HomeScreen(darkTheme = true, onConversations = {}, onLibrary = {}, onSentences = {})
     }
 }

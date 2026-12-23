@@ -135,6 +135,7 @@ internal fun ConversationScreen(
     repository: ConversationRepository,
     onHome: () -> Unit,
     onLibrary: () -> Unit,
+    onSentences: () -> Unit,
 ) {
     val uiState by produceState<ConversationUiState>(initialValue = ConversationUiState.Loading, key1 = repository) {
         value = ConversationUiState.Loading
@@ -147,7 +148,7 @@ internal fun ConversationScreen(
                 ConversationUiState.Error
             }
     }
-    ConversationScreenContent(uiState = uiState, onHome = onHome, onLibrary = onLibrary)
+    ConversationScreenContent(uiState = uiState, onHome = onHome, onLibrary = onLibrary, onSentences = onSentences)
 }
 
 @Composable
@@ -155,6 +156,7 @@ private fun ConversationScreenContent(
     uiState: ConversationUiState,
     onHome: () -> Unit,
     onLibrary: () -> Unit,
+    onSentences: () -> Unit,
 ) {
     val darkTheme = isSystemInDarkTheme()
     ConversationTheme(darkTheme) {
@@ -196,6 +198,7 @@ private fun ConversationScreenContent(
                 hasUnread = uiState is ConversationUiState.Success && uiState.conversations.any { it.unreadCount > 0 },
                 onHome = onHome,
                 onLibrary = onLibrary,
+                onSentences = onSentences,
             )
         }
     }
@@ -225,7 +228,7 @@ private fun ConversationScreenPreview() {
                 lastActivity = "어제",
             ),
         )
-    ConversationScreenContent(uiState = ConversationUiState.Success(conversations), onHome = {}, onLibrary = {})
+    ConversationScreenContent(uiState = ConversationUiState.Success(conversations), onHome = {}, onLibrary = {}, onSentences = {})
 }
 
 @Composable

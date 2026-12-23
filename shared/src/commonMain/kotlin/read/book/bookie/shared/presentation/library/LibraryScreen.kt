@@ -76,6 +76,7 @@ internal fun LibraryScreen(
     darkTheme: Boolean,
     onHome: () -> Unit,
     onConversations: () -> Unit,
+    onSentences: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
@@ -137,6 +138,7 @@ internal fun LibraryScreen(
                 modifier = Modifier.widthIn(max = 430.dp),
                 onHome = onHome,
                 onConversation = onConversations,
+                onSentences = onSentences,
             )
             Spacer(Modifier.height((28.dp - bottomInset).coerceAtLeast(0.dp)))
         }
@@ -282,7 +284,7 @@ private fun LibraryStatusChip(
 private fun LibraryScreenPreview() {
     val darkTheme = isSystemInDarkTheme()
     BookieTheme(darkTheme = darkTheme) {
-        LibraryScreen(darkTheme = darkTheme, onHome = {}, onConversations = {})
+        LibraryScreen(darkTheme = darkTheme, onHome = {}, onConversations = {}, onSentences = {})
     }
 }
 

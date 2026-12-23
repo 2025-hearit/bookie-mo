@@ -295,12 +295,14 @@ internal fun ConversationTabBar(
     hasUnread: Boolean,
     onHome: () -> Unit,
     onLibrary: () -> Unit,
+    onSentences: () -> Unit,
 ) {
     BookieTabBar(
         selectedPage = BookieTabPage.Conversation,
         unreadIndicator = if (hasUnread) Res.drawable.conversation_unread_dot else null,
         onHome = onHome,
         onLibrary = onLibrary,
+        onSentences = onSentences,
     )
 }
 
@@ -399,7 +401,7 @@ private fun FrankensteinCoverPreview() {
 @Composable
 private fun ConversationTabBarPreview() {
     ConversationComponentPreview {
-        ConversationTabBar(hasUnread = true, onHome = {}, onLibrary = {})
+        ConversationTabBar(hasUnread = true, onHome = {}, onLibrary = {}, onSentences = {})
     }
 }
 
