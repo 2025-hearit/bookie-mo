@@ -19,7 +19,7 @@ kotlin {
         }
     }
     android {
-        namespace = "com.bookie.app.shared"
+        namespace = "read.book.bookie.shared"
         compileSdk =
             libs.versions.android.compileSdk
                 .get()
@@ -45,35 +45,42 @@ kotlin {
     }
     sourceSets {
         androidMain.dependencies {
+            // 시스템 바 제어와 Android HTTP 엔진
             implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.client.okhttp)
-            implementation(libs.compose.uiToolingPreview)
-            implementation(libs.compose.uiTooling)
         }
         commonMain.dependencies {
+            // 공용 화면, 리소스, 프리뷰
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.uiToolingPreview)
-            implementation(libs.androidx.lifecycle.viewmodelCompose)
-            implementation(libs.androidx.lifecycle.runtimeCompose)
+
+            // 화면 상태와 의존성 주입
+            implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.kotlinx.collections.immutable)
-            implementation(libs.kotlinx.serialization.json)
-            implementation(libs.multiplatformSettings.noArg)
             implementation(libs.koin.core)
             implementation(libs.koin.compose.viewmodel)
+
+            // HTTP 클라이언트와 JSON 직렬화
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.auth)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
+            implementation(libs.kotlinx.serialization.json)
+
+            // 로컬 설정과 파일 캐시
+            implementation(libs.multiplatformSettings.noArg)
             implementation(libs.okio)
         }
         iosMain.dependencies {
+            // iOS HTTP 엔진
             implementation(libs.ktor.client.darwin)
         }
         commonTest.dependencies {
+            // 공용 단위 테스트와 네트워크·저장소 테스트 대역
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.ktor.client.mock)
@@ -81,11 +88,13 @@ kotlin {
             implementation(libs.multiplatformSettings.test)
         }
         getByName("androidDeviceTest").dependencies {
+            // commonTest를 기기에서 실행하는 계측 러너
             implementation(libs.androidx.testRunner)
         }
     }
 }
 
 dependencies {
+    // Android Studio에서 shared 모듈의 Compose 프리뷰 렌더링
     androidRuntimeClasspath(libs.compose.uiTooling)
 }
