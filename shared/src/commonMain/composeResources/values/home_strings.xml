@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_search">검색</string>
+    <string name="home_title">오늘은 누구와\n이야기해 볼까요?</string>
+    <string name="home_featured">오늘의 인물</string>
+    <string name="home_featured_description">『데미안』 · 어른 같은 눈빛의 아이</string>
+    <string name="home_featured_quote">“새는 알을 깨고 나온다. 너는 무엇을 깨고 싶어?”</string>
+    <string name="home_demian">데미안</string>
+    <string name="home_demian_book">『데미안』</string>
+    <string name="home_open_book">『데미안』 읽기</string>
+    <string name="home_demian_author">헤르만 헤세</string>
+    <string name="home_continue">이어서 대화하기</string>
+    <string name="home_all">전체</string>
+    <string name="home_kromer">크로머</string>
+    <string name="home_kromer_excerpt">“그럼 증명해 봐. 내일 그 집 앞에서.”</string>
+    <string name="home_kromer_time">2분 전</string>
+    <string name="home_elizabeth">엘리자베스</string>
+    <string name="home_pride_book">『오만과 편견』</string>
+    <string name="home_elizabeth_excerpt">“첫인상이 다 틀린 건 아니잖아요?”</string>
+    <string name="home_elizabeth_time">어제</string>
+    <string name="home_unread">읽지 않은 대화</string>
+    <string name="home_characters">책 속 인물들</string>
+    <string name="home_sinclair">싱클레어</string>
+    <string name="home_darcy">다아시</string>
+    <string name="home_gregor">그레고르</string>
+    <string name="home_creature">괴물</string>
+</resources>
