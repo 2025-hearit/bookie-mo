@@ -9,6 +9,7 @@ import com.bookie.app.domain.book.Chapter
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.ServerResponseException
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -71,7 +72,7 @@ internal class DefaultBookRepository(
                     .map { info -> async { chapter(book.book, info) } }
                     .awaitAll()
             }
-        cache.writeBook(book)
+        bestEffort { cache.writeBook(book) }
         return book.toDomain(chapters)
     }
 
@@ -83,7 +84,7 @@ internal class DefaultBookRepository(
         val bytes = api.chapterFile(checkNotNull(info.url) { "${info.chapter}장의 주소가 없습니다" })
         check(bytes.matches(info)) { "${info.chapter}장 파일이 깨졌습니다" }
         val chapter = parse(bytes)
-        cache.writeChapter(bookId, info, bytes)
+        bestEffort { cache.writeChapter(bookId, info, bytes) }
         return chapter
     }
 
@@ -91,6 +92,17 @@ internal class DefaultBookRepository(
         val book = cache.readBook(bookId) ?: return null
         val chapters = book.chapters.filter { !it.locked }.mapNotNull { cache.readChapter(bookId, it)?.let(::parse) }
         return if (chapters.isEmpty()) null else book.toDomain(chapters)
+    }
+
+    /** 캐시는 다음 실행을 빠르게 할 뿐이다. 디스크가 가득 차는 등 쓰기에 실패해도 이미 받은 책은 연다. */
+    private inline fun bestEffort(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 다음에 다시 받는다.
+        }
     }
 
     private fun parse(bytes: ByteArray): Chapter = BookieJson.decodeFromString<ChapterDto>(bytes.decodeToString()).toDomain()

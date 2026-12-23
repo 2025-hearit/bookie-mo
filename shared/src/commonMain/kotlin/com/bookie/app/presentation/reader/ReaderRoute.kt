@@ -1,6 +1,11 @@
 package com.bookie.app.presentation.reader
 
 import androidx.compose.foundation.background
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.reader_error_network
+import bookie.shared.generated.resources.reader_error_title
+import bookie.shared.generated.resources.reader_error_unknown
+import bookie.shared.generated.resources.reader_retry
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bookie.app.presentation.common.SystemBarsAppearance
 import com.bookie.app.presentation.reader.ui.ReaderScreen
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -49,8 +55,17 @@ internal fun ReaderRoute(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("책을 열 수 없어요\n${content.message}", color = palette.text, textAlign = TextAlign.Center)
-                    TextButton(onClick = { onIntent(ReaderIntent.Load) }) { Text("다시 시도", color = palette.selectionTint) }
+                    val reason =
+                        when (content.reason) {
+                            LoadError.Network -> Res.string.reader_error_network
+                            LoadError.Unknown -> Res.string.reader_error_unknown
+                        }
+                    Text(
+                        stringResource(Res.string.reader_error_title) + "\n" + stringResource(reason),
+                        color = palette.text,
+                        textAlign = TextAlign.Center,
+                    )
+                    TextButton(onClick = { onIntent(ReaderIntent.Load) }) { Text(stringResource(Res.string.reader_retry), color = palette.selectionTint) }
                 }
             }
 

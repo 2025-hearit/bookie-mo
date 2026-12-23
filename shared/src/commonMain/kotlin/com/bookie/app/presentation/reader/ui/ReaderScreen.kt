@@ -1,5 +1,21 @@
 package com.bookie.app.presentation.reader.ui
 
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.reader_annotations_empty
+import bookie.shared.generated.resources.reader_delete
+import bookie.shared.generated.resources.reader_font_size
+import bookie.shared.generated.resources.reader_line_height
+import bookie.shared.generated.resources.reader_memo_view
+import bookie.shared.generated.resources.reader_scroll_mode
+import bookie.shared.generated.resources.reader_tab_contents
+import bookie.shared.generated.resources.reader_tab_my_sentences
+import bookie.shared.generated.resources.reader_tab_view_settings
+import bookie.shared.generated.resources.reader_theme
+import bookie.shared.generated.resources.reader_theme_dark
+import bookie.shared.generated.resources.reader_theme_light
+import bookie.shared.generated.resources.reader_character_chat_unavailable
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -138,9 +154,9 @@ internal fun ReaderScreen(
     LaunchedEffect(effects) {
         effects.collect { effect ->
             when (effect) {
-                is ReaderEffect.ShowMessage -> {
+                is ReaderEffect.CharacterChatUnavailable -> {
                     snackbar.currentSnackbarData?.dismiss()
-                    snackbar.showSnackbar(effect.text)
+                    snackbar.showSnackbar(getString(Res.string.reader_character_chat_unavailable, effect.name))
                 }
             }
         }
@@ -531,7 +547,7 @@ private fun BlockView(env: BlockEnv, chapter: Int, blockIndex: Int, start: Int, 
                         .clickable { openPopup() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(ReaderIcons.Edit, "메모 보기", tint = env.palette.highlightTint, modifier = Modifier.size(12.dp))
+                    Icon(ReaderIcons.Edit, stringResource(Res.string.reader_memo_view), tint = env.palette.highlightTint, modifier = Modifier.size(12.dp))
                 }
             }
         }
@@ -595,7 +611,11 @@ private fun CustomSettingsSheet(
                 .padding(bottom = 24.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                listOf("보기 설정", "목차", "내 문장 ${annotations.size}").forEachIndexed { i, label ->
+                listOf(
+                    stringResource(Res.string.reader_tab_view_settings),
+                    stringResource(Res.string.reader_tab_contents),
+                    stringResource(Res.string.reader_tab_my_sentences, annotations.size),
+                ).forEachIndexed { i, label ->
                     Text(
                         label,
                         color = if (tab == i) palette.text else palette.subText,
@@ -615,7 +635,7 @@ private fun CustomSettingsSheet(
                         activeTrackColor = palette.text,
                         inactiveTrackColor = palette.divider,
                     )
-                    SettingLabel("글자 크기  ${(settings.fontScale * 100).roundToInt()}%", palette)
+                    SettingLabel(stringResource(Res.string.reader_font_size, (settings.fontScale * 100).roundToInt()), palette)
                     Slider(
                         value = settings.fontScale,
                         onValueChange = { onChange(settings.copy(fontScale = (it * 10).roundToInt() / 10f)) },
@@ -623,7 +643,7 @@ private fun CustomSettingsSheet(
                         steps = 7,
                         colors = sliderColors,
                     )
-                    SettingLabel("줄 간격  ${settings.lineHeight.oneDecimal()}", palette)
+                    SettingLabel(stringResource(Res.string.reader_line_height, settings.lineHeight.oneDecimal()), palette)
                     Slider(
                         value = settings.lineHeight,
                         onValueChange = { onChange(settings.copy(lineHeight = (it * 10).roundToInt() / 10f)) },
@@ -631,13 +651,13 @@ private fun CustomSettingsSheet(
                         steps = 5,
                         colors = sliderColors,
                     )
-                    SettingLabel("테마", palette)
+                    SettingLabel(stringResource(Res.string.reader_theme), palette)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                        ThemeChip("다크", settings.dark, palette) { onChange(settings.copy(dark = true)) }
-                        ThemeChip("라이트", !settings.dark, palette) { onChange(settings.copy(dark = false)) }
+                        ThemeChip(stringResource(Res.string.reader_theme_dark), settings.dark, palette) { onChange(settings.copy(dark = true)) }
+                        ThemeChip(stringResource(Res.string.reader_theme_light), !settings.dark, palette) { onChange(settings.copy(dark = false)) }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("스크롤 모드", color = palette.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(stringResource(Res.string.reader_scroll_mode), color = palette.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Switch(
                             checked = settings.scroll,
                             onCheckedChange = { onChange(settings.copy(scroll = it)) },
@@ -666,7 +686,7 @@ private fun CustomSettingsSheet(
 
                 else -> if (annotations.isEmpty()) {
                     Text(
-                        "아직 좋아요하거나 메모한 문장이 없어요.\n문장을 꾹 눌러서 좋아요/메모를 남겨보세요.",
+                        stringResource(Res.string.reader_annotations_empty),
                         color = palette.subText,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(vertical = 24.dp),
@@ -733,7 +753,7 @@ private fun AnnotationRow(
                 .clickable(onClick = onDelete),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(ReaderIcons.Close, "삭제", tint = palette.subText, modifier = Modifier.size(14.dp))
+            Icon(ReaderIcons.Close, stringResource(Res.string.reader_delete), tint = palette.subText, modifier = Modifier.size(14.dp))
         }
     }
 }

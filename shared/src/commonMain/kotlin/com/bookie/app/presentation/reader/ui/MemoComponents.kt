@@ -1,5 +1,14 @@
 package com.bookie.app.presentation.reader.ui
 
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.reader_cancel
+import bookie.shared.generated.resources.reader_delete
+import bookie.shared.generated.resources.reader_memo_add
+import bookie.shared.generated.resources.reader_memo_edit
+import bookie.shared.generated.resources.reader_memo_placeholder
+import bookie.shared.generated.resources.reader_my_memo
+import bookie.shared.generated.resources.reader_save
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,7 +101,7 @@ internal fun MemoSheet(
                 Icon(ReaderIcons.Edit, null, tint = palette.highlightTint, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (initial.isBlank()) "메모 남기기" else "메모 수정",
+                    stringResource(if (initial.isBlank()) Res.string.reader_memo_add else Res.string.reader_memo_edit),
                     color = palette.text,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -100,7 +109,7 @@ internal fun MemoSheet(
                 )
                 if (onDelete != null) {
                     Text(
-                        "삭제",
+                        stringResource(Res.string.reader_delete),
                         color = palette.subText,
                         fontSize = 13.sp,
                         modifier = Modifier
@@ -148,7 +157,7 @@ internal fun MemoSheet(
             ) {
                 if (text.isEmpty()) {
                     Text(
-                        "이 문장에서 떠오른 생각을 적어보세요",
+                        stringResource(Res.string.reader_memo_placeholder),
                         color = palette.subText,
                         fontSize = 15.sp,
                         lineHeight = 24.sp,
@@ -175,8 +184,8 @@ internal fun MemoSheet(
                     modifier = Modifier.weight(1f),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SheetButton("취소", palette.chipBackground, palette.text, enabled = true, onClick = onDismiss)
-                    SheetButton("저장", palette.highlightTint, palette.background, enabled = canSave) { onSave(text) }
+                    SheetButton(stringResource(Res.string.reader_cancel), palette.chipBackground, palette.text, enabled = true, onClick = onDismiss)
+                    SheetButton(stringResource(Res.string.reader_save), palette.highlightTint, palette.background, enabled = canSave) { onSave(text) }
                 }
             }
         }
@@ -220,7 +229,7 @@ internal fun MemoPreview(palette: ReaderPalette, memo: String, onClick: () -> Un
         Icon(ReaderIcons.Edit, null, tint = palette.highlightTint, modifier = Modifier.padding(top = 2.dp).size(12.dp))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text("내 메모", color = palette.highlightTint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(Res.string.reader_my_memo), color = palette.highlightTint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(2.dp))
             Text(
                 memo,
