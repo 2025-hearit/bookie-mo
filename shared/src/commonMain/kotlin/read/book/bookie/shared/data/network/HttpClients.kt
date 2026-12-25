@@ -1,6 +1,5 @@
 package read.book.bookie.shared.data.network
 
-import read.book.bookie.shared.data.auth.AuthSession
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
@@ -12,6 +11,7 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import read.book.bookie.shared.data.auth.AuthSession
 
 /** 계약: 같은 버전 안에서 필드가 늘 수 있으므로 모르는 필드는 무시한다. */
 internal val BookieJson = Json { ignoreUnknownKeys = true }
@@ -37,7 +37,9 @@ internal fun apiHttpClient(
             bearer {
                 loadTokens { session.load().let { BearerTokens(it.accessToken, it.refreshToken) } }
                 refreshTokens {
-                    session.refresh(oldTokens?.refreshToken).let { BearerTokens(it.accessToken, it.refreshToken) }
+                    session
+                        .refresh(oldTokens?.refreshToken)
+                        .let { BearerTokens(it.accessToken, it.refreshToken) }
                 }
                 sendWithoutRequest { true }
             }

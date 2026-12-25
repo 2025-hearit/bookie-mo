@@ -1,10 +1,10 @@
 package read.book.bookie.shared.data.conversation
 
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationRepository
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 
 internal object SampleConversationRepository : ConversationRepository {
     override suspend fun fetchConversations(): ImmutableList<Conversation> =

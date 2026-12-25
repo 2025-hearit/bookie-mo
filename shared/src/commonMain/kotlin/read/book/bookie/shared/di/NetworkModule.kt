@@ -1,11 +1,11 @@
 package read.book.bookie.shared.di
 
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
 import read.book.bookie.shared.data.book.BookApi
 import read.book.bookie.shared.data.network.ApiConfig
 import read.book.bookie.shared.data.network.apiHttpClient
 import read.book.bookie.shared.data.network.plainHttpClient
-import org.koin.core.qualifier.named
-import org.koin.dsl.module
 
 /** 토큰을 붙이지 않는 클라이언트 (로그인, 장 파일) */
 internal val PlainClient = named("plain")

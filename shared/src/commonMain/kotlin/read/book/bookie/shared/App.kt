@@ -77,7 +77,7 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
 
     BookieTheme(darkTheme) {
         systemBackHandler(
-            screen == AppScreen.Conversations || screen == AppScreen.Library || screen == AppScreen.Sentences,
+            screen == AppScreen.Library || screen == AppScreen.Sentences,
             openHome,
         )
         when (screen) {
@@ -103,6 +103,7 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
             AppScreen.Conversations -> {
                 ConversationScreen(
                     repository = SampleConversationRepository,
+                    systemBackHandler = systemBackHandler,
                     onHome = openHome,
                     onLibrary = { screen = AppScreen.Library },
                     onSentences = openSentences,
