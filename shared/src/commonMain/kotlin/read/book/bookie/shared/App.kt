@@ -18,11 +18,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.splash_confirm
 import bookie.shared.generated.resources.splash_sign_in_notice
+import org.jetbrains.compose.resources.stringResource
 import read.book.bookie.shared.data.conversation.SampleConversationRepository
 import read.book.bookie.shared.presentation.conversation.ConversationScreen
 import read.book.bookie.shared.presentation.home.HomeScreen
+import read.book.bookie.shared.presentation.library.LibraryScreen
+import read.book.bookie.shared.presentation.sentences.SentencesScreen
 import read.book.bookie.shared.presentation.splash.SplashScreen
-import org.jetbrains.compose.resources.stringResource
 
 private val LightColors =
     lightColorScheme(
@@ -60,6 +62,8 @@ private enum class AppScreen {
     Splash,
     Home,
     Conversations,
+    Library,
+    Sentences,
 }
 
 @Composable
@@ -69,30 +73,63 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
     var showSignInNotice by rememberSaveable { mutableStateOf(false) }
     val screenStateHolder = rememberSaveableStateHolder()
     val openHome: () -> Unit = { screen = AppScreen.Home }
+    val openSentences: () -> Unit = { screen = AppScreen.Sentences }
 
     BookieTheme(darkTheme) {
-        systemBackHandler(screen == AppScreen.Conversations, openHome)
+        systemBackHandler(
+            screen == AppScreen.Conversations || screen == AppScreen.Library || screen == AppScreen.Sentences,
+            openHome,
+        )
         when (screen) {
-            AppScreen.Splash ->
+            AppScreen.Splash -> {
                 SplashScreen(
                     darkTheme = darkTheme,
                     onStartConversation = openHome,
                     onSignIn = { showSignInNotice = true },
                 )
+            }
 
-            AppScreen.Home ->
+            AppScreen.Home -> {
                 screenStateHolder.SaveableStateProvider(AppScreen.Home.name) {
                     HomeScreen(
                         darkTheme = darkTheme,
                         onConversations = { screen = AppScreen.Conversations },
+                        onLibrary = { screen = AppScreen.Library },
+                        onSentences = openSentences,
                     )
                 }
+            }
 
-            AppScreen.Conversations ->
+            AppScreen.Conversations -> {
                 ConversationScreen(
                     repository = SampleConversationRepository,
                     onHome = openHome,
+                    onLibrary = { screen = AppScreen.Library },
+                    onSentences = openSentences,
                 )
+            }
+
+            AppScreen.Library -> {
+                screenStateHolder.SaveableStateProvider(AppScreen.Library.name) {
+                    LibraryScreen(
+                        darkTheme = darkTheme,
+                        onHome = openHome,
+                        onConversations = { screen = AppScreen.Conversations },
+                        onSentences = openSentences,
+                    )
+                }
+            }
+
+            AppScreen.Sentences -> {
+                screenStateHolder.SaveableStateProvider(AppScreen.Sentences.name) {
+                    SentencesScreen(
+                        darkTheme = darkTheme,
+                        onHome = openHome,
+                        onConversations = { screen = AppScreen.Conversations },
+                        onLibrary = { screen = AppScreen.Library },
+                    )
+                }
+            }
         }
 
         if (showSignInNotice) {
