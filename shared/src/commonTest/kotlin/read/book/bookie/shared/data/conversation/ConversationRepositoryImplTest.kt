@@ -1,0 +1,113 @@
+package read.book.bookie.shared.data.conversation
+
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import read.book.bookie.shared.data.auth.AuthApi
+import read.book.bookie.shared.data.auth.AuthSession
+import read.book.bookie.shared.data.auth.SettingsTokenStore
+import read.book.bookie.shared.data.auth.Tokens
+import read.book.bookie.shared.data.conversation.api.ConversationApi
+import read.book.bookie.shared.data.network.ApiConfig
+import read.book.bookie.shared.data.network.apiHttpClient
+import read.book.bookie.shared.data.network.plainHttpClient
+import read.book.bookie.shared.domain.common.DataError
+import read.book.bookie.shared.domain.conversation.ConversationCharacter
+import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class ConversationRepositoryImplTest {
+    @Test
+    fun `액세스 토큰을 붙여 전체 대화를 불러오고 응답 순서를 유지한다`() =
+        runTest {
+            withRepository(
+                response =
+                    """
+                    {"conversations":[
+                      {"id":"c2","book":{"id":"demian","title":"데미안"},
+                       "character":{"id":"kromer","name":"크로머","avatar_url":"https://files.test/avatar"},
+                       "last_message":{"role":"user","text":"안녕","at":"2026-12-25T09:40:00+09:00"},
+                       "unread_count":2,"created_at":"2026-12-24T09:41:00+09:00","updated_at":"2026-12-25T09:41:00+09:00","turns_left":12},
+                      {"id":"c1","book":{"id":"story","title":"이야기"},
+                       "character":{"id":"mina","name":"미나"},
+                       "unread_count":0,"created_at":"2026-12-23T11:00:00Z","updated_at":"2026-12-24T11:00:00Z","turns_left":12}
+                    ]}
+                    """.trimIndent(),
+            ) { repository ->
+                val conversations = repository.fetchConversations()
+                assertEquals(listOf("c2", "c1"), conversations.map { it.id })
+                val first = conversations.first()
+                assertEquals("demian", first.bookId)
+                assertEquals("데미안", first.bookTitle)
+                assertEquals("크로머", first.name)
+                assertEquals(ConversationCharacter.KROMER, first.character)
+                assertEquals(ConversationMessagePreview("안녕", fromUser = true), first.lastMessage)
+                assertEquals(2, first.unreadCount)
+                assertEquals(Instant.parse("2026-12-25T00:41:00Z"), first.updatedAt)
+                assertEquals(ConversationCharacter.UNKNOWN, conversations[1].character)
+                assertNull(conversations[1].lastMessage)
+            }
+        }
+
+    @Test
+    fun `book을 전달하면 쿼리에 넣고 빈 배열을 반환한다`() =
+        runTest {
+            val book = "book / 한글"
+            withRepository(response = """{"conversations":[]}""", expectedBook = book) { repository ->
+                assertTrue(repository.fetchConversations(book).isEmpty())
+            }
+        }
+
+    @Test
+    fun `서버 오류와 잘못된 응답은 DataError로 전달한다`() =
+        runTest {
+            withRepository(response = "", status = HttpStatusCode.InternalServerError) { repository ->
+                assertEquals(500, assertFailsWith<DataError.Http> { repository.fetchConversations() }.status)
+            }
+            withRepository(response = """{"conversations":[{"id":"c1"}]}""") { repository ->
+                assertFailsWith<DataError.InvalidData> { repository.fetchConversations() }
+            }
+            withRepository(response = "unexpected response", contentType = "text/plain") { repository ->
+                assertFailsWith<DataError.InvalidData> { repository.fetchConversations() }
+            }
+        }
+
+    private suspend fun withRepository(
+        response: String,
+        expectedBook: String? = null,
+        status: HttpStatusCode = HttpStatusCode.OK,
+        contentType: String = "application/json",
+        test: suspend (ConversationRepositoryImpl) -> Unit,
+    ) {
+        val engine =
+            MockEngine { request ->
+                assertEquals(HttpMethod.Get, request.method)
+                assertEquals("/v1/conversations", request.url.encodedPath)
+                assertEquals("Bearer test-access", request.headers[HttpHeaders.Authorization])
+                assertEquals(expectedBook?.let(::listOf), request.url.parameters.getAll("book"))
+                respond(response, status, headersOf(HttpHeaders.ContentType, contentType))
+            }
+        val config = ApiConfig(baseUrl = "https://api.test/", devUserName = "dev")
+        val store = SettingsTokenStore(MapSettings()).also { it.save(Tokens("test-access", "test-refresh")) }
+        try {
+            plainHttpClient(config, engine).use { plain ->
+                val session = AuthSession(AuthApi(plain), { error("A test token is already stored") }, store)
+                apiHttpClient(config, session, engine).use { authenticated ->
+                    test(ConversationRepositoryImpl(ConversationApi(authenticated)))
+                }
+            }
+        } finally {
+            engine.close()
+        }
+    }
+}

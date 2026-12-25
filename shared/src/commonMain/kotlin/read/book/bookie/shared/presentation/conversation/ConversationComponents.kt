@@ -333,6 +333,7 @@ private data class AvatarStyle(
 internal fun ConversationAvatar(
     character: ConversationCharacter,
     size: Dp = 56.dp,
+    name: String = character.displayName,
 ) {
     val avatar =
         when (character) {
@@ -370,11 +371,25 @@ internal fun ConversationAvatar(
                     Color(0xFFBFCDE8),
                 )
             }
+
+            ConversationCharacter.UNKNOWN -> {
+                null
+            }
         }
-    ConversationArtwork(
-        resource = avatar.image,
-        modifier = Modifier.size(size).clip(CircleShape).background(avatar.background),
-    )
+    val modifier = Modifier.size(size).clip(CircleShape)
+    if (avatar != null) {
+        ConversationArtwork(avatar.image, modifier.background(avatar.background))
+    } else {
+        val colors = MaterialTheme.colorScheme
+        Box(modifier.background(colors.inverseSurface), contentAlignment = Alignment.Center) {
+            Text(
+                text = name.take(1),
+                color = colors.inverseOnSurface,
+                fontSize = (size.value / 3).sp,
+                modifier = Modifier.semantics { hideFromAccessibility() },
+            )
+        }
+    }
 }
 
 @Composable

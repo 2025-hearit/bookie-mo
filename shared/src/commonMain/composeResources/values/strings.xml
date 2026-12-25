@@ -12,6 +12,11 @@
     <string name="conversation_filter_all">전체</string>
     <string name="conversation_empty">아직 나눈 대화가 없어요.</string>
     <string name="conversation_load_error">대화 목록을 불러오지 못했어요.</string>
+    <string name="conversation_retry">다시 시도</string>
+    <string name="conversation_just_now">방금</string>
+    <string name="conversation_minutes_ago">%1$d분 전</string>
+    <string name="conversation_hours_ago">%1$d시간 전</string>
+    <string name="conversation_days_ago">%1$d일 전</string>
     <string name="conversation_book_title_format">『%1$s』</string>
     <string name="conversation_unread_messages">읽지 않은 메시지 %1$d개</string>
     <string name="conversation_recommendation_title">새로운 인물을 만나볼까요?</string>

@@ -84,6 +84,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
+import kotlin.time.Clock
 
 private val MessageAccent = Color(0xFFF05A28)
 
@@ -110,9 +111,9 @@ private val KromerSuggestions: ImmutableList<StringResource> =
 internal fun ConversationDetailScreen(
     conversation: Conversation,
     onBack: () -> Unit,
+    showKromerSample: Boolean = false,
 ) {
     val darkTheme = isSystemInDarkTheme()
-    val showKromerSample = conversation.character == ConversationCharacter.KROMER
     var draft by rememberSaveable(conversation.id) { mutableStateOf("") }
 
     ConversationTheme(darkTheme) {
@@ -156,7 +157,7 @@ internal fun ConversationDetailScreen(
                         itemsIndexed(KromerMessages) { index, message ->
                             ConversationMessage(
                                 text = stringResource(message.text),
-                                character = conversation.character,
+                                conversation = conversation,
                                 fromUser = message.fromUser,
                                 darkTheme = darkTheme,
                                 rounded = index == KromerMessages.lastIndex,
@@ -168,12 +169,12 @@ internal fun ConversationDetailScreen(
                         item {
                             ConversationReplySuggestions(darkTheme, onSelect = { draft = it })
                         }
-                    } else {
+                    } else if (conversation.lastMessage != null) {
                         item {
                             ConversationMessage(
-                                text = conversation.excerpt,
-                                character = conversation.character,
-                                fromUser = false,
+                                text = conversation.lastMessage.text,
+                                conversation = conversation,
+                                fromUser = conversation.lastMessage.fromUser,
                                 darkTheme = darkTheme,
                                 rounded = true,
                             )
@@ -217,7 +218,7 @@ private fun ConversationDetailHeader(
         ) {
             ConversationArrow("←", colors.onBackground)
         }
-        ConversationAvatar(conversation.character, size = 44.dp)
+        ConversationAvatar(conversation.character, size = 44.dp, name = conversation.name)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = conversation.name,
@@ -318,7 +319,7 @@ private fun ConversationQuote(
 @Composable
 private fun ConversationMessage(
     text: String,
-    character: ConversationCharacter,
+    conversation: Conversation,
     fromUser: Boolean,
     darkTheme: Boolean,
     rounded: Boolean,
@@ -343,7 +344,7 @@ private fun ConversationMessage(
         horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.spacedBy(8.dp),
     ) {
         if (!fromUser) {
-            ConversationAvatar(character, size = 32.dp)
+            ConversationAvatar(conversation.character, size = 32.dp, name = conversation.name)
         }
         Text(
             text = text,
@@ -531,10 +532,12 @@ private fun ConversationDetailPreview() {
                 id = "preview-kromer",
                 character = ConversationCharacter.KROMER,
                 name = "크로머",
+                bookId = "demian",
                 bookTitle = "데미안",
-                excerpt = "",
-                lastActivity = "",
+                lastMessage = null,
+                updatedAt = Clock.System.now(),
             ),
         onBack = {},
+        showKromerSample = true,
     )
 }

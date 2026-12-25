@@ -19,8 +19,7 @@ import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.splash_confirm
 import bookie.shared.generated.resources.splash_sign_in_notice
 import org.jetbrains.compose.resources.stringResource
-import read.book.bookie.shared.data.conversation.SampleConversationRepository
-import read.book.bookie.shared.presentation.conversation.ConversationScreen
+import read.book.bookie.shared.presentation.conversation.ConversationRoute
 import read.book.bookie.shared.presentation.home.HomeScreen
 import read.book.bookie.shared.presentation.library.LibraryScreen
 import read.book.bookie.shared.presentation.sentences.SentencesScreen
@@ -101,8 +100,7 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
             }
 
             AppScreen.Conversations -> {
-                ConversationScreen(
-                    repository = SampleConversationRepository,
+                ConversationRoute(
                     systemBackHandler = systemBackHandler,
                     onHome = openHome,
                     onLibrary = { screen = AppScreen.Library },

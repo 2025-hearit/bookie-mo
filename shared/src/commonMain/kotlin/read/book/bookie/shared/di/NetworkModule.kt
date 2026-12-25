@@ -3,6 +3,7 @@ package read.book.bookie.shared.di
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import read.book.bookie.shared.data.book.BookApi
+import read.book.bookie.shared.data.conversation.api.ConversationApi
 import read.book.bookie.shared.data.network.ApiConfig
 import read.book.bookie.shared.data.network.apiHttpClient
 import read.book.bookie.shared.data.network.plainHttpClient
@@ -20,4 +21,5 @@ internal val networkModule =
         single(PlainClient) { plainHttpClient(get()) }
         single(ApiClient) { apiHttpClient(get(), get()) }
         single { BookApi(client = get(ApiClient), fileClient = get(PlainClient)) }
+        single { ConversationApi(client = get(ApiClient)) }
     }

@@ -1,19 +1,30 @@
 package read.book.bookie.shared.domain.conversation
 
+import kotlin.time.Instant
+
 internal data class Conversation(
     val id: String,
     val character: ConversationCharacter,
     val name: String,
+    val bookId: String,
     val bookTitle: String,
-    val excerpt: String,
-    val lastActivity: String,
+    val lastMessage: ConversationMessagePreview?,
+    val updatedAt: Instant,
     val unreadCount: Int = 0,
 )
 
-internal enum class ConversationCharacter {
-    KROMER,
-    DEMIAN,
-    ELIZABETH,
-    GREGOR,
-    DARCY,
+internal data class ConversationMessagePreview(
+    val text: String,
+    val fromUser: Boolean,
+)
+
+internal enum class ConversationCharacter(
+    val displayName: String,
+) {
+    KROMER("크로머"),
+    DEMIAN("데미안"),
+    ELIZABETH("엘리자베스"),
+    GREGOR("그레고르"),
+    DARCY("다아시"),
+    UNKNOWN(""),
 }

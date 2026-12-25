@@ -1,12 +1,5 @@
 package read.book.bookie.shared.di
 
-import read.book.bookie.shared.data.auth.Authenticator
-import read.book.bookie.shared.data.auth.DevAuthenticator
-import read.book.bookie.shared.data.auth.SettingsTokenStore
-import read.book.bookie.shared.data.auth.TokenStore
-import read.book.bookie.shared.domain.book.BookRepository
-import read.book.bookie.shared.domain.reader.ReaderPreferences
-import read.book.bookie.shared.presentation.reader.ReaderViewModel
 import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +10,15 @@ import kotlinx.coroutines.test.setMain
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import read.book.bookie.shared.data.auth.Authenticator
+import read.book.bookie.shared.data.auth.DevAuthenticator
+import read.book.bookie.shared.data.auth.SettingsTokenStore
+import read.book.bookie.shared.data.auth.TokenStore
+import read.book.bookie.shared.domain.book.BookRepository
+import read.book.bookie.shared.domain.conversation.ConversationRepository
+import read.book.bookie.shared.domain.reader.ReaderPreferences
+import read.book.bookie.shared.presentation.conversation.ConversationViewModel
+import read.book.bookie.shared.presentation.reader.ReaderViewModel
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -37,6 +39,8 @@ class KoinModulesTest {
         val app = koinApplication { modules(appModules + module { single<Settings> { MapSettings() } }) }
         val koin = app.koin
         assertIs<ReaderViewModel>(koin.get<ReaderViewModel> { parametersOf("demian") })
+        assertIs<ConversationViewModel>(koin.get<ConversationViewModel>())
+        assertSame(koin.get<ConversationRepository>(), koin.get<ConversationRepository>())
         assertSame(koin.get<BookRepository>(), koin.get<BookRepository>())
         assertSame(koin.get<ReaderPreferences>(), koin.get<ReaderPreferences>())
         assertIs<SettingsTokenStore>(koin.get<TokenStore>())
