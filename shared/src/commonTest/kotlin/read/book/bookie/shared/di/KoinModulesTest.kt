@@ -36,7 +36,7 @@ class KoinModulesTest {
 
     @Test
     fun `모든 의존성을 만들 수 있다`() {
-        val app = koinApplication { modules(appModules + module { single<Settings> { MapSettings() } }) }
+        val app = koinApplication { modules(appModules() + module { single<Settings> { MapSettings() } }) }
         val koin = app.koin
         assertIs<ReaderViewModel>(koin.get<ReaderViewModel> { parametersOf("demian") })
         assertIs<ConversationViewModel>(koin.get<ConversationViewModel>())
