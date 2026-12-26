@@ -35,11 +35,11 @@ class ConversationRepositoryImplTest {
                     """
                     {"conversations":[
                       {"id":"c2","book":{"id":"demian","title":"데미안"},
-                       "character":{"id":"kromer","name":"크로머","avatar_url":"https://files.test/avatar"},
+                       "character":{"id":"dEmian","name":"크로머","avatar_url":"https://files.test/avatar"},
                        "last_message":{"role":"user","text":"안녕","at":"2026-12-25T09:40:00+09:00"},
                        "unread_count":2,"created_at":"2026-12-24T09:41:00+09:00","updated_at":"2026-12-25T09:41:00+09:00","turns_left":12},
                       {"id":"c1","book":{"id":"story","title":"이야기"},
-                       "character":{"id":"mina","name":"미나"},
+                       "character":{"id":"mina","name":"크로머"},
                        "unread_count":0,"created_at":"2026-12-23T11:00:00Z","updated_at":"2026-12-24T11:00:00Z","turns_left":12}
                     ]}
                     """.trimIndent(),
@@ -50,12 +50,29 @@ class ConversationRepositoryImplTest {
                 assertEquals("demian", first.bookId)
                 assertEquals("데미안", first.bookTitle)
                 assertEquals("크로머", first.name)
-                assertEquals(ConversationCharacter.KROMER, first.character)
+                assertEquals(ConversationCharacter.DEMIAN, first.character)
                 assertEquals(ConversationMessagePreview("안녕", fromUser = true), first.lastMessage)
                 assertEquals(2, first.unreadCount)
                 assertEquals(Instant.parse("2026-12-25T00:41:00Z"), first.updatedAt)
                 assertEquals(ConversationCharacter.UNKNOWN, conversations[1].character)
                 assertNull(conversations[1].lastMessage)
+            }
+        }
+
+    @Test
+    fun `unread_count가 생략된 대화는 읽지 않은 메시지 수를 0으로 처리한다`() =
+        runTest {
+            withRepository(
+                response =
+                    """
+                    {"conversations":[
+                      {"id":"c1","book":{"id":"demian","title":"데미안"},
+                       "character":{"id":"kromer","name":"크로머"},
+                       "updated_at":"2026-12-24T10:00:00Z"}
+                    ]}
+                    """.trimIndent(),
+            ) { repository ->
+                assertEquals(0, repository.fetchConversations().single().unreadCount)
             }
         }
 

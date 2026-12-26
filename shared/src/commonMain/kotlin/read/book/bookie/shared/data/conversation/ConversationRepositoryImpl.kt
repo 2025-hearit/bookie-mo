@@ -27,7 +27,7 @@ internal class ConversationRepositoryImpl(
             id = id,
             character =
                 ConversationCharacter.entries.firstOrNull {
-                    it.name.equals(character.id, ignoreCase = true) || it.displayName == character.name
+                    it.name.equals(character.id, ignoreCase = true)
                 } ?: ConversationCharacter.UNKNOWN,
             name = character.name,
             bookId = book.id,

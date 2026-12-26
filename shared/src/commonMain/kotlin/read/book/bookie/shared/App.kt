@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.splash_confirm
 import bookie.shared.generated.resources.splash_sign_in_notice
@@ -143,10 +142,4 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
             )
         }
     }
-}
-
-@Preview
-@Composable
-private fun AppPreview() {
-    App()
 }
