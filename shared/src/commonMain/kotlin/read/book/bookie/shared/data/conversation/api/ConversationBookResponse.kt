@@ -1,0 +1,9 @@
+package read.book.bookie.shared.data.conversation.api
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+internal data class ConversationBookResponse(
+    val id: String,
+    val title: String,
+)

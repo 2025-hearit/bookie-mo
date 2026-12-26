@@ -12,9 +12,27 @@
     <string name="conversation_filter_all">전체</string>
     <string name="conversation_empty">아직 나눈 대화가 없어요.</string>
     <string name="conversation_load_error">대화 목록을 불러오지 못했어요.</string>
+    <string name="conversation_retry">다시 시도</string>
+    <string name="conversation_just_now">방금</string>
+    <string name="conversation_minutes_ago">%1$d분 전</string>
+    <string name="conversation_hours_ago">%1$d시간 전</string>
+    <string name="conversation_days_ago">%1$d일 전</string>
     <string name="conversation_book_title_format">『%1$s』</string>
     <string name="conversation_unread_messages">읽지 않은 메시지 %1$d개</string>
     <string name="conversation_recommendation_title">새로운 인물을 만나볼까요?</string>
     <string name="conversation_recommendation_description">『프랑켄슈타인』의 괴물이 기다려요</string>
     <string name="conversation_recommendation_action">만나러 가기</string>
+    <string name="conversation_starting_sentence">이 문장에서 시작했어요</string>
+    <string name="conversation_kromer_scene">『%1$s』 1장 · 다리 밑</string>
+    <string name="conversation_kromer_spoiler_limit">1장까지만 알아요</string>
+    <string name="conversation_kromer_quote">크로머가 내 쪽으로 몸을 기울였다. “그거 정말이야?”</string>
+    <string name="conversation_kromer_first_message">그래, 정말이지? 사과밭 얘기 말이야. 다들 너를 다시 보던데.</string>
+    <string name="conversation_kromer_user_reply">…응. 다들 하니까, 나도 말이 먼저 나와 버렸어.</string>
+    <string name="conversation_kromer_last_message">그럼 증명할 수 있겠네. 내일 그 집 앞에서 보자.</string>
+    <string name="conversation_reply_suggestions">이렇게 말해볼 수도 있어요</string>
+    <string name="conversation_kromer_suggestion_truth">사실 거짓말이었어</string>
+    <string name="conversation_kromer_suggestion_test">왜 날 시험해?</string>
+    <string name="conversation_kromer_suggestion_sinclair">싱클레어라면 뭐라고 할까?</string>
+    <string name="conversation_message_hint">%1$s에게 말하기…</string>
+    <string name="conversation_send">보내기</string>
 </resources>
