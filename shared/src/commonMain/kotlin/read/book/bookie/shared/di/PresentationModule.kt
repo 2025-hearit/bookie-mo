@@ -14,5 +14,5 @@ internal val AppScope = named("appScope")
 internal val presentationModule =
     module {
         single(AppScope) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
-        viewModel { (bookId: String) -> ReaderViewModel(bookId, get(), get(), get(AppScope)) }
+        viewModel { (bookId: String) -> ReaderViewModel(bookId, get(), get(), get(), get(AppScope)) }
     }
