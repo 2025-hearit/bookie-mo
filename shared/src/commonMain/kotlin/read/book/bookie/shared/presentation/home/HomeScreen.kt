@@ -23,17 +23,21 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import read.book.bookie.shared.BookieTheme
+import read.book.bookie.shared.presentation.common.BookieHeader
+import read.book.bookie.shared.presentation.common.BookieTypography
 
 @Composable
 internal fun HomeScreen(
     darkTheme: Boolean,
     onConversations: () -> Unit,
     onOpenBook: () -> Unit,
+    onLibrary: () -> Unit,
+    onSentences: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
 
-    HomeTypography { brandFont ->
+    BookieTypography { brandFont ->
         Box(Modifier.fillMaxSize().background(colors.background).clipToBounds(), contentAlignment = Alignment.TopCenter) {
             HomeHeaderGlow(darkTheme)
             Column(
@@ -49,7 +53,7 @@ internal fun HomeScreen(
                             .verticalScroll(rememberScrollState())
                             .padding(top = (48.dp - topInset).coerceAtLeast(4.dp), bottom = 24.dp),
                 ) {
-                    HomeHeader(darkTheme, brandFont)
+                    BookieHeader(darkTheme, brandFont)
                     Spacer(Modifier.height(20.dp))
                     HomeGreeting()
                     Spacer(Modifier.height(20.dp))
@@ -65,7 +69,7 @@ internal fun HomeScreen(
                     Spacer(Modifier.height(18.dp))
                     HomeCharacters()
                 }
-                HomeTabBar(onConversations)
+                HomeTabBar(onConversations, onLibrary, onSentences)
             }
         }
     }
@@ -75,7 +79,7 @@ internal fun HomeScreen(
 @Composable
 private fun HomeLightPreview() {
     BookieTheme(darkTheme = false) {
-        HomeScreen(darkTheme = false, onConversations = {}, onOpenBook = {})
+        HomeScreen(darkTheme = false, onConversations = {}, onOpenBook = {}, onLibrary = {}, onSentences = {})
     }
 }
 
@@ -83,6 +87,6 @@ private fun HomeLightPreview() {
 @Composable
 private fun HomeDarkPreview() {
     BookieTheme(darkTheme = true) {
-        HomeScreen(darkTheme = true, onConversations = {}, onOpenBook = {})
+        HomeScreen(darkTheme = true, onConversations = {}, onOpenBook = {}, onLibrary = {}, onSentences = {})
     }
 }
