@@ -60,6 +60,9 @@ android {
                 "proguard-rules.pro",
             )
         }
+        create("mock") {
+            initWith(getByName("debug"))
+        }
     }
 
     compileOptions {
@@ -68,6 +71,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }

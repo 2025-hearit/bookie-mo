@@ -68,6 +68,7 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.auth)
             implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.client.mock)
             implementation(libs.ktor.serialization.kotlinx.json)
             implementation(libs.kotlinx.serialization.json)
 
@@ -83,7 +84,6 @@ kotlin {
             // 공용 단위 테스트와 네트워크·저장소 테스트 대역
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.ktor.client.mock)
             implementation(libs.okio.fakefilesystem)
             implementation(libs.multiplatformSettings.test)
         }

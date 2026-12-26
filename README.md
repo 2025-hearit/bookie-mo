@@ -19,6 +19,13 @@ Use the run configurations provided by the run widget in your IDE's toolbar. You
 - Android app: `./gradlew :androidApp:assembleDebug`
 - iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
 
+### Mock 네트워크
+
+- Android Mock: Android Studio의 **Build Variants**에서 `mock`을 선택하거나 `./gradlew :androidApp:assembleMock`을 실행합니다.
+- iOS Debug: Xcode의 프로젝트 **Build Settings → Active Compilation Conditions**에서 Debug 값에 `BOOKIE_MOCK_NETWORK`를 추가합니다.
+
+Mock 네트워크가 켜지면 모든 API 요청을 `MockHttpClient.kt`의 `MockEngine`이 처리합니다. 응답을 등록하기 전에는 모든 요청에 `404 Not Found`를 반환합니다.
+
 ### Running tests
 
 Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
