@@ -25,6 +25,7 @@
     <string name="reader_memo_add">메모 남기기</string>
     <string name="reader_memo_edit">메모 수정</string>
     <string name="reader_memo_view">메모 보기</string>
+    <string name="reader_open_sentence_menu">좋아요·메모 메뉴 열기</string>
     <string name="reader_memo_placeholder">이 문장에서 떠오른 생각을 적어보세요</string>
     <string name="reader_my_memo">내 메모</string>
 

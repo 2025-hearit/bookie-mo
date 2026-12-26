@@ -5,6 +5,7 @@ import bookie.shared.generated.resources.reader_tab_bookmarks
 import bookie.shared.generated.resources.reader_filter_all
 import bookie.shared.generated.resources.reader_annotations_filter_empty
 import bookie.shared.generated.resources.reader_like
+import bookie.shared.generated.resources.reader_open_sentence_menu
 import bookie.shared.generated.resources.reader_memo
 import bookie.shared.generated.resources.reader_annotations_empty
 import bookie.shared.generated.resources.reader_delete
@@ -73,6 +74,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -581,6 +584,7 @@ private fun BlockView(env: BlockEnv, chapter: Int, blockIndex: Int, start: Int, 
     // 누르는 도중 다시 그려져도 제스처가 끊기지 않게 최신 동작만 꺼내 쓴다.
     val currentOpenPopup by rememberUpdatedState(openPopup)
     val currentDismiss by rememberUpdatedState(env.onDismiss)
+    val openSentenceMenu = stringResource(Res.string.reader_open_sentence_menu)
     Box(Modifier.fillMaxWidth()) {
         Text(
             text = decorated,
@@ -607,6 +611,15 @@ private fun BlockView(env: BlockEnv, chapter: Int, blockIndex: Int, start: Int, 
                     }
                 }
                 .onGloballyPositioned { coordinates = it }
+                // detectTapGestures 는 접근성 동작을 만들지 않으므로, 보조 기술용 길게 누르기를 따로 둔다 (이 조각의 첫 문장).
+                .semantics {
+                    if (paragraph != null) {
+                        onLongClick(label = openSentenceMenu) {
+                            currentOpenPopup(paragraph.sentenceAt(sliceStart))
+                            true
+                        }
+                    }
+                }
                 // 한 번 탭 = 팝업 닫기, 꾹 누르기 = 누른 문장의 팝업 열기
                 .pointerInput(paragraph, sliceStart) {
                     detectTapGestures(

@@ -59,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -232,6 +233,9 @@ private fun ProgressScrubber(
     var width by remember { mutableIntStateOf(1) }
     var last by remember { mutableFloatStateOf(0f) }
     val track = if (scrub != null) 4.dp else 2.dp
+    // pointerInput(Unit) 은 다시 시작하지 않으므로 최신 콜백을 꺼내 쓴다.
+    val currentScrub by rememberUpdatedState(onScrub)
+    val currentSeek by rememberUpdatedState(onSeek)
     Box(
         Modifier
             .fillMaxWidth()
@@ -240,16 +244,16 @@ private fun ProgressScrubber(
             .pointerInput(Unit) {
                 fun at(x: Float) = (x / width).coerceIn(0f, 1f).also { last = it }
                 detectHorizontalDragGestures(
-                    onDragStart = { onScrub(at(it.x)) },
+                    onDragStart = { currentScrub(at(it.x)) },
                     onHorizontalDrag = { change, _ ->
                         change.consume()
-                        onScrub(at(change.position.x))
+                        currentScrub(at(change.position.x))
                     },
                     onDragEnd = {
-                        onScrub(null)
-                        onSeek(last)
+                        currentScrub(null)
+                        currentSeek(last)
                     },
-                    onDragCancel = { onScrub(null) },
+                    onDragCancel = { currentScrub(null) },
                 )
             },
         contentAlignment = Alignment.CenterStart,
