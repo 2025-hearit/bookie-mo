@@ -1,7 +1,9 @@
 package read.book.bookie.shared.domain.conversation
 
+import androidx.compose.runtime.Immutable
 import kotlin.time.Instant
 
+@Immutable
 internal data class Conversation(
     val id: String,
     val character: ConversationCharacter,
@@ -13,6 +15,7 @@ internal data class Conversation(
     val unreadCount: Int = 0,
 )
 
+@Immutable
 internal data class ConversationMessagePreview(
     val text: String,
     val fromUser: Boolean,

@@ -17,7 +17,8 @@ import kotlin.test.assertTrue
 class DevHttpLoggingTest {
     @Test
     fun `API JSON 본문을 읽기 쉽게 기록하고 인증 정보와 서명 URL은 가린다`() {
-        val body = """{"conversations":[{"id":"test-id","avatar_url":"https://files.test/cover?signature=hidden"}]}"""
+        val body =
+            """{"conversations":[{"id":"test-id","avatar_url":"https://files.test/cover?signature=hidden"}]}"""
         val request =
             Request
                 .Builder()
@@ -48,7 +49,8 @@ class DevHttpLoggingTest {
         val body = """{"access_token":"hidden-response"}"""
 
         val authLog = call(authRequest, body)
-        val otherHost = Request.Builder().url("https://files.test/v1/conversations?signature=hidden").build()
+        val otherHost =
+            Request.Builder().url("https://files.test/v1/conversations?signature=hidden").build()
 
         assertContains(authLog, "<-- 200 POST /v1/auth/refresh")
         assertFalse(authLog.contains("hidden"))
@@ -64,8 +66,12 @@ class DevHttpLoggingTest {
         val client =
             OkHttpClient
                 .Builder()
-                .addInterceptor(DevHttpLoggingInterceptor("https://api.test/".toHttpUrl(), logs::add))
-                .addInterceptor { chain ->
+                .addInterceptor(
+                    DevHttpLoggingInterceptor(
+                        "https://api.test/".toHttpUrl(),
+                        logs::add,
+                    ),
+                ).addInterceptor { chain ->
                     Response
                         .Builder()
                         .request(chain.request())
