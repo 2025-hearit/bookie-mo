@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.setMain
 import read.book.bookie.shared.domain.common.DataError
 import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
+import read.book.bookie.shared.domain.conversation.ConversationMessagePage
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.presentation.conversation.contract.ConversationEffect
 import read.book.bookie.shared.presentation.conversation.contract.ConversationIntent
@@ -45,6 +46,12 @@ class ConversationViewModelTest {
                         if (calls == 1) throw DataError.Network()
                         return persistentListOf()
                     }
+
+                    override suspend fun fetchMessages(
+                        conversationId: String,
+                        before: String?,
+                        limit: Int,
+                    ): ConversationMessagePage = error("Unexpected message request")
                 }
             val viewModel = ConversationViewModel(repository)
             assertEquals(ConversationUiState.Loading, viewModel.state.value)
@@ -76,6 +83,12 @@ class ConversationViewModelTest {
             val repository =
                 object : ConversationRepository {
                     override suspend fun fetchConversations(book: String?): ImmutableList<Conversation> = conversations
+
+                    override suspend fun fetchMessages(
+                        conversationId: String,
+                        before: String?,
+                        limit: Int,
+                    ): ConversationMessagePage = error("Unexpected message request")
                 }
             val viewModel = ConversationViewModel(repository)
             advanceUntilIdle()

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -40,7 +41,9 @@ internal fun ConversationRoute(
 
     systemBackHandler(true, if (conversation == null) onHome else closeConversation)
     if (conversation != null) {
-        ConversationDetailScreen(conversation = conversation, onBack = closeConversation)
+        key(conversation.id) {
+            ConversationDetailRoute(conversation = conversation, onBack = closeConversation)
+        }
     } else {
         listStateHolder.SaveableStateProvider("conversations") {
             ConversationScreen(

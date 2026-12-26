@@ -20,6 +20,7 @@ import read.book.bookie.shared.data.network.engineHttpClientFactory
 import read.book.bookie.shared.domain.book.BookRepository
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.reader.ReaderPreferences
+import read.book.bookie.shared.presentation.conversation.ConversationDetailViewModel
 import read.book.bookie.shared.presentation.conversation.ConversationViewModel
 import read.book.bookie.shared.presentation.reader.ReaderViewModel
 import kotlin.test.AfterTest
@@ -46,6 +47,7 @@ class KoinModulesTest {
         val koin = app.koin
         assertIs<ReaderViewModel>(koin.get<ReaderViewModel> { parametersOf("demian") })
         assertIs<ConversationViewModel>(koin.get<ConversationViewModel>())
+        assertIs<ConversationDetailViewModel>(koin.get<ConversationDetailViewModel> { parametersOf("conversation-1") })
         assertSame(koin.get<ConversationRepository>(), koin.get<ConversationRepository>())
         assertSame(koin.get<BookRepository>(), koin.get<BookRepository>())
         assertSame(koin.get<ReaderPreferences>(), koin.get<ReaderPreferences>())
@@ -69,6 +71,12 @@ class KoinModulesTest {
                 assertEquals(listOf("demian", "pride-and-prejudice"), repository.fetchConversations().map { it.bookId })
                 assertEquals("크로머", repository.fetchConversations(book = "demian").single().name)
                 assertEquals(emptyList(), repository.fetchConversations(book = "unknown"))
+                val latest = repository.fetchMessages("mock-conversation-1", limit = 1)
+                assertEquals("mock-message-3", latest.messages.single().id)
+                assertEquals(true, latest.hasMore)
+                val older = repository.fetchMessages("mock-conversation-1", before = latest.messages.single().id)
+                assertEquals(listOf("mock-message-2", "mock-message-1"), older.messages.map { it.id })
+                assertEquals(false, older.hasMore)
                 assertNull(app.koin.get<TokenStore>().load())
                 assertContains(logs, "--> GET /v1/conversations?book=demian")
                 assertContains(logs, "<-- 200 OK GET /v1/conversations?book=demian")

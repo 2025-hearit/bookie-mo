@@ -4,4 +4,10 @@ import kotlinx.collections.immutable.ImmutableList
 
 internal interface ConversationRepository {
     suspend fun fetchConversations(book: String? = null): ImmutableList<Conversation>
+
+    suspend fun fetchMessages(
+        conversationId: String,
+        before: String? = null,
+        limit: Int = 30,
+    ): ConversationMessagePage
 }

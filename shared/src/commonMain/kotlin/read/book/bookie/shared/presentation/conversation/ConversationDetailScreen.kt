@@ -20,17 +20,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -62,6 +64,7 @@ import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.conversation_book_title_format
 import bookie.shared.generated.resources.conversation_detail_glow_dark
 import bookie.shared.generated.resources.conversation_detail_glow_light
+import bookie.shared.generated.resources.conversation_empty
 import bookie.shared.generated.resources.conversation_kromer_first_message
 import bookie.shared.generated.resources.conversation_kromer_last_message
 import bookie.shared.generated.resources.conversation_kromer_quote
@@ -71,8 +74,12 @@ import bookie.shared.generated.resources.conversation_kromer_suggestion_sinclair
 import bookie.shared.generated.resources.conversation_kromer_suggestion_test
 import bookie.shared.generated.resources.conversation_kromer_suggestion_truth
 import bookie.shared.generated.resources.conversation_kromer_user_reply
+import bookie.shared.generated.resources.conversation_load_older_messages
 import bookie.shared.generated.resources.conversation_message_hint
+import bookie.shared.generated.resources.conversation_messages_load_error
+import bookie.shared.generated.resources.conversation_older_messages_load_error
 import bookie.shared.generated.resources.conversation_reply_suggestions
+import bookie.shared.generated.resources.conversation_retry
 import bookie.shared.generated.resources.conversation_send
 import bookie.shared.generated.resources.conversation_spoiler_dot
 import bookie.shared.generated.resources.conversation_starting_sentence
@@ -81,37 +88,23 @@ import bookie.shared.generated.resources.reader_back
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.Font
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
+import read.book.bookie.shared.domain.conversation.ConversationMessage
+import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailIntent
+import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailUiState
+import read.book.bookie.shared.presentation.conversation.contract.OlderMessages
 import kotlin.time.Clock
 
 private val MessageAccent = Color(0xFFF05A28)
 
-private data class SampleMessage(
-    val text: StringResource,
-    val fromUser: Boolean = false,
-)
-
-private val KromerMessages: ImmutableList<SampleMessage> =
-    persistentListOf(
-        SampleMessage(Res.string.conversation_kromer_first_message),
-        SampleMessage(Res.string.conversation_kromer_user_reply, fromUser = true),
-        SampleMessage(Res.string.conversation_kromer_last_message),
-    )
-
-private val KromerSuggestions: ImmutableList<StringResource> =
-    persistentListOf(
-        Res.string.conversation_kromer_suggestion_truth,
-        Res.string.conversation_kromer_suggestion_test,
-        Res.string.conversation_kromer_suggestion_sinclair,
-    )
-
 @Composable
 internal fun ConversationDetailScreen(
     conversation: Conversation,
+    uiState: ConversationDetailUiState,
     onBack: () -> Unit,
+    onIntent: (ConversationDetailIntent) -> Unit,
     showKromerSample: Boolean = false,
 ) {
     val darkTheme = isSystemInDarkTheme()
@@ -141,47 +134,15 @@ internal fun ConversationDetailScreen(
                     ),
             ) {
                 ConversationDetailHeader(conversation, showKromerSample, darkTheme, onBack)
-                LazyColumn(
+                ConversationDetailMessages(
+                    conversation = conversation,
+                    uiState = uiState,
+                    darkTheme = darkTheme,
+                    showKromerSample = showKromerSample,
+                    onIntent = onIntent,
+                    onSuggestion = { draft = it },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding =
-                        PaddingValues(
-                            start = 20.dp,
-                            top = 18.dp,
-                            end = 20.dp,
-                            bottom = 16.dp,
-                        ),
-                ) {
-                    if (showKromerSample) {
-                        item {
-                            ConversationQuote(darkTheme, Modifier.padding(bottom = 24.dp))
-                        }
-                        itemsIndexed(KromerMessages) { index, message ->
-                            ConversationMessage(
-                                text = stringResource(message.text),
-                                conversation = conversation,
-                                fromUser = message.fromUser,
-                                darkTheme = darkTheme,
-                                rounded = index == KromerMessages.lastIndex,
-                            )
-                        }
-                        item {
-                            ConversationTypingIndicator(Modifier.padding(start = 40.dp))
-                        }
-                        item {
-                            ConversationReplySuggestions(darkTheme, onSelect = { draft = it })
-                        }
-                    } else if (conversation.lastMessage != null) {
-                        item {
-                            ConversationMessage(
-                                text = conversation.lastMessage.text,
-                                conversation = conversation,
-                                fromUser = conversation.lastMessage.fromUser,
-                                darkTheme = darkTheme,
-                                rounded = true,
-                            )
-                        }
-                    }
-                }
+                )
                 ConversationComposer(
                     name = conversation.name,
                     draft = draft,
@@ -189,6 +150,139 @@ internal fun ConversationDetailScreen(
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ConversationDetailMessages(
+    conversation: Conversation,
+    uiState: ConversationDetailUiState,
+    darkTheme: Boolean,
+    showKromerSample: Boolean,
+    onIntent: (ConversationDetailIntent) -> Unit,
+    onSuggestion: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (uiState) {
+        ConversationDetailUiState.Loading -> {
+            Box(modifier, contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.inverseSurface)
+            }
+        }
+
+        ConversationDetailUiState.Error -> {
+            Box(modifier.padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(Res.string.conversation_messages_load_error),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    TextButton(onClick = { onIntent(ConversationDetailIntent.Retry) }) {
+                        Text(stringResource(Res.string.conversation_retry))
+                    }
+                }
+            }
+        }
+
+        is ConversationDetailUiState.Success -> {
+            val latestMessage = uiState.messages.firstOrNull()
+            if (latestMessage == null) {
+                Box(modifier, contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(Res.string.conversation_empty),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                return
+            }
+
+            LazyColumn(
+                modifier = modifier,
+                reverseLayout = true,
+                verticalArrangement = if (showKromerSample) Arrangement.Top else Arrangement.Bottom,
+                contentPadding =
+                    PaddingValues(
+                        start = 20.dp,
+                        top = 18.dp,
+                        end = 20.dp,
+                        bottom = 16.dp,
+                    ),
+            ) {
+                if (!latestMessage.fromUser && latestMessage.suggestions.isNotEmpty()) {
+                    item(key = "suggestions") {
+                        ConversationReplySuggestions(
+                            latestMessage.suggestions,
+                            darkTheme,
+                            onSuggestion,
+                        )
+                    }
+                }
+                if (showKromerSample) {
+                    item {
+                        ConversationTypingIndicator(Modifier.padding(start = 40.dp))
+                    }
+                }
+                items(uiState.messages, key = { "message:${it.id}" }) { message ->
+                    Column {
+                        message.quote?.let { quote ->
+                            ConversationQuote(quote, darkTheme, Modifier.padding(bottom = 24.dp))
+                        }
+                        ConversationMessageBubble(
+                            text = message.text,
+                            conversation = conversation,
+                            fromUser = message.fromUser,
+                            darkTheme = darkTheme,
+                            rounded = message.id == latestMessage.id,
+                        )
+                    }
+                }
+                if (uiState.olderMessages != OlderMessages.EXHAUSTED) {
+                    item(key = "older-messages") {
+                        ConversationOlderMessages(uiState.olderMessages) {
+                            onIntent(
+                                ConversationDetailIntent.LoadOlderMessages,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConversationOlderMessages(
+    state: OlderMessages,
+    onLoad: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        when (state) {
+            OlderMessages.AVAILABLE -> {
+                TextButton(onClick = onLoad) { Text(stringResource(Res.string.conversation_load_older_messages)) }
+            }
+
+            OlderMessages.LOADING -> {
+                CircularProgressIndicator(
+                    Modifier.size(24.dp),
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                )
+            }
+
+            OlderMessages.ERROR -> {
+                Text(
+                    text = stringResource(Res.string.conversation_older_messages_load_error),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                TextButton(onClick = onLoad) { Text(stringResource(Res.string.conversation_retry)) }
+            }
+
+            OlderMessages.EXHAUSTED -> {}
         }
     }
 }
@@ -268,6 +362,7 @@ private fun ConversationDetailHeader(
 
 @Composable
 private fun ConversationQuote(
+    quote: String,
     darkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -308,7 +403,7 @@ private fun ConversationQuote(
             lineHeight = 16.sp,
         )
         Text(
-            text = stringResource(Res.string.conversation_kromer_quote),
+            text = quote,
             color = colors.onBackground,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
@@ -318,7 +413,7 @@ private fun ConversationQuote(
 }
 
 @Composable
-private fun ConversationMessage(
+private fun ConversationMessageBubble(
     text: String,
     conversation: Conversation,
     fromUser: Boolean,
@@ -391,6 +486,7 @@ private fun ConversationTypingIndicator(modifier: Modifier = Modifier) {
 
 @Composable
 private fun ConversationReplySuggestions(
+    suggestions: ImmutableList<String>,
     darkTheme: Boolean,
     onSelect: (String) -> Unit,
 ) {
@@ -409,8 +505,7 @@ private fun ConversationReplySuggestions(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            KromerSuggestions.forEach { resource ->
-                val suggestion = stringResource(resource)
+            suggestions.forEach { suggestion ->
                 Text(
                     text = suggestion,
                     modifier =
@@ -538,6 +633,36 @@ private fun ConversationDetailPreview() {
                 updatedAt = Clock.System.now(),
             ),
         onBack = {},
+        uiState =
+            ConversationDetailUiState.Success(
+                messages =
+                    persistentListOf(
+                        ConversationMessage(
+                            id = "3",
+                            text = stringResource(Res.string.conversation_kromer_last_message),
+                            fromUser = false,
+                            suggestions =
+                                persistentListOf(
+                                    stringResource(Res.string.conversation_kromer_suggestion_truth),
+                                    stringResource(Res.string.conversation_kromer_suggestion_test),
+                                    stringResource(Res.string.conversation_kromer_suggestion_sinclair),
+                                ),
+                        ),
+                        ConversationMessage(
+                            id = "2",
+                            text = stringResource(Res.string.conversation_kromer_user_reply),
+                            fromUser = true,
+                        ),
+                        ConversationMessage(
+                            id = "1",
+                            text = stringResource(Res.string.conversation_kromer_first_message),
+                            fromUser = false,
+                            quote = stringResource(Res.string.conversation_kromer_quote),
+                        ),
+                    ),
+                olderMessages = OlderMessages.EXHAUSTED,
+            ),
+        onIntent = {},
         showKromerSample = true,
     )
 }

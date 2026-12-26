@@ -7,6 +7,8 @@ import read.book.bookie.shared.data.conversation.api.ConversationResponse
 import read.book.bookie.shared.data.network.mapDataErrors
 import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
+import read.book.bookie.shared.domain.conversation.ConversationMessage
+import read.book.bookie.shared.domain.conversation.ConversationMessagePage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 
@@ -22,6 +24,29 @@ internal class ConversationRepositoryImpl(
                 .toImmutableList()
         }
 
+    override suspend fun fetchMessages(
+        conversationId: String,
+        before: String?,
+        limit: Int,
+    ): ConversationMessagePage =
+        mapDataErrors {
+            val response = api.getMessages(conversationId, before, limit)
+            ConversationMessagePage(
+                messages =
+                    response.messages
+                        .map {
+                            ConversationMessage(
+                                id = it.id,
+                                text = it.text,
+                                fromUser = it.role == "user",
+                                quote = it.passage?.quote,
+                                suggestions = it.suggestions.orEmpty().toImmutableList(),
+                            )
+                        }.toImmutableList(),
+                hasMore = response.hasMore,
+            )
+        }
+
     private fun ConversationResponse.toDomain() =
         Conversation(
             id = id,
@@ -32,7 +57,13 @@ internal class ConversationRepositoryImpl(
             name = character.name,
             bookId = book.id,
             bookTitle = book.title,
-            lastMessage = lastMessage?.let { ConversationMessagePreview(it.text, fromUser = it.role == "user") },
+            lastMessage =
+                lastMessage?.let {
+                    ConversationMessagePreview(
+                        it.text,
+                        fromUser = it.role == "user",
+                    )
+                },
             updatedAt = updatedAt,
             unreadCount = unreadCount,
         )

@@ -80,8 +80,38 @@ class ConversationRepositoryImplTest {
     fun `book을 전달하면 쿼리에 넣고 빈 배열을 반환한다`() =
         runTest {
             val book = "book / 한글"
-            withRepository(response = """{"conversations":[]}""", expectedBook = book) { repository ->
+            withRepository(response = """{"conversations":[]}""", expectedParameters = mapOf("book" to book)) { repository ->
                 assertTrue(repository.fetchConversations(book).isEmpty())
+            }
+        }
+
+    @Test
+    fun `대화 ID와 페이지 커서를 전송하고 최신순 메시지와 응답 정보를 매핑한다`() =
+        runTest {
+            val before = "cursor / 한글"
+            withRepository(
+                response =
+                    """
+                    {"messages":[
+                      {"id":"m3","role":"character","text":"또 보자.","created_at":"2026-12-25T12:30:00Z",
+                       "passage":{"range":{"start":"a","end":"b"},"quote":"인용 문장"},"suggestions":["언제 볼까?"]},
+                      {"id":"m2","role":"user","text":"안녕","passage":null,"suggestions":null},
+                      {"id":"m1","role":"character","text":"첫 메시지"}
+                    ],"has_more":true}
+                    """.trimIndent(),
+                expectedPath = "/v1/conversations/c%2F1/messages",
+                expectedParameters = mapOf("before" to before, "limit" to "3"),
+            ) { repository ->
+                val page = repository.fetchMessages("c/1", before = before, limit = 3)
+                assertTrue(page.hasMore)
+                assertEquals(listOf("m3", "m2", "m1"), page.messages.map { it.id })
+                assertEquals(listOf(false, true, false), page.messages.map { it.fromUser })
+                assertEquals("또 보자.", page.messages.first().text)
+                assertEquals("인용 문장", page.messages.first().quote)
+                assertEquals(listOf("언제 볼까?"), page.messages.first().suggestions)
+                assertNull(page.messages[1].quote)
+                assertTrue(page.messages[1].suggestions.isEmpty())
+                assertTrue(page.messages[2].suggestions.isEmpty())
             }
         }
 
@@ -101,7 +131,8 @@ class ConversationRepositoryImplTest {
 
     private suspend fun withRepository(
         response: String,
-        expectedBook: String? = null,
+        expectedPath: String = "/v1/conversations",
+        expectedParameters: Map<String, String> = emptyMap(),
         status: HttpStatusCode = HttpStatusCode.OK,
         contentType: String = "application/json",
         test: suspend (ConversationRepositoryImpl) -> Unit,
@@ -109,9 +140,14 @@ class ConversationRepositoryImplTest {
         val engine =
             MockEngine { request ->
                 assertEquals(HttpMethod.Get, request.method)
-                assertEquals("/v1/conversations", request.url.encodedPath)
+                assertEquals(expectedPath, request.url.encodedPath)
                 assertEquals("Bearer test-access", request.headers[HttpHeaders.Authorization])
-                assertEquals(expectedBook?.let(::listOf), request.url.parameters.getAll("book"))
+                assertEquals(
+                    expectedParameters,
+                    request.url.parameters
+                        .entries()
+                        .associate { it.key to it.value.single() },
+                )
                 respond(response, status, headersOf(HttpHeaders.ContentType, contentType))
             }
         val config = ApiConfig(baseUrl = "https://api.test/", devUserName = "dev")
