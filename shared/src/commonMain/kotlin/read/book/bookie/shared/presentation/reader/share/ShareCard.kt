@@ -40,10 +40,13 @@ import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.pretendard_bold
 import bookie.shared.generated.resources.pretendard_medium
 import bookie.shared.generated.resources.pretendard_regular
+import bookie.shared.generated.resources.reader_share_chapter
+import bookie.shared.generated.resources.reader_share_prologue
 import bookie.shared.generated.resources.unbounded_bold
 import read.book.bookie.shared.presentation.reader.ShareCardStyle
 import read.book.bookie.shared.presentation.reader.ShareState
 import org.jetbrains.compose.resources.Font
+import org.jetbrains.compose.resources.stringResource
 
 /** 카드 한 장의 색 */
 internal data class ShareCardColors(
@@ -115,7 +118,11 @@ internal fun ShareCard(
 
         Column(Modifier.padding(start = 26.dp, end = 26.dp, top = 24.dp, bottom = 22.dp)) {
             Text(
-                share.chapterLabel.uppercase(),
+                when (val number = share.chapterNumber) {
+                    null -> share.bookTitle
+                    0 -> stringResource(Res.string.reader_share_prologue)
+                    else -> stringResource(Res.string.reader_share_chapter, number.toString().padStart(2, '0'))
+                }.uppercase(),
                 color = colors.subText,
                 fontFamily = display,
                 fontSize = 9.sp,

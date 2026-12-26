@@ -56,8 +56,8 @@ private class AndroidImageShareLauncher(private val context: Context) : ImageSha
     override suspend fun saveToPhotos(
         png: ByteArray,
         fileName: String,
-    ): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+    ): SaveResult {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return SaveResult.Unavailable
         return withContext(Dispatchers.IO) {
             val resolver = context.contentResolver
             val values =
@@ -67,11 +67,12 @@ private class AndroidImageShareLauncher(private val context: Context) : ImageSha
                     put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Bookie")
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext false
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext SaveResult.Failed
             runCatching {
                 resolver.openOutputStream(uri)?.use { it.write(png) } ?: error("열 수 없음")
                 resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
-            }.onFailure { resolver.delete(uri, null, null) }.isSuccess
+            }.onFailure { resolver.delete(uri, null, null) }
+                .fold(onSuccess = { SaveResult.Saved }, onFailure = { SaveResult.Failed })
         }
     }
 

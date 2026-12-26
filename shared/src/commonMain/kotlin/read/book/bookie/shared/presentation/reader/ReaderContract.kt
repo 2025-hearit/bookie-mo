@@ -71,15 +71,15 @@ internal data class ShareState(
     val text: String,
     val bookTitle: String,
     val author: String?,
-    /** 예: CHAPTER 01, PROLOGUE */
-    val chapterLabel: String,
+    /** 장 번호. 0 은 프롤로그, null 이면 장을 모른다(책 제목을 보여 준다). 문구는 화면이 만든다. */
+    val chapterNumber: Int?,
     val style: ShareCardStyle = ShareCardStyle.Night,
 )
 
-internal enum class ShareCardStyle(val label: String) {
-    Night("밤"),
-    Paper("종이"),
-    Marker("형광펜"),
+internal enum class ShareCardStyle {
+    Night,
+    Paper,
+    Marker,
 }
 
 internal enum class ShareResult {
@@ -87,6 +87,11 @@ internal enum class ShareResult {
 
     /** 이 기기에서는 바로 저장할 수 없다 (Android 9 이하). */
     SaveUnavailable,
+
+    /** 사진 앱에 저장하지 못했다 (권한 거부, 저장 공간 부족 등). */
+    SaveFailed,
+
+    /** 카드 이미지를 만들지 못했다. */
     Failed,
 }
 

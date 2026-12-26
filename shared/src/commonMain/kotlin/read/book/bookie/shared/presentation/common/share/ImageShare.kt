@@ -11,11 +11,21 @@ interface ImageShareLauncher {
         fileName: String,
     )
 
-    /** 사진 앱에 저장한다. 저장하지 못하면 false */
+    /** 사진 앱에 저장한다. */
     suspend fun saveToPhotos(
         png: ByteArray,
         fileName: String,
-    ): Boolean
+    ): SaveResult
+}
+
+enum class SaveResult {
+    Saved,
+
+    /** 이 기기에서는 바로 저장할 수 없다 (Android 9 이하). */
+    Unavailable,
+
+    /** 저장하려 했지만 실패했다 (권한 거부, 저장 공간 부족 등). */
+    Failed,
 }
 
 @Composable

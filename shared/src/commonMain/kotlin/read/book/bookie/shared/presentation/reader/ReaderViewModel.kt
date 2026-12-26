@@ -151,12 +151,6 @@ internal class ReaderViewModel(
     private fun openShare(popup: PopupState) {
         val book = (currentState.content as? ReaderContent.Ready)?.book ?: return
         val number = chapterNumberOf(popup.paragraphId)
-        val label =
-            when (number) {
-                null -> book.title
-                0 -> "Prologue"
-                else -> "Chapter ${number.toString().padStart(2, '0')}"
-            }
         dismissPopup()
         setState {
             copy(
@@ -166,7 +160,7 @@ internal class ReaderViewModel(
                         text = popup.text,
                         bookTitle = book.title,
                         author = book.author.ifBlank { null },
-                        chapterLabel = label,
+                        chapterNumber = number,
                         style = shareStyle,
                     ),
             )

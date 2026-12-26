@@ -8,6 +8,7 @@ import bookie.shared.generated.resources.reader_line_height
 import bookie.shared.generated.resources.reader_memo_view
 import bookie.shared.generated.resources.reader_scroll_mode
 import bookie.shared.generated.resources.reader_share_failed
+import bookie.shared.generated.resources.reader_share_save_failed
 import bookie.shared.generated.resources.reader_share_save_unavailable
 import bookie.shared.generated.resources.reader_share_saved
 import bookie.shared.generated.resources.reader_tab_contents
@@ -168,6 +169,7 @@ internal fun ReaderScreen(
                         when (effect.result) {
                             ShareResult.Saved -> Res.string.reader_share_saved
                             ShareResult.SaveUnavailable -> Res.string.reader_share_save_unavailable
+                            ShareResult.SaveFailed -> Res.string.reader_share_save_failed
                             ShareResult.Failed -> Res.string.reader_share_failed
                         }
                     snackbar.currentSnackbarData?.dismiss()

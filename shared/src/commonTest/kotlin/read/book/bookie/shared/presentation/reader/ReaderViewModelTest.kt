@@ -25,6 +25,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -205,7 +206,7 @@ class ReaderViewModelTest {
         val share = vm.state.value.share
         assertNull(vm.state.value.popup)
         assertEquals("하나.", share?.text)
-        assertEquals("Chapter 01", share?.chapterLabel)
+        assertEquals(1, share?.chapterNumber)
         assertEquals("이야기", share?.bookTitle)
     }
 
@@ -227,6 +228,15 @@ class ReaderViewModelTest {
         vm.onIntent(ReaderIntent.ReportShareResult(ShareResult.Saved))
         assertNull(vm.state.value.share)
         assertEquals(ReaderEffect.ShareReported(ShareResult.Saved), vm.effects.first())
+    }
+
+    @Test
+    fun `저장에 실패하면 시트를 그대로 두고 안내한다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        vm.onIntent(ReaderIntent.ReportShareResult(ShareResult.SaveFailed))
+        assertNotNull(vm.state.value.share)
+        assertEquals(ReaderEffect.ShareReported(ShareResult.SaveFailed), vm.effects.first())
     }
 
     private companion object {

@@ -40,6 +40,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.reader_share_save_image
+import bookie.shared.generated.resources.reader_share_send
+import bookie.shared.generated.resources.reader_share_style_marker
+import bookie.shared.generated.resources.reader_share_style_night
+import bookie.shared.generated.resources.reader_share_style_paper
+import bookie.shared.generated.resources.reader_share_subtitle
+import bookie.shared.generated.resources.reader_share_title
+import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.shared.presentation.common.share.SaveResult
 import read.book.bookie.shared.presentation.common.share.rememberImageShareLauncher
 import read.book.bookie.shared.presentation.common.share.toPngBytes
 import read.book.bookie.shared.presentation.reader.ReaderPalette
@@ -99,9 +109,9 @@ internal fun ShareSheet(
         ) {
             Icon(ReaderIcons.Share, null, tint = palette.text, modifier = Modifier.size(20.dp))
             Spacer(Modifier.height(8.dp))
-            Text("이 문장을 카드로 남겨 보세요", color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.reader_share_title), color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            Text("저장하거나 스토리에 바로 올릴 수 있어요", color = palette.subText, fontSize = 12.sp)
+            Text(stringResource(Res.string.reader_share_subtitle), color = palette.subText, fontSize = 12.sp)
             Spacer(Modifier.height(20.dp))
 
             ShareCard(
@@ -125,14 +135,22 @@ internal fun ShareSheet(
             Spacer(Modifier.height(22.dp))
             Row(Modifier.fillMaxWidth().alpha(if (busy) 0.5f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SheetButton(
-                    label = "이미지 저장",
+                    label = stringResource(Res.string.reader_share_save_image),
                     icon = ReaderIcons.Download,
                     filled = false,
                     palette = palette,
                     modifier = Modifier.weight(1f),
-                ) { export { png -> if (launcher.saveToPhotos(png, fileName)) ShareResult.Saved else ShareResult.SaveUnavailable } }
+                ) {
+                    export { png ->
+                        when (launcher.saveToPhotos(png, fileName)) {
+                            SaveResult.Saved -> ShareResult.Saved
+                            SaveResult.Unavailable -> ShareResult.SaveUnavailable
+                            SaveResult.Failed -> ShareResult.SaveFailed
+                        }
+                    }
+                }
                 SheetButton(
-                    label = "공유하기",
+                    label = stringResource(Res.string.reader_share_send),
                     icon = ReaderIcons.Share,
                     filled = true,
                     palette = palette,
@@ -171,7 +189,15 @@ private fun StyleDot(
             Box(Modifier.size(8.dp).graphicsLayer { rotationZ = 45f }.background(colors.marker ?: colors.accent))
         }
         Spacer(Modifier.height(4.dp))
-        Text(style.label, color = if (selected) palette.text else palette.subText, fontSize = 10.sp)
+        Text(
+            stringResource(
+                when (style) {
+                    ShareCardStyle.Night -> Res.string.reader_share_style_night
+                    ShareCardStyle.Paper -> Res.string.reader_share_style_paper
+                    ShareCardStyle.Marker -> Res.string.reader_share_style_marker
+                },
+            ),
+            color = if (selected) palette.text else palette.subText, fontSize = 10.sp)
     }
 }
 
