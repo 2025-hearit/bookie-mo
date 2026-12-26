@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
@@ -22,7 +23,9 @@ import read.book.bookie.shared.presentation.reader.ReaderViewModel
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,4 +50,22 @@ class KoinModulesTest {
         assertIs<DevAuthenticator>(koin.get<Authenticator>())
         app.close()
     }
+
+    @Test
+    fun `Mock 대화 목록은 토큰 없이 조회하고 책으로 필터링할 수 있다`() =
+        runTest {
+            val app =
+                koinApplication {
+                    modules(appModules(mockNetwork = true) + module { single<Settings> { MapSettings() } })
+                }
+            try {
+                val repository = app.koin.get<ConversationRepository>()
+                assertEquals(listOf("demian", "pride-and-prejudice"), repository.fetchConversations().map { it.bookId })
+                assertEquals("크로머", repository.fetchConversations(book = "demian").single().name)
+                assertEquals(emptyList(), repository.fetchConversations(book = "unknown"))
+                assertNull(app.koin.get<TokenStore>().load())
+            } finally {
+                app.close()
+            }
+        }
 }
