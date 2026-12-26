@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlinx.collections.immutable.ImmutableList
 import read.book.bookie.shared.domain.conversation.ConversationMessage
+import read.book.bookie.shared.domain.conversation.ConversationPhase
 
 @Stable
 internal sealed interface ConversationDetailUiState {
@@ -12,15 +13,48 @@ internal sealed interface ConversationDetailUiState {
     @Immutable
     data class Success(
         val messages: ImmutableList<ConversationMessage>,
-        val olderMessages: OlderMessages,
-    ) : ConversationDetailUiState
+        val olderMessages: OlderMessagesUiState,
+        val draft: String = "",
+        val pendingSend: PendingMessageUiState? = null,
+        val turnsLeft: Int? = null,
+    ) : ConversationDetailUiState {
+        val canSend: Boolean
+            get() = draft.isNotBlank() && pendingSend == null && turnsLeft != 0
+    }
 
     data object Error : ConversationDetailUiState
 }
 
-internal enum class OlderMessages {
+internal enum class OlderMessagesUiState {
     AVAILABLE,
     LOADING,
     ERROR,
     EXHAUSTED,
+}
+
+@Immutable
+internal data class PendingMessageUiState(
+    val clientMessageId: String,
+    val text: String,
+    val phase: ConversationPhase? = null,
+    val reply: ConversationMessage? = null,
+    val failure: ConversationSendFailure? = null,
+) {
+    val userMessage: ConversationMessage
+        get() =
+            ConversationMessage(
+                id = "client:$clientMessageId",
+                text = text,
+                fromUser = true,
+                clientMessageId = clientMessageId,
+            )
+}
+
+internal enum class ConversationSendFailure {
+    PURCHASE_REQUIRED,
+    FORBIDDEN,
+    NOT_FOUND,
+    STILL_PROCESSING,
+    NO_TURNS_LEFT,
+    OTHER,
 }

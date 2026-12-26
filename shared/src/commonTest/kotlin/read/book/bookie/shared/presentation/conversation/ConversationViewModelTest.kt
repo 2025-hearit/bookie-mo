@@ -4,6 +4,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -15,6 +16,7 @@ import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationMessagePage
 import read.book.bookie.shared.domain.conversation.ConversationRepository
+import read.book.bookie.shared.domain.conversation.ConversationSendEvent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationEffect
 import read.book.bookie.shared.presentation.conversation.contract.ConversationIntent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationUiState
@@ -52,6 +54,12 @@ class ConversationViewModelTest {
                         before: String?,
                         limit: Int,
                     ): ConversationMessagePage = error("Unexpected message request")
+
+                    override fun sendMessage(
+                        conversationId: String,
+                        clientMessageId: String,
+                        text: String,
+                    ): Flow<ConversationSendEvent> = error("Unexpected send request")
                 }
             val viewModel = ConversationViewModel(repository)
             assertEquals(ConversationUiState.Loading, viewModel.state.value)
@@ -89,6 +97,12 @@ class ConversationViewModelTest {
                         before: String?,
                         limit: Int,
                     ): ConversationMessagePage = error("Unexpected message request")
+
+                    override fun sendMessage(
+                        conversationId: String,
+                        clientMessageId: String,
+                        text: String,
+                    ): Flow<ConversationSendEvent> = error("Unexpected send request")
                 }
             val viewModel = ConversationViewModel(repository)
             advanceUntilIdle()

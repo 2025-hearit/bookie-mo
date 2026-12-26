@@ -3,11 +3,17 @@ package read.book.bookie.shared.data.conversation
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import read.book.bookie.shared.data.auth.AuthApi
 import read.book.bookie.shared.data.auth.AuthSession
 import read.book.bookie.shared.data.auth.SettingsTokenStore
@@ -19,9 +25,12 @@ import read.book.bookie.shared.data.network.plainHttpClient
 import read.book.bookie.shared.domain.common.DataError
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
+import read.book.bookie.shared.domain.conversation.ConversationPhase
+import read.book.bookie.shared.domain.conversation.ConversationSendEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -129,19 +138,109 @@ class ConversationRepositoryImplTest {
             }
         }
 
+    @Test
+    fun `인증된 POST로 JSON을 보내고 SSE 단계와 답변과 턴을 순서대로 전달한다`() =
+        runTest {
+            withSendResponse(
+                """
+                : heartbeat
+
+                event: future_event
+                data: {}
+
+                event: phase
+                data: {"phase":"future_phase"}
+
+                event: phase
+                data: {"phase":"thinking"}
+
+                event: phase
+                data: {"phase":"checking"}
+
+                event: message
+                data: {"id":"reply","role":"character","text":"답변","reply_to":"client-123",
+                data: "suggestions":["추천"],"card":{"scene_id":"scene-1","text":"장면"},"crisis":true}
+
+                event: quota
+                data: {"book":"book-1","turns_left":9}
+
+                event: done
+                data: {}
+                """.trimIndent().replace("\n", "\r\n") + "\r\n\r\n",
+            ) { repository ->
+                val events = repository.sendMessage("c/1", "client-123", "질문").toList()
+                assertEquals(4, events.size)
+                assertEquals(ConversationSendEvent.Phase(ConversationPhase.THINKING), events[0])
+                assertEquals(ConversationSendEvent.Phase(ConversationPhase.CHECKING), events[1])
+                val message = assertIs<ConversationSendEvent.Reply>(events[2]).message
+                assertEquals("client-123", message.replyTo)
+                assertEquals(listOf("추천"), message.suggestions)
+                assertEquals("scene-1", message.card?.sceneId)
+                assertTrue(message.crisis)
+                assertEquals(ConversationSendEvent.Quota(9), events[3])
+            }
+        }
+
+    @Test
+    fun `HTTP 오류와 스트림 오류를 매핑하고 done 전에 연결이 닫히면 실패한다`() =
+        runTest {
+            withSendResponse(
+                """{"status":409,"detail":"processing"}""",
+                HttpStatusCode.Conflict,
+                "application/problem+json",
+            ) { repository ->
+                val error = assertFailsWith<DataError.Http> { repository.sendMessage("c/1", "client-123", "질문").toList() }
+                assertEquals(409, error.status)
+            }
+            withSendResponse("event: error\ndata: {\"status\":500,\"detail\":\"failed\"}\n\n") { repository ->
+                val error = assertFailsWith<DataError.Http> { repository.sendMessage("c/1", "client-123", "질문").toList() }
+                assertEquals(500, error.status)
+            }
+            withSendResponse(
+                "event: message\ndata: {\"id\":\"reply\",\"role\":\"character\",\"text\":\"답\",\"reply_to\":\"client-123\"}\n\n",
+            ) { repository ->
+                val events = mutableListOf<ConversationSendEvent>()
+                assertFailsWith<DataError.Network> { repository.sendMessage("c/1", "client-123", "질문").toList(events) }
+                assertEquals("reply", assertIs<ConversationSendEvent.Reply>(events.single()).message.id)
+            }
+        }
+
+    private suspend fun withSendResponse(
+        response: String,
+        status: HttpStatusCode = HttpStatusCode.OK,
+        contentType: String = "text/event-stream; charset=utf-8",
+        test: suspend (ConversationRepositoryImpl) -> Unit,
+    ) = withRepository(
+        response = response,
+        expectedPath = "/v1/conversations/c%2F1/messages",
+        expectedBody =
+            buildJsonObject {
+                put("client_message_id", "client-123")
+                put("text", "질문")
+            },
+        status = status,
+        contentType = contentType,
+        test = test,
+    )
+
     private suspend fun withRepository(
         response: String,
         expectedPath: String = "/v1/conversations",
         expectedParameters: Map<String, String> = emptyMap(),
+        expectedBody: JsonObject? = null,
         status: HttpStatusCode = HttpStatusCode.OK,
         contentType: String = "application/json",
         test: suspend (ConversationRepositoryImpl) -> Unit,
     ) {
         val engine =
             MockEngine { request ->
-                assertEquals(HttpMethod.Get, request.method)
+                assertEquals(if (expectedBody == null) HttpMethod.Get else HttpMethod.Post, request.method)
                 assertEquals(expectedPath, request.url.encodedPath)
                 assertEquals("Bearer test-access", request.headers[HttpHeaders.Authorization])
+                if (expectedBody != null) {
+                    assertEquals("text/event-stream", request.headers[HttpHeaders.Accept])
+                    assertEquals(expectedBody, Json.parseToJsonElement(request.body.toByteArray().decodeToString()))
+                }
                 assertEquals(
                     expectedParameters,
                     request.url.parameters

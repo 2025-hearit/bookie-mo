@@ -25,18 +25,18 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,11 +50,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -62,6 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.conversation_book_title_format
+import bookie.shared.generated.resources.conversation_card_title
+import bookie.shared.generated.resources.conversation_checking_reply
+import bookie.shared.generated.resources.conversation_crisis_help
 import bookie.shared.generated.resources.conversation_detail_glow_dark
 import bookie.shared.generated.resources.conversation_detail_glow_light
 import bookie.shared.generated.resources.conversation_empty
@@ -81,8 +83,17 @@ import bookie.shared.generated.resources.conversation_older_messages_load_error
 import bookie.shared.generated.resources.conversation_reply_suggestions
 import bookie.shared.generated.resources.conversation_retry
 import bookie.shared.generated.resources.conversation_send
+import bookie.shared.generated.resources.conversation_send_error
+import bookie.shared.generated.resources.conversation_send_forbidden
+import bookie.shared.generated.resources.conversation_send_not_found
+import bookie.shared.generated.resources.conversation_send_purchase_required
+import bookie.shared.generated.resources.conversation_send_still_processing
+import bookie.shared.generated.resources.conversation_sending
 import bookie.shared.generated.resources.conversation_spoiler_dot
 import bookie.shared.generated.resources.conversation_starting_sentence
+import bookie.shared.generated.resources.conversation_turns_exhausted
+import bookie.shared.generated.resources.conversation_turns_left
+import bookie.shared.generated.resources.conversation_typing
 import bookie.shared.generated.resources.gothic_a1_bold
 import bookie.shared.generated.resources.reader_back
 import kotlinx.collections.immutable.ImmutableList
@@ -92,9 +103,12 @@ import org.jetbrains.compose.resources.stringResource
 import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationMessage
+import read.book.bookie.shared.domain.conversation.ConversationPhase
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailIntent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailUiState
-import read.book.bookie.shared.presentation.conversation.contract.OlderMessages
+import read.book.bookie.shared.presentation.conversation.contract.ConversationSendFailure
+import read.book.bookie.shared.presentation.conversation.contract.OlderMessagesUiState
+import read.book.bookie.shared.presentation.conversation.contract.PendingMessageUiState
 import kotlin.time.Clock
 
 private val MessageAccent = Color(0xFFF05A28)
@@ -108,7 +122,7 @@ internal fun ConversationDetailScreen(
     showKromerSample: Boolean = false,
 ) {
     val darkTheme = isSystemInDarkTheme()
-    var draft by rememberSaveable(conversation.id) { mutableStateOf("") }
+    val chat = uiState as? ConversationDetailUiState.Success
 
     ConversationTheme(darkTheme) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -140,13 +154,29 @@ internal fun ConversationDetailScreen(
                     darkTheme = darkTheme,
                     showKromerSample = showKromerSample,
                     onIntent = onIntent,
-                    onSuggestion = { draft = it },
+                    onSuggestion = { onIntent(ConversationDetailIntent.UpdateMessageDraft(it)) },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
+                chat?.turnsLeft?.let { turnsLeft ->
+                    Text(
+                        text =
+                            if (turnsLeft == 0) {
+                                stringResource(Res.string.conversation_turns_exhausted)
+                            } else {
+                                stringResource(Res.string.conversation_turns_left, turnsLeft)
+                            },
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 ConversationComposer(
                     name = conversation.name,
-                    draft = draft,
-                    onDraftChange = { draft = it },
+                    draft = chat?.draft.orEmpty(),
+                    enabled = chat != null,
+                    canSend = chat?.canSend == true,
+                    onDraftChange = { onIntent(ConversationDetailIntent.UpdateMessageDraft(it)) },
+                    onSend = { onIntent(ConversationDetailIntent.SendMessage) },
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -188,7 +218,8 @@ private fun ConversationDetailMessages(
 
         is ConversationDetailUiState.Success -> {
             val latestMessage = uiState.messages.firstOrNull()
-            if (latestMessage == null) {
+            val pending = uiState.pendingSend
+            if (latestMessage == null && pending == null) {
                 Box(modifier, contentAlignment = Alignment.Center) {
                     Text(
                         text = stringResource(Res.string.conversation_empty),
@@ -198,8 +229,14 @@ private fun ConversationDetailMessages(
                 return
             }
 
+            val listState = rememberLazyListState()
+            LaunchedEffect(pending?.clientMessageId) {
+                if (pending != null) listState.scrollToItem(0)
+            }
+
             LazyColumn(
                 modifier = modifier,
+                state = listState,
                 reverseLayout = true,
                 verticalArrangement = if (showKromerSample) Arrangement.Top else Arrangement.Bottom,
                 contentPadding =
@@ -210,7 +247,7 @@ private fun ConversationDetailMessages(
                         bottom = 16.dp,
                     ),
             ) {
-                if (!latestMessage.fromUser && latestMessage.suggestions.isNotEmpty()) {
+                if (pending == null && latestMessage != null && !latestMessage.fromUser && latestMessage.suggestions.isNotEmpty()) {
                     item(key = "suggestions") {
                         ConversationReplySuggestions(
                             latestMessage.suggestions,
@@ -224,21 +261,23 @@ private fun ConversationDetailMessages(
                         ConversationTypingIndicator(Modifier.padding(start = 40.dp))
                     }
                 }
-                items(uiState.messages, key = { "message:${it.id}" }) { message ->
-                    Column {
-                        message.quote?.let { quote ->
-                            ConversationQuote(quote, darkTheme, Modifier.padding(bottom = 24.dp))
+                if (pending != null) {
+                    item(key = "pending-send") {
+                        ConversationPendingMessage(pending, conversation, darkTheme) {
+                            onIntent(ConversationDetailIntent.RetrySend)
                         }
-                        ConversationMessageBubble(
-                            text = message.text,
-                            conversation = conversation,
-                            fromUser = message.fromUser,
-                            darkTheme = darkTheme,
-                            rounded = message.id == latestMessage.id,
-                        )
                     }
                 }
-                if (uiState.olderMessages != OlderMessages.EXHAUSTED) {
+                items(uiState.messages, key = { "message:${it.id}" }) { message ->
+                    ConversationHistoryMessage(
+                        message,
+                        conversation,
+                        darkTheme,
+                        rounded =
+                            pending == null && message.id == latestMessage?.id,
+                    )
+                }
+                if (uiState.olderMessages != OlderMessagesUiState.EXHAUSTED) {
                     item(key = "older-messages") {
                         ConversationOlderMessages(uiState.olderMessages) {
                             onIntent(
@@ -253,8 +292,110 @@ private fun ConversationDetailMessages(
 }
 
 @Composable
+private fun ConversationHistoryMessage(
+    message: ConversationMessage,
+    conversation: Conversation,
+    darkTheme: Boolean,
+    rounded: Boolean,
+) {
+    Column {
+        message.quote?.let { quote ->
+            ConversationQuote(quote, darkTheme, Modifier.padding(bottom = 24.dp))
+        }
+        ConversationMessageBubble(message.text, conversation, message.fromUser, darkTheme, rounded)
+        message.card?.let { card ->
+            Column(
+                Modifier
+                    .padding(start = 40.dp, bottom = 10.dp)
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    stringResource(Res.string.conversation_card_title),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Text(card.text, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (message.crisis) {
+            Text(
+                text = stringResource(Res.string.conversation_crisis_help),
+                modifier = Modifier.padding(start = 40.dp, bottom = 10.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConversationPendingMessage(
+    pending: PendingMessageUiState,
+    conversation: Conversation,
+    darkTheme: Boolean,
+    onRetry: () -> Unit,
+) {
+    Column {
+        ConversationHistoryMessage(
+            pending.userMessage,
+            conversation,
+            darkTheme,
+            rounded = pending.reply == null,
+        )
+        pending.reply?.let {
+            ConversationHistoryMessage(
+                it,
+                conversation,
+                darkTheme,
+                rounded = true,
+            )
+        }
+        val failure = pending.failure
+        if (failure != null) {
+            val label =
+                when (failure) {
+                    ConversationSendFailure.PURCHASE_REQUIRED -> Res.string.conversation_send_purchase_required
+                    ConversationSendFailure.FORBIDDEN -> Res.string.conversation_send_forbidden
+                    ConversationSendFailure.NOT_FOUND -> Res.string.conversation_send_not_found
+                    ConversationSendFailure.STILL_PROCESSING -> Res.string.conversation_send_still_processing
+                    ConversationSendFailure.NO_TURNS_LEFT -> Res.string.conversation_turns_exhausted
+                    ConversationSendFailure.OTHER -> Res.string.conversation_send_error
+                }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                Text(
+                    stringResource(label),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = onRetry) { Text(stringResource(Res.string.conversation_retry)) }
+            }
+        } else if (pending.reply == null) {
+            val label =
+                when (pending.phase) {
+                    ConversationPhase.THINKING -> Res.string.conversation_typing
+                    ConversationPhase.CHECKING -> Res.string.conversation_checking_reply
+                    null -> Res.string.conversation_sending
+                }
+            Row(
+                Modifier.padding(start = 40.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ConversationTypingIndicator()
+                Text(
+                    stringResource(label),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ConversationOlderMessages(
-    state: OlderMessages,
+    state: OlderMessagesUiState,
     onLoad: () -> Unit,
 ) {
     Column(
@@ -262,18 +403,18 @@ private fun ConversationOlderMessages(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when (state) {
-            OlderMessages.AVAILABLE -> {
+            OlderMessagesUiState.AVAILABLE -> {
                 TextButton(onClick = onLoad) { Text(stringResource(Res.string.conversation_load_older_messages)) }
             }
 
-            OlderMessages.LOADING -> {
+            OlderMessagesUiState.LOADING -> {
                 CircularProgressIndicator(
                     Modifier.size(24.dp),
                     color = MaterialTheme.colorScheme.inverseSurface,
                 )
             }
 
-            OlderMessages.ERROR -> {
+            OlderMessagesUiState.ERROR -> {
                 Text(
                     text = stringResource(Res.string.conversation_older_messages_load_error),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -282,7 +423,7 @@ private fun ConversationOlderMessages(
                 TextButton(onClick = onLoad) { Text(stringResource(Res.string.conversation_retry)) }
             }
 
-            OlderMessages.EXHAUSTED -> {}
+            OlderMessagesUiState.EXHAUSTED -> {}
         }
     }
 }
@@ -539,7 +680,10 @@ private fun ConversationReplySuggestions(
 private fun ConversationComposer(
     name: String,
     draft: String,
+    enabled: Boolean,
+    canSend: Boolean,
     onDraftChange: (String) -> Unit,
+    onSend: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -566,9 +710,12 @@ private fun ConversationComposer(
         BasicTextField(
             value = draft,
             onValueChange = onDraftChange,
+            enabled = enabled,
             modifier = Modifier.weight(1f).semantics { contentDescription = hint },
             textStyle = inputStyle,
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
             cursorBrush = SolidColor(colors.onBackground),
             decorationBox = { input ->
                 Box {
@@ -588,12 +735,10 @@ private fun ConversationComposer(
             modifier =
                 Modifier
                     .size(40.dp)
-                    .background(MessageAccent, CircleShape)
-                    .semantics {
-                        contentDescription = sendLabel
-                        role = Role.Button
-                        disabled()
-                    },
+                    .clip(CircleShape)
+                    .background(if (canSend) MessageAccent else colors.outlineVariant)
+                    .clickable(enabled = canSend, role = Role.Button, onClick = onSend)
+                    .semantics { contentDescription = sendLabel },
             contentAlignment = Alignment.Center,
         ) {
             ConversationArrow("↑", Color(0xFFFFF6EC))
@@ -660,7 +805,7 @@ private fun ConversationDetailPreview() {
                             quote = stringResource(Res.string.conversation_kromer_quote),
                         ),
                     ),
-                olderMessages = OlderMessages.EXHAUSTED,
+                olderMessages = OlderMessagesUiState.EXHAUSTED,
             ),
         onIntent = {},
         showKromerSample = true,

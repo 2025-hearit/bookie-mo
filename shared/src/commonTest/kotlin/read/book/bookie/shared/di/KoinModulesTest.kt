@@ -4,6 +4,7 @@ import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -18,7 +19,9 @@ import read.book.bookie.shared.data.auth.SettingsTokenStore
 import read.book.bookie.shared.data.auth.TokenStore
 import read.book.bookie.shared.data.network.engineHttpClientFactory
 import read.book.bookie.shared.domain.book.BookRepository
+import read.book.bookie.shared.domain.common.DataError
 import read.book.bookie.shared.domain.conversation.ConversationRepository
+import read.book.bookie.shared.domain.conversation.ConversationSendEvent
 import read.book.bookie.shared.domain.reader.ReaderPreferences
 import read.book.bookie.shared.presentation.conversation.ConversationDetailViewModel
 import read.book.bookie.shared.presentation.conversation.ConversationViewModel
@@ -28,6 +31,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -83,6 +87,49 @@ class KoinModulesTest {
                 val response = logs.single { it.startsWith("<-- GET /v1/conversations?book=demian body\n") }
                 assertContains(response, "\n    \"conversations\": [\n")
                 assertContains(response, "mock-conversation-1")
+            } finally {
+                app.close()
+            }
+        }
+
+    @Test
+    fun `Mock SSE에서 실패한 전송은 같은 ID로 성공하고 다시 보내도 기록과 턴이 한 번만 변경된다`() =
+        runTest {
+            val logs = mutableListOf<String>()
+            val engine = BookieMockEngine { logs.add(it) }
+            val mockModules = appModules(engineHttpClientFactory(engine), authenticateConversations = false)
+            val app = koinApplication { modules(mockModules + module { single<Settings> { MapSettings() } }) }
+            try {
+                val repository = app.koin.get<ConversationRepository>()
+                val conversationId = "mock-conversation-1"
+                val id = "mock-retry-1"
+                val text = "재시도 테스트"
+                val before = repository.fetchMessages(conversationId).messages
+                assertFailsWith<DataError.Http> { repository.sendMessage(conversationId, id, text).toList() }
+                assertEquals(before, repository.fetchMessages(conversationId).messages)
+
+                val sent = repository.sendMessage(conversationId, id, text).toList()
+                assertEquals(2, sent.filterIsInstance<ConversationSendEvent.Phase>().size)
+                val replayed = repository.sendMessage(conversationId, id, text).toList()
+                assertEquals(sent.takeLast(2), replayed)
+
+                val history = repository.fetchMessages(conversationId).messages
+                assertEquals(before.size + 2, history.size)
+                assertEquals(id, history[0].replyTo)
+                assertEquals(id, history[1].clientMessageId)
+                assertNull(app.koin.get<TokenStore>().load())
+
+                val call = "POST /v1/conversations/$conversationId/messages"
+                val prefix = "<-- $call event: "
+                val responseLogs = logs.filter { it.startsWith(prefix) || it == "<-- 200 OK $call" }
+                assertEquals(
+                    listOf("200 OK", "phase", "phase", "error") +
+                        listOf("200 OK", "phase", "phase", "message", "quota", "done") +
+                        listOf("200 OK", "message", "quota", "done"),
+                    responseLogs.map { if (it.startsWith(prefix)) it.removePrefix(prefix).substringBefore('\n') else "200 OK" },
+                )
+                assertContains(responseLogs, "${prefix}phase\ndata: {\"phase\":\"thinking\"}")
+                assertContains(responseLogs.first { it.startsWith("${prefix}message\n") }, "\"reply_to\":\"$id\"")
             } finally {
                 app.close()
             }

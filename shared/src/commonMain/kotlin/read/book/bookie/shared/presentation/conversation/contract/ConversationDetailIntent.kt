@@ -4,4 +4,12 @@ internal sealed interface ConversationDetailIntent {
     data object Retry : ConversationDetailIntent
 
     data object LoadOlderMessages : ConversationDetailIntent
+
+    data class UpdateMessageDraft(
+        val text: String,
+    ) : ConversationDetailIntent
+
+    data object SendMessage : ConversationDetailIntent
+
+    data object RetrySend : ConversationDetailIntent
 }

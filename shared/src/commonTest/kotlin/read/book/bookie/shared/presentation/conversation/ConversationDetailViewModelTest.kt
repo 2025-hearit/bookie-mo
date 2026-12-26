@@ -2,8 +2,11 @@ package read.book.bookie.shared.presentation.conversation
 
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -13,14 +16,20 @@ import read.book.bookie.shared.domain.common.DataError
 import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationMessage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePage
+import read.book.bookie.shared.domain.conversation.ConversationPhase
 import read.book.bookie.shared.domain.conversation.ConversationRepository
+import read.book.bookie.shared.domain.conversation.ConversationSendEvent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailIntent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailUiState
-import read.book.bookie.shared.presentation.conversation.contract.OlderMessages
+import read.book.bookie.shared.presentation.conversation.contract.ConversationSendFailure
+import read.book.bookie.shared.presentation.conversation.contract.OlderMessagesUiState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationDetailViewModelTest {
@@ -50,7 +59,7 @@ class ConversationDetailViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                ConversationDetailUiState.Success(persistentListOf(), OlderMessages.EXHAUSTED),
+                ConversationDetailUiState.Success(persistentListOf(), OlderMessagesUiState.EXHAUSTED),
                 viewModel.state.value,
             )
             assertEquals(listOf<String?>(null, null), repository.cursors)
@@ -71,27 +80,103 @@ class ConversationDetailViewModelTest {
                 )
             val viewModel = ConversationDetailViewModel("selected", repository)
             advanceUntilIdle()
-            assertEquals(ConversationDetailUiState.Success(firstPage, OlderMessages.AVAILABLE), viewModel.state.value)
+            assertEquals(ConversationDetailUiState.Success(firstPage, OlderMessagesUiState.AVAILABLE), viewModel.state.value)
 
             viewModel.onIntent(ConversationDetailIntent.LoadOlderMessages)
             viewModel.onIntent(ConversationDetailIntent.LoadOlderMessages)
-            assertEquals(ConversationDetailUiState.Success(firstPage, OlderMessages.LOADING), viewModel.state.value)
+            assertEquals(ConversationDetailUiState.Success(firstPage, OlderMessagesUiState.LOADING), viewModel.state.value)
             advanceUntilIdle()
-            assertEquals(ConversationDetailUiState.Success(firstPage, OlderMessages.ERROR), viewModel.state.value)
+            assertEquals(ConversationDetailUiState.Success(firstPage, OlderMessagesUiState.ERROR), viewModel.state.value)
 
             viewModel.onIntent(ConversationDetailIntent.LoadOlderMessages)
             advanceUntilIdle()
             viewModel.onIntent(ConversationDetailIntent.LoadOlderMessages)
             advanceUntilIdle()
             assertEquals(
-                ConversationDetailUiState.Success(firstPage.adding(older), OlderMessages.EXHAUSTED),
+                ConversationDetailUiState.Success(firstPage.adding(older), OlderMessagesUiState.EXHAUSTED),
                 viewModel.state.value,
             )
             assertEquals(listOf(null, "m2", "m2"), repository.cursors)
         }
 
+    @Test
+    fun `부분 응답 후 연결이 끊기면 같은 ID와 본문으로 재시도하고 말풍선을 중복 표시하지 않는다`() =
+        runTest(dispatcher) {
+            val attempts = mutableListOf<Pair<String, String>>()
+            val repository =
+                MessagesRepository(
+                    { ConversationMessagePage(persistentListOf(), hasMore = false) },
+                    onSend = { clientMessageId, text ->
+                        flow {
+                            attempts += clientMessageId to text
+                            emit(ConversationSendEvent.Phase(ConversationPhase.THINKING))
+                            emit(ConversationSendEvent.Reply(ConversationMessage("reply", "잘 들었어요", false, replyTo = clientMessageId)))
+                            if (attempts.size == 1) throw DataError.Network()
+                            emit(ConversationSendEvent.Quota(12))
+                        }
+                    },
+                )
+            val viewModel = ConversationDetailViewModel("selected", repository)
+            advanceUntilIdle()
+
+            viewModel.onIntent(ConversationDetailIntent.UpdateMessageDraft("  안녕하세요  "))
+            viewModel.onIntent(ConversationDetailIntent.SendMessage)
+            viewModel.onIntent(ConversationDetailIntent.SendMessage)
+            advanceUntilIdle()
+
+            val failed = assertNotNull(viewModel.success().pendingSend)
+            assertEquals(ConversationSendFailure.OTHER, failed.failure)
+            assertEquals("reply", failed.reply?.id)
+            assertTrue(failed.clientMessageId.matches(Regex("[A-Za-z0-9_-]{8,64}")))
+            assertEquals(listOf(failed.clientMessageId to "안녕하세요"), attempts)
+
+            viewModel.onIntent(ConversationDetailIntent.RetrySend)
+            viewModel.onIntent(ConversationDetailIntent.RetrySend)
+            advanceUntilIdle()
+
+            assertEquals(listOf(attempts.first(), attempts.first()), attempts)
+            assertEquals(listOf("잘 들었어요", "안녕하세요"), viewModel.success().messages.map { it.text })
+            assertEquals(12, viewModel.success().turnsLeft)
+            assertNull(viewModel.success().pendingSend)
+        }
+
+    @Test
+    fun `이전 페이지 응답이 전송 완료 뒤에 와도 새 메시지를 유지한다`() =
+        runTest(dispatcher) {
+            val older = CompletableDeferred<ConversationMessagePage>()
+            val recent = ConversationMessage("recent", "최근", fromUser = false)
+            val repository =
+                MessagesRepository(
+                    { ConversationMessagePage(persistentListOf(recent), hasMore = true) },
+                    { older.await() },
+                    onSend = {
+                        id,
+                        _,
+                        ->
+                        flow { emit(ConversationSendEvent.Reply(ConversationMessage("reply", "답", false, replyTo = id))) }
+                    },
+                )
+            val viewModel = ConversationDetailViewModel("selected", repository)
+            advanceUntilIdle()
+
+            viewModel.onIntent(ConversationDetailIntent.LoadOlderMessages)
+            viewModel.onIntent(ConversationDetailIntent.UpdateMessageDraft("질문"))
+            viewModel.onIntent(ConversationDetailIntent.SendMessage)
+            advanceUntilIdle()
+            assertEquals(OlderMessagesUiState.LOADING, viewModel.success().olderMessages)
+
+            older.complete(ConversationMessagePage(persistentListOf(ConversationMessage("older", "이전", true)), hasMore = false))
+            advanceUntilIdle()
+
+            assertEquals(listOf("답", "질문", "최근", "이전"), viewModel.success().messages.map { it.text })
+            assertEquals(OlderMessagesUiState.EXHAUSTED, viewModel.success().olderMessages)
+        }
+
+    private fun ConversationDetailViewModel.success(): ConversationDetailUiState.Success = state.value as ConversationDetailUiState.Success
+
     private class MessagesRepository(
-        vararg results: () -> ConversationMessagePage,
+        vararg results: suspend () -> ConversationMessagePage,
+        private val onSend: (String, String) -> Flow<ConversationSendEvent> = { _, _ -> error("Unexpected send request") },
     ) : ConversationRepository {
         private val pages = results.iterator()
         val cursors = mutableListOf<String?>()
@@ -107,6 +192,15 @@ class ConversationDetailViewModelTest {
             assertEquals(30, limit)
             cursors += before
             return pages.next()()
+        }
+
+        override fun sendMessage(
+            conversationId: String,
+            clientMessageId: String,
+            text: String,
+        ): Flow<ConversationSendEvent> {
+            assertEquals("selected", conversationId)
+            return onSend(clientMessageId, text)
         }
     }
 }

@@ -11,6 +11,16 @@ internal data class ConversationMessage(
     val fromUser: Boolean,
     val quote: String? = null,
     val suggestions: ImmutableList<String> = persistentListOf(),
+    val clientMessageId: String? = null,
+    val replyTo: String? = null,
+    val card: ConversationSceneCard? = null,
+    val crisis: Boolean = false,
+)
+
+@Immutable
+internal data class ConversationSceneCard(
+    val sceneId: String,
+    val text: String,
 )
 
 @Immutable

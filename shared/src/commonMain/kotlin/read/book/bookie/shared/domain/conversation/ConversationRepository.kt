@@ -1,6 +1,7 @@
 package read.book.bookie.shared.domain.conversation
 
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.Flow
 
 internal interface ConversationRepository {
     suspend fun fetchConversations(book: String? = null): ImmutableList<Conversation>
@@ -10,4 +11,10 @@ internal interface ConversationRepository {
         before: String? = null,
         limit: Int = 30,
     ): ConversationMessagePage
+
+    fun sendMessage(
+        conversationId: String,
+        clientMessageId: String,
+        text: String,
+    ): Flow<ConversationSendEvent>
 }

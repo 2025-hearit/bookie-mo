@@ -6,11 +6,15 @@ import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.utils.io.writeStringUtf8
+import io.ktor.utils.io.writer
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -25,76 +29,93 @@ private val prettyJson = Json { prettyPrint = true }
 class BookieMockEngine(
     private val log: ((String) -> Unit)? = null,
 ) : HttpClientEngineFactory<HttpClientEngineConfig> {
-    override fun create(block: HttpClientEngineConfig.() -> Unit): HttpClientEngine =
-        MockEngine.create {
-            block(this)
-            addHandler { request ->
-                val path = request.url.encodedPath
-                val body =
-                    when {
-                        request.method != HttpMethod.Get -> {
-                            null
-                        }
+    override fun create(block: HttpClientEngineConfig.() -> Unit): HttpClientEngine {
+        val chats =
+            mockConversations.associate { conversation ->
+                val id =
+                    conversation.jsonObject
+                        .getValue("id")
+                        .jsonPrimitive.content
+                val path = "/v1/conversations/$id/messages"
+                path to MockConversationHistory(conversation.bookId(), mockMessages.getValue(path))
+            }
+        lateinit var engine: HttpClientEngine
+        engine =
+            MockEngine.create {
+                block(this)
+                addHandler { request ->
+                    val path = request.url.encodedPath
+                    val chat = chats[path]
+                    if (request.method == HttpMethod.Post && chat != null) {
+                        val send =
+                            parseMockSend(request.body.toByteArray().decodeToString())
+                                ?: return@addHandler respondError(HttpStatusCode.BadRequest)
+                        val call = "${request.method.value} ${request.url.encodedPathAndQuery}"
+                        log?.invoke("--> $call")
+                        val events = chat.send(send)
+                        log?.invoke("<-- ${HttpStatusCode.OK} $call")
+                        val stream =
+                            engine
+                                .writer(autoFlush = true) {
+                                    for (event in events) {
+                                        val frame = "event: ${event.name}\ndata: ${event.data}"
+                                        log?.invoke("<-- $call $frame")
+                                        channel.writeStringUtf8("$frame\n\n")
+                                        if (event.name == "phase") delay(350)
+                                    }
+                                }.channel
+                        return@addHandler respond(
+                            stream,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString()),
+                        )
+                    }
+                    val body =
+                        when {
+                            request.method != HttpMethod.Get -> {
+                                null
+                            }
 
-                        path == "/v1/conversations" -> {
-                            val book = request.url.parameters["book"]
-                            val conversations = mockConversations.filter { book == null || it.bookId() == book }
-                            buildJsonObject { put("conversations", JsonArray(conversations)) }
-                        }
+                            path == "/v1/conversations" -> {
+                                val book = request.url.parameters["book"]
+                                val conversations = mockConversations.filter { book == null || it.bookId() == book }
+                                buildJsonObject { put("conversations", JsonArray(conversations)) }
+                            }
 
-                        else -> {
-                            mockMessages[path]?.let {
-                                val limit =
-                                    request.url.parameters["limit"]
-                                        ?.toIntOrNull()
-                                        ?.coerceIn(1, 100) ?: 30
-                                messagePage(it, request.url.parameters["before"], limit)
+                            else -> {
+                                chat?.let {
+                                    val limit =
+                                        request.url.parameters["limit"]
+                                            ?.toIntOrNull()
+                                            ?.coerceIn(1, 100) ?: 30
+                                    it.page(request.url.parameters["before"], limit)
+                                }
                             }
                         }
+                    if (body != null) {
+                        val call = "${request.method.value} ${request.url.encodedPathAndQuery}"
+                        log?.invoke("--> $call")
+                        val status = HttpStatusCode.OK
+                        log?.invoke("<-- $status $call")
+                        log?.invoke("<-- $call body\n${prettyJson.encodeToString(body)}")
+                        respond(
+                            content = body.toString(),
+                            status = status,
+                            headers =
+                                headersOf(
+                                    HttpHeaders.ContentType,
+                                    ContentType.Application.Json.toString(),
+                                ),
+                        )
+                    } else {
+                        respondError(
+                            HttpStatusCode.NotFound,
+                            "No mock response configured for ${request.method.value} ${request.url.encodedPath}",
+                        )
                     }
-                if (body != null) {
-                    val call = "${request.method.value} ${request.url.encodedPathAndQuery}"
-                    log?.invoke("--> $call")
-                    val status = HttpStatusCode.OK
-                    log?.invoke("<-- $status $call")
-                    log?.invoke("<-- $call body\n${prettyJson.encodeToString(body)}")
-                    respond(
-                        content = body.toString(),
-                        status = status,
-                        headers =
-                            headersOf(
-                                HttpHeaders.ContentType,
-                                ContentType.Application.Json.toString(),
-                            ),
-                    )
-                } else {
-                    respondError(
-                        HttpStatusCode.NotFound,
-                        "No mock response configured for ${request.method.value} ${request.url.encodedPath}",
-                    )
                 }
             }
-        }
-}
-
-private fun messagePage(
-    messages: JsonArray,
-    before: String?,
-    limit: Int,
-) = buildJsonObject {
-    val older =
-        if (before == null) {
-            messages
-        } else {
-            messages
-                .dropWhile {
-                    it.jsonObject
-                        .getValue("id")
-                        .jsonPrimitive.content != before
-                }.drop(1)
-        }
-    put("messages", JsonArray(older.take(limit)))
-    put("has_more", older.size > limit)
+        return engine
+    }
 }
 
 private fun JsonElement.bookId(): String =
