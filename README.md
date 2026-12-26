@@ -32,8 +32,10 @@ commands and options:
 - iOS Debug: Xcode의 프로젝트 **Build Settings → Active Compilation Conditions**에서 Debug 값에
   `BOOKIE_MOCK_NETWORK`를 추가합니다.
 
-Mock 네트워크에서 **대화** 탭을 열면 `GET /v1/conversations`의 예시 대화 두 건을 볼 수 있습니다. `MockHttpClient.kt`에 등록하지 않은
-요청은 `404 Not Found`를 반환합니다.
+Mock 네트워크에서 **대화** 탭을 열면 `GET /v1/conversations`의 예시 대화 두 건을 볼 수 있습니다.
+Android Mock에서는 Logcat의 `BookieMockHttp` 태그로 요청 경로와 응답 상태·본문을 확인할 수 있습니다.
+`:mockNetwork`에 등록하지 않은 요청은 `404 Not Found`를 반환합니다. Android는 `mock` variant에서,
+iOS는 Mock 조건을 켠 Debug 프레임워크에서 이 모듈을 사용합니다.
 
 ### Running tests
 

@@ -11,10 +11,12 @@ import kotlinx.coroutines.test.setMain
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import read.book.bookie.mocknetwork.BookieMockEngine
 import read.book.bookie.shared.data.auth.Authenticator
 import read.book.bookie.shared.data.auth.DevAuthenticator
 import read.book.bookie.shared.data.auth.SettingsTokenStore
 import read.book.bookie.shared.data.auth.TokenStore
+import read.book.bookie.shared.data.network.engineHttpClientFactory
 import read.book.bookie.shared.domain.book.BookRepository
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.reader.ReaderPreferences
@@ -23,6 +25,7 @@ import read.book.bookie.shared.presentation.reader.ReaderViewModel
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -54,9 +57,12 @@ class KoinModulesTest {
     @Test
     fun `Mock 대화 목록은 토큰 없이 조회하고 책으로 필터링할 수 있다`() =
         runTest {
+            val logs = mutableListOf<String>()
+            val engine = BookieMockEngine { logs.add(it) }
+            val mockModules = appModules(engineHttpClientFactory(engine), authenticateConversations = false)
             val app =
                 koinApplication {
-                    modules(appModules(mockNetwork = true) + module { single<Settings> { MapSettings() } })
+                    modules(mockModules + module { single<Settings> { MapSettings() } })
                 }
             try {
                 val repository = app.koin.get<ConversationRepository>()
@@ -64,6 +70,11 @@ class KoinModulesTest {
                 assertEquals("크로머", repository.fetchConversations(book = "demian").single().name)
                 assertEquals(emptyList(), repository.fetchConversations(book = "unknown"))
                 assertNull(app.koin.get<TokenStore>().load())
+                assertContains(logs, "--> GET /v1/conversations?book=demian")
+                assertContains(logs, "<-- 200 OK GET /v1/conversations?book=demian")
+                val response = logs.single { it.startsWith("<-- GET /v1/conversations?book=demian body\n") }
+                assertContains(response, "\n    \"conversations\": [\n")
+                assertContains(response, "mock-conversation-1")
             } finally {
                 app.close()
             }

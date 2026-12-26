@@ -3,6 +3,7 @@
 .gradle
 /build/
 /androidApp/build/
+/mockNetwork/build/
 /shared/build/
 xcuserdata
 local.properties

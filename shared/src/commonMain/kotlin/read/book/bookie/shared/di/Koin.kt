@@ -6,9 +6,9 @@ import read.book.bookie.shared.data.network.defaultHttpClientFactory
 
 internal fun appModules(
     httpClientFactory: HttpClientFactory = defaultHttpClientFactory,
-    mockNetwork: Boolean = false,
+    authenticateConversations: Boolean = true,
 ) = listOf(
-    networkModule(httpClientFactory, mockNetwork),
+    networkModule(httpClientFactory, authenticateConversations),
     authModule,
     dataModule,
     presentationModule,
@@ -17,11 +17,9 @@ internal fun appModules(
 /** 앱이 시작될 때 한 번 부른다. Android 는 BookieApplication, iOS 는 iOSApp. */
 fun initKoin() = initKoin(defaultHttpClientFactory)
 
-fun initKoinWithMockNetwork() = initKoin(mockNetwork = true)
-
 internal fun initKoin(
-    httpClientFactory: HttpClientFactory = defaultHttpClientFactory,
-    mockNetwork: Boolean = false,
+    httpClientFactory: HttpClientFactory,
+    authenticateConversations: Boolean = true,
 ) {
-    startKoin { modules(appModules(httpClientFactory, mockNetwork)) }
+    startKoin { modules(appModules(httpClientFactory, authenticateConversations)) }
 }

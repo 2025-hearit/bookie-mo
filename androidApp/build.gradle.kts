@@ -32,6 +32,7 @@ android {
                 .toInt()
         versionCode = 1
         versionName = "1.0"
+        manifestPlaceholders["bookieApplication"] = ".BookieApplication"
     }
 
     packaging {
@@ -62,6 +63,7 @@ android {
         }
         create("mock") {
             initWith(getByName("debug"))
+            manifestPlaceholders["bookieApplication"] = ".BookieMockApplication"
         }
     }
 
@@ -71,7 +73,6 @@ android {
     }
 
     buildFeatures {
-        buildConfig = true
         compose = true
     }
 }
@@ -86,6 +87,7 @@ dependencies {
     // 공용 화면과 Android Activity 진입점
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
+    add("mockImplementation", project(":mockNetwork"))
 
     // 디버그 앱에서 Compose 프리뷰 실행
     debugImplementation(libs.compose.uiTooling)

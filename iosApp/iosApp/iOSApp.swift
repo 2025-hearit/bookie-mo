@@ -5,7 +5,7 @@ import Shared
 struct iOSApp: App {
     init() {
         #if DEBUG && BOOKIE_MOCK_NETWORK
-        KoinKt.doInitKoinWithMockNetwork()
+        MockKoinKt.doInitKoinWithMockNetwork()
         #else
         KoinKt.doInitKoin()
         #endif
