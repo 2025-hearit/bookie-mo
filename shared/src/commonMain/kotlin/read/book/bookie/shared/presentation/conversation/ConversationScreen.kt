@@ -183,7 +183,11 @@ internal fun ConversationScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
-                        TextButton(onClick = { onIntent(ConversationIntent.Retry) }) { Text(stringResource(Res.string.conversation_retry)) }
+                        TextButton(onClick = { onIntent(ConversationIntent.Retry) }) {
+                            Text(
+                                stringResource(Res.string.conversation_retry),
+                            )
+                        }
                     }
                 }
             }
@@ -437,9 +441,29 @@ private fun ConversationRow(
 private fun conversationActivityLabel(updatedAt: Instant): String {
     val elapsed = Clock.System.now() - updatedAt
     return when {
-        elapsed.inWholeDays >= 1 -> stringResource(Res.string.conversation_days_ago, elapsed.inWholeDays)
-        elapsed.inWholeHours >= 1 -> stringResource(Res.string.conversation_hours_ago, elapsed.inWholeHours)
-        elapsed.inWholeMinutes >= 1 -> stringResource(Res.string.conversation_minutes_ago, elapsed.inWholeMinutes)
-        else -> stringResource(Res.string.conversation_just_now)
+        elapsed.inWholeDays >= 1 -> {
+            stringResource(
+                Res.string.conversation_days_ago,
+                elapsed.inWholeDays,
+            )
+        }
+
+        elapsed.inWholeHours >= 1 -> {
+            stringResource(
+                Res.string.conversation_hours_ago,
+                elapsed.inWholeHours,
+            )
+        }
+
+        elapsed.inWholeMinutes >= 1 -> {
+            stringResource(
+                Res.string.conversation_minutes_ago,
+                elapsed.inWholeMinutes,
+            )
+        }
+
+        else -> {
+            stringResource(Res.string.conversation_just_now)
+        }
     }
 }

@@ -10,6 +10,6 @@ internal data class ConversationResponse(
     val book: ConversationBookResponse,
     val character: ConversationCharacterResponse,
     @SerialName("last_message") val lastMessage: LastMessageResponse? = null,
-    @SerialName("unread_count") val unreadCount: Int,
+    @SerialName("unread_count") val unreadCount: Int = 0,
     @SerialName("updated_at") val updatedAt: Instant,
 )
