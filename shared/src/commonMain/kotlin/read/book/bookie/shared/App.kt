@@ -17,14 +17,19 @@ import org.jetbrains.compose.resources.stringResource
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.shared.presentation.conversation.ConversationRoute
 import read.book.bookie.shared.presentation.home.HomeScreen
+import read.book.bookie.shared.presentation.reader.ReaderRoute
 import read.book.bookie.shared.presentation.library.LibraryScreen
 import read.book.bookie.shared.presentation.sentences.SentencesScreen
 import read.book.bookie.shared.presentation.splash.SplashScreen
+
+/** 서재 화면이 생기기 전까지 홈의 책 표지로 여는 책 */
+private const val BOOK_ID = "demian"
 
 private enum class AppScreen {
     Splash,
     Home,
     Conversations,
+    Reader,
     Library,
     Sentences,
 }
@@ -40,7 +45,9 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
 
     BookieTheme(darkTheme) {
         systemBackHandler(
-            screen == AppScreen.Library || screen == AppScreen.Sentences,
+            screen == AppScreen.Library ||
+                screen == AppScreen.Sentences ||
+                screen == AppScreen.Reader,
             openHome,
         )
         when (screen) {
@@ -57,6 +64,7 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
                     HomeScreen(
                         darkTheme = darkTheme,
                         onConversations = { screen = AppScreen.Conversations },
+                        onOpenBook = { screen = AppScreen.Reader },
                         onLibrary = { screen = AppScreen.Library },
                         onSentences = openSentences,
                     )
@@ -93,6 +101,12 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
                     )
                 }
             }
+
+            AppScreen.Reader ->
+                ReaderRoute(
+                    bookId = BOOK_ID,
+                    onBack = openHome,
+                )
         }
 
         if (showSignInNotice) {

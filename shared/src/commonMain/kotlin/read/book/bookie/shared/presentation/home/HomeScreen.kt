@@ -30,6 +30,7 @@ import read.book.bookie.shared.presentation.common.BookieHeader
 internal fun HomeScreen(
     darkTheme: Boolean,
     onConversations: () -> Unit,
+    onOpenBook: () -> Unit,
     onLibrary: () -> Unit,
     onSentences: () -> Unit,
 ) {
@@ -60,6 +61,7 @@ internal fun HomeScreen(
                         darkTheme = darkTheme,
                         brandFont = brandFont,
                         onConversation = onConversations,
+                        onOpenBook = onOpenBook,
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )
                     Spacer(Modifier.height(22.dp))
@@ -77,7 +79,7 @@ internal fun HomeScreen(
 @Composable
 private fun HomeLightPreview() {
     BookieTheme(darkTheme = false) {
-        HomeScreen(darkTheme = false, onConversations = {}, onLibrary = {}, onSentences = {})
+        HomeScreen(darkTheme = false, onConversations = {}, onOpenBook = {}, onLibrary = {}, onSentences = {})
     }
 }
 
@@ -85,6 +87,6 @@ private fun HomeLightPreview() {
 @Composable
 private fun HomeDarkPreview() {
     BookieTheme(darkTheme = true) {
-        HomeScreen(darkTheme = true, onConversations = {}, onLibrary = {}, onSentences = {})
+        HomeScreen(darkTheme = true, onConversations = {}, onOpenBook = {}, onLibrary = {}, onSentences = {})
     }
 }
