@@ -30,7 +30,11 @@ android {
             libs.versions.android.targetSdk
                 .get()
                 .toInt()
-        versionCode = 1
+        versionCode =
+            providers
+                .gradleProperty("bookie.versionCode")
+                .orNull
+                ?.toInt() ?: 1
         versionName = "1.0"
         manifestPlaceholders["bookieApplication"] = ".BookieApplication"
     }
