@@ -126,7 +126,6 @@ private fun NightCard(share: ShareState) {
         Watermark(share.bookTitle, size = 176, x = (-10).dp, y = 52.dp)
         Character(theme, centerX = 161.9.dp, y = 44.dp, height = 757.6.dp)
 
-        // 문장이 길면 어두운 부분도 같이 위로 늘어나 글자가 인물 위에서도 읽힌다.
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -145,7 +144,7 @@ private fun NightCard(share: ShareState) {
                     share.sentences,
                     fonts,
                     maxSize = 27,
-                    fits = listOf(TextFit(min = 18, maxHeight = 190f), TextFit(min = 13, maxHeight = 275f)),
+                    fit = TextFit(min = 18, maxHeight = 110f, maxLines = 4),
                     maxWidth = 252f,
                     lineHeight = 36f / 27f,
                     letterSpacing = -1f / 27f,
@@ -185,8 +184,8 @@ private fun MarkerCard(share: ShareState) {
                 share.sentences,
                 fonts,
                 maxSize = 34,
-                // 되도록 인물 얼굴(위에서 212dp)을 가리지 않는 크기로 맞춘다.
-                fits = listOf(TextFit(min = 18, maxHeight = 150f), TextFit(min = 13, maxHeight = 340f)),
+                // 인물 얼굴(위에서 212dp)을 가리지 않는 크기로 맞춘다.
+                fit = TextFit(min = 18, maxHeight = 150f, maxLines = 4),
                 maxWidth = 242f,
                 lineHeight = 50f / 34f,
                 letterSpacing = -1.5f / 34f,
@@ -344,7 +343,7 @@ private fun rememberFittedText(
     sentences: List<String>,
     fonts: FontFamily,
     maxSize: Int,
-    fits: List<TextFit>,
+    fit: TextFit,
     maxWidth: Float,
     lineHeight: Float,
     letterSpacing: Float,
@@ -353,7 +352,7 @@ private fun rememberFittedText(
     return remember(sentences, fonts, measurer) {
         val style = TextStyle(fontFamily = fonts, fontWeight = FontWeight.ExtraBold, fontSize = 100.sp, letterSpacing = letterSpacing.em)
         val widths = mutableMapOf<String, Float>()
-        fitSentences(sentences, maxSize, fits, maxWidth, lineHeight) { part ->
+        fitSentences(sentences, maxSize, fit, maxWidth, lineHeight) { part ->
             widths.getOrPut(part) {
                 // 밀도를 고정해 미리보기와 내보내는 이미지의 줄바꿈이 똑같게 한다.
                 measurer.measure(part, style, softWrap = false, maxLines = 1, density = Density(1f)).size.width / 100f
