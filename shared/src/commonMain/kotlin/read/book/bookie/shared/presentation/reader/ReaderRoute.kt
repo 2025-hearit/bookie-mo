@@ -75,6 +75,7 @@ internal fun ReaderRoute(
                 settings = state.settings,
                 annotations = state.annotations,
                 popup = state.popup,
+                share = state.share,
                 currentPosition = currentPosition,
                 effects = vm.effects,
                 onIntent = onIntent,

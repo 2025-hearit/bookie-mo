@@ -1,0 +1,82 @@
+package read.book.bookie.shared.presentation.common.share
+
+import android.content.ClipData
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+@Composable
+actual fun rememberImageShareLauncher(): ImageShareLauncher {
+    val context = LocalContext.current
+    return remember(context) { AndroidImageShareLauncher(context) }
+}
+
+actual fun ImageBitmap.toPngBytes(): ByteArray =
+    ByteArrayOutputStream().use { out ->
+        asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, out)
+        out.toByteArray()
+    }
+
+/** 공유는 앱 캐시의 파일을 FileProvider 로 넘긴다. authority 는 androidApp 매니페스트의 `<패키지>.fileprovider`. */
+private class AndroidImageShareLauncher(private val context: Context) : ImageShareLauncher {
+    override suspend fun share(
+        png: ByteArray,
+        fileName: String,
+    ) {
+        val file =
+            withContext(Dispatchers.IO) {
+                File(context.cacheDir, SHARE_DIR).apply { mkdirs() }.resolve(fileName).apply { writeBytes(png) }
+            }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val send =
+            Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri(fileName, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Android 10 미만은 저장소 권한이 필요해서 저장하지 않는다(공유 시트로 저장할 수 있다). */
+    override suspend fun saveToPhotos(
+        png: ByteArray,
+        fileName: String,
+    ): SaveResult {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return SaveResult.Unavailable
+        return withContext(Dispatchers.IO) {
+            val resolver = context.contentResolver
+            val values =
+                ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Bookie")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext SaveResult.Failed
+            runCatching {
+                resolver.openOutputStream(uri)?.use { it.write(png) } ?: error("열 수 없음")
+                resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+            }.onFailure { resolver.delete(uri, null, null) }
+                .fold(onSuccess = { SaveResult.Saved }, onFailure = { SaveResult.Failed })
+        }
+    }
+
+    private companion object {
+        const val SHARE_DIR = "shared"
+    }
+}
