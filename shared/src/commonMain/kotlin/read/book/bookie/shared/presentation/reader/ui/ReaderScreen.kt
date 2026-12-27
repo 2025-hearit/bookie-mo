@@ -115,6 +115,7 @@ import read.book.bookie.shared.presentation.reader.ReadingProgress
 import read.book.bookie.shared.presentation.reader.isWithin
 import read.book.bookie.shared.domain.reader.SavedPosition
 import read.book.bookie.shared.presentation.reader.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -874,3 +875,21 @@ private fun Modifier.edgeTapToTurn(
             }
         }
     }
+
+@Composable
+private fun SettingLabel(text: String, palette: ReaderPalette) {
+    Text(text, color = palette.subText, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun ThemeChip(label: String, selected: Boolean, palette: ReaderPalette, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) palette.text else palette.chipBackground)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+    ) {
+        Text(label, color = if (selected) palette.background else palette.text, fontSize = 13.sp)
+    }
+}
