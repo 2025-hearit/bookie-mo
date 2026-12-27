@@ -1,0 +1,55 @@
+package read.book.bookie.shared.presentation.conversation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import org.koin.compose.viewmodel.koinViewModel
+import read.book.bookie.shared.presentation.conversation.contract.ConversationEffect
+import read.book.bookie.shared.presentation.conversation.contract.ConversationUiState
+
+@Composable
+internal fun ConversationRoute(
+    systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
+    onHome: () -> Unit,
+    onLibrary: () -> Unit,
+    onSentences: () -> Unit,
+) {
+    val storeOwner = rememberViewModelStoreOwner(parent = LocalViewModelStoreOwner.current)
+    val viewModel = koinViewModel<ConversationViewModel>(viewModelStoreOwner = storeOwner)
+    val uiState by viewModel.state.collectAsState()
+    var selectedConversationId by rememberSaveable { mutableStateOf<String?>(null) }
+    val closeConversation: () -> Unit = { selectedConversationId = null }
+    val listStateHolder = rememberSaveableStateHolder()
+    val conversation =
+        (uiState as? ConversationUiState.Success)?.conversations?.firstOrNull { it.id == selectedConversationId }
+
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                is ConversationEffect.OpenConversation -> selectedConversationId = effect.id
+            }
+        }
+    }
+
+    systemBackHandler(true, if (conversation == null) onHome else closeConversation)
+    if (conversation != null) {
+        ConversationDetailScreen(conversation = conversation, onBack = closeConversation)
+    } else {
+        listStateHolder.SaveableStateProvider("conversations") {
+            ConversationScreen(
+                uiState = uiState,
+                onHome = onHome,
+                onLibrary = onLibrary,
+                onSentences = onSentences,
+                onIntent = viewModel::onIntent,
+            )
+        }
+    }
+}

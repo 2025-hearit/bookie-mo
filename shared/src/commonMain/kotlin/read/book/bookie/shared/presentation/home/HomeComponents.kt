@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,11 +41,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,30 +76,25 @@ import bookie.shared.generated.resources.home_header_glow_light
 import bookie.shared.generated.resources.home_kromer
 import bookie.shared.generated.resources.home_kromer_excerpt
 import bookie.shared.generated.resources.home_kromer_time
+import bookie.shared.generated.resources.home_open_book
 import bookie.shared.generated.resources.home_pride_book
 import bookie.shared.generated.resources.home_recent_elizabeth
-import bookie.shared.generated.resources.home_search
-import bookie.shared.generated.resources.home_search_dark
-import bookie.shared.generated.resources.home_search_light
 import bookie.shared.generated.resources.home_sinclair
 import bookie.shared.generated.resources.home_title
 import bookie.shared.generated.resources.home_unread
 import bookie.shared.generated.resources.home_unread_dot
-import bookie.shared.generated.resources.pretendard_bold
-import bookie.shared.generated.resources.pretendard_extra_bold
-import bookie.shared.generated.resources.pretendard_medium
-import bookie.shared.generated.resources.pretendard_regular
 import bookie.shared.generated.resources.tab_conversation
-import bookie.shared.generated.resources.unbounded_bold
-import read.book.bookie.shared.BookieTheme
-import read.book.bookie.shared.presentation.common.BookieTabBar
-import read.book.bookie.shared.presentation.common.artBounds
-import read.book.bookie.shared.presentation.common.artOffset
 import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.shared.BookieTheme
+import read.book.bookie.shared.presentation.common.BookieHeader
+import read.book.bookie.shared.presentation.common.BookieTabBar
+import read.book.bookie.shared.presentation.common.BookieTabPage
+import read.book.bookie.shared.presentation.common.BookieTypography
+import read.book.bookie.shared.presentation.common.artBounds
+import read.book.bookie.shared.presentation.common.artOffset
 
 private val Cream = Color(0xFFFFF6EC)
 private val CoverGreen = Color(0xFF1F5E45)
@@ -116,14 +109,30 @@ private data class HomePortrait(
     val height: Float,
 )
 
-private val DemianPortrait = HomePortrait(Res.drawable.home_demian, Color(0xFFC9D2E3), 56, 6.81f, 12.64f, 42.38f, 44.36f)
-private val KromerPortrait = HomePortrait(Res.drawable.home_kromer, Color(0xFFDCCFC2), 48, 4.19f, 11.02f, 39.63f, 37.98f)
-private val RecentElizabethPortrait = HomePortrait(Res.drawable.home_recent_elizabeth, Color(0xFFF2D3C2), 48, 6.25f, 8.75f, 35.50f, 40.25f)
-private val SinclairPortrait = HomePortrait(Res.drawable.home_sinclair, Color(0xFFCFDCCB), 62, 7.54f, 14.48f, 46.92f, 48.52f)
-private val DarcyPortrait = HomePortrait(Res.drawable.home_darcy, Color(0xFFBFCDE8), 62, 7.54f, 12.28f, 46.92f, 50.72f)
-private val GregorPortrait = HomePortrait(Res.drawable.home_gregor, Color(0xFFF3E2A0), 62, 8.07f, 14.48f, 45.86f, 47.99f)
-private val CreaturePortrait = HomePortrait(Res.drawable.home_creature, Color(0xFFCFC6E6), 62, 5.41f, 15.55f, 51.19f, 47.45f)
-private val ElizabethPortrait = HomePortrait(Res.drawable.home_elizabeth, Color(0xFFF2D3C2), 62, 8.07f, 11.02f, 45.86f, 51.99f)
+private val DemianPortrait =
+    HomePortrait(Res.drawable.home_demian, Color(0xFFC9D2E3), 56, 6.81f, 12.64f, 42.38f, 44.36f)
+private val KromerPortrait =
+    HomePortrait(Res.drawable.home_kromer, Color(0xFFDCCFC2), 48, 4.19f, 11.02f, 39.63f, 37.98f)
+private val RecentElizabethPortrait =
+    HomePortrait(
+        Res.drawable.home_recent_elizabeth,
+        Color(0xFFF2D3C2),
+        48,
+        6.25f,
+        8.75f,
+        35.50f,
+        40.25f,
+    )
+private val SinclairPortrait =
+    HomePortrait(Res.drawable.home_sinclair, Color(0xFFCFDCCB), 62, 7.54f, 14.48f, 46.92f, 48.52f)
+private val DarcyPortrait =
+    HomePortrait(Res.drawable.home_darcy, Color(0xFFBFCDE8), 62, 7.54f, 12.28f, 46.92f, 50.72f)
+private val GregorPortrait =
+    HomePortrait(Res.drawable.home_gregor, Color(0xFFF3E2A0), 62, 8.07f, 14.48f, 45.86f, 47.99f)
+private val CreaturePortrait =
+    HomePortrait(Res.drawable.home_creature, Color(0xFFCFC6E6), 62, 5.41f, 15.55f, 51.19f, 47.45f)
+private val ElizabethPortrait =
+    HomePortrait(Res.drawable.home_elizabeth, Color(0xFFF2D3C2), 62, 8.07f, 11.02f, 45.86f, 51.99f)
 
 private data class HomeConversation(
     val name: StringResource,
@@ -163,22 +172,6 @@ private val characters =
     )
 
 @Composable
-internal fun HomeTypography(content: @Composable (brandFont: FontFamily) -> Unit) {
-    val bodyFont =
-        FontFamily(
-            Font(Res.font.pretendard_regular, FontWeight.Normal),
-            Font(Res.font.pretendard_medium, FontWeight.Medium),
-            Font(Res.font.pretendard_bold, FontWeight.Bold),
-            Font(Res.font.pretendard_extra_bold, FontWeight.ExtraBold),
-        )
-    val brandFont = FontFamily(Font(Res.font.unbounded_bold, FontWeight.Bold))
-
-    ProvideTextStyle(TextStyle(fontFamily = bodyFont)) {
-        content(brandFont)
-    }
-}
-
-@Composable
 internal fun HomeHeaderGlow(darkTheme: Boolean) {
     Box(Modifier.widthIn(max = 430.dp).fillMaxWidth()) {
         Image(
@@ -209,69 +202,23 @@ internal fun HomeGreeting() {
 }
 
 @Composable
-internal fun HomeHeader(
-    darkTheme: Boolean,
-    brandFont: FontFamily,
-) {
-    val colors = MaterialTheme.colorScheme
-    val searchDescription = stringResource(Res.string.home_search)
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 18.dp).heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(28.dp).background(colors.primary, RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "B",
-                    modifier = Modifier.clearAndSetSemantics {},
-                    color = colors.onPrimary,
-                    fontFamily = brandFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                )
-            }
-            Text(
-                text = "Bookie",
-                color = colors.onBackground,
-                fontFamily = brandFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                letterSpacing = (-0.72).sp,
-            )
-        }
-        Box(
-            modifier =
-                Modifier.size(48.dp).semantics {
-                    role = Role.Button
-                    contentDescription = searchDescription
-                    disabled()
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(if (darkTheme) Res.drawable.home_search_dark else Res.drawable.home_search_light),
-                contentDescription = null,
-                modifier = Modifier.size(36.dp),
-            )
-        }
-    }
-}
-
-@Composable
 internal fun HomeRecentConversations(onConversations: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp).heightIn(min = 32.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 24.dp)
+                .heightIn(min = 32.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HomeSectionTitle(Res.string.home_continue)
         Text(
             text = stringResource(Res.string.home_all),
-            modifier = Modifier.clickable(role = Role.Button, onClick = onConversations).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+            modifier =
+                Modifier
+                    .clickable(role = Role.Button, onClick = onConversations)
+                    .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp,
             lineHeight = 16.sp,
@@ -305,8 +252,7 @@ private fun HomeConversationCard(conversation: HomeConversation) {
                         color = Color.Black.copy(alpha = 0.05f),
                         offset = DpOffset(0.dp, 4.dp),
                     ),
-                )
-                .clip(shape)
+                ).clip(shape)
                 .background(colors.surface)
                 .border(1.dp, colors.outlineVariant, shape)
                 .padding(start = 15.dp, top = 10.dp, end = 18.dp, bottom = 10.dp),
@@ -315,7 +261,10 @@ private fun HomeConversationCard(conversation: HomeConversation) {
     ) {
         Portrait(conversation.portrait)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = stringResource(conversation.name),
                     color = colors.onBackground,
@@ -410,13 +359,22 @@ private fun HomeSectionTitle(
 }
 
 @Composable
-internal fun HomeTabBar(onConversations: () -> Unit) {
-    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+internal fun HomeTabBar(
+    onConversations: () -> Unit,
+    onLibrary: () -> Unit,
+    onSentences: () -> Unit,
+) {
+    Box(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center,
+    ) {
         BookieTabBar(
-            homeSelected = true,
+            selectedPage = BookieTabPage.Home,
             unreadIndicator = Res.drawable.home_unread_dot,
             modifier = Modifier.widthIn(max = 430.dp),
             onConversation = onConversations,
+            onLibrary = onLibrary,
+            onSentences = onSentences,
         )
     }
 }
@@ -427,7 +385,10 @@ private fun Portrait(portrait: HomePortrait) {
         Image(
             painter = painterResource(portrait.silhouette),
             contentDescription = null,
-            modifier = Modifier.offset(portrait.x.dp, portrait.y.dp).size(portrait.width.dp, portrait.height.dp),
+            modifier =
+                Modifier
+                    .offset(portrait.x.dp, portrait.y.dp)
+                    .size(portrait.width.dp, portrait.height.dp),
             contentScale = ContentScale.FillBounds,
         )
     }
@@ -438,6 +399,7 @@ internal fun FeaturedCharacter(
     darkTheme: Boolean,
     brandFont: FontFamily,
     onConversation: () -> Unit,
+    onOpenBook: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -452,8 +414,7 @@ internal fun FeaturedCharacter(
                         color = Color.Black.copy(alpha = if (darkTheme) 0.35f else 0.18f),
                         offset = DpOffset(0.dp, 12.dp),
                     ),
-                )
-                .clip(shape)
+                ).clip(shape)
                 .drawWithCache {
                     val direction = Offset(0.518f, 0.855f)
                     val halfLength = (size.width * direction.x + size.height * direction.y) / 2f
@@ -474,18 +435,38 @@ internal fun FeaturedCharacter(
             Image(
                 painter = painterResource(if (darkTheme) Res.drawable.home_card_glow_dark else Res.drawable.home_card_glow_light),
                 contentDescription = null,
-                modifier = Modifier.artBounds(scale, x = 150f, y = -110f, width = 360f, height = 360f),
+                modifier =
+                    Modifier.artBounds(
+                        scale,
+                        x = 150f,
+                        y = -110f,
+                        width = 360f,
+                        height = 360f,
+                    ),
                 contentScale = ContentScale.FillBounds,
             )
             DemianCover(
                 darkTheme = darkTheme,
                 brandFont = brandFont,
                 scale = scale,
-                modifier = Modifier.artBounds(scale, x = 264.42f, y = 28.63f, width = 96f, height = 140f).rotate(6f),
+                modifier =
+                    Modifier
+                        .artBounds(
+                            scale,
+                            x = 264.42f,
+                            y = 28.63f,
+                            width = 96f,
+                            height = 140f,
+                        ).rotate(6f),
+                onClick = onOpenBook,
             )
         }
 
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 22.dp, end = 20.dp, bottom = 16.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, top = 22.dp, end = 20.dp, bottom = 16.dp),
+        ) {
             Box(
                 modifier =
                     Modifier
@@ -523,7 +504,10 @@ internal fun FeaturedCharacter(
                 fontWeight = FontWeight.Medium,
             )
             Spacer(Modifier.height(2.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = stringResource(Res.string.home_featured_quote),
                     modifier = Modifier.weight(1f),
@@ -562,8 +546,10 @@ private fun DemianCover(
     brandFont: FontFamily,
     scale: Float,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
 ) {
     val shape = RoundedCornerShape(6.dp * scale)
+    val openBook = stringResource(Res.string.home_open_book)
     Box(
         modifier =
             modifier
@@ -574,15 +560,34 @@ private fun DemianCover(
                         color = Color.Black.copy(alpha = if (darkTheme) 0.4f else 0.22f),
                         offset = DpOffset(0.dp, 7.dp * scale),
                     ),
-                )
-                .clip(shape)
-                .background(Brush.verticalGradient(0f to Color(0xFF23694D), 0.55f to CoverGreen, 1f to Color(0xFF1B513B)))
-                .clearAndSetSemantics {},
+                ).clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color(0xFF23694D),
+                        0.55f to CoverGreen,
+                        1f to Color(0xFF1B513B),
+                    ),
+                ).clickable(onClick = onClick)
+                .clearAndSetSemantics {
+                    contentDescription = openBook
+                    role = Role.Button
+                    this.onClick(action = {
+                        onClick()
+                        true
+                    })
+                },
     ) {
         Image(
             painter = painterResource(Res.drawable.home_cover_circle),
             contentDescription = null,
-            modifier = Modifier.artBounds(scale, x = 17.28f, y = 75.6f, width = 61.44f, height = 61.44f),
+            modifier =
+                Modifier.artBounds(
+                    scale,
+                    x = 17.28f,
+                    y = 75.6f,
+                    width = 61.44f,
+                    height = 61.44f,
+                ),
         )
         Text(
             text = "DEMIAN",
@@ -617,8 +622,17 @@ private fun DemianCover(
             softWrap = false,
         )
         Box(
-            Modifier.fillMaxWidth().height(70.dp * scale)
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.1f), Color.Transparent))),
+            Modifier
+                .fillMaxWidth()
+                .height(70.dp * scale)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.1f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
         )
     }
 }
@@ -630,7 +644,7 @@ private fun HomeComponentPreview(
 ) {
     val darkTheme = isSystemInDarkTheme()
     BookieTheme(darkTheme) {
-        HomeTypography { brandFont ->
+        BookieTypography { brandFont ->
             Column(Modifier.background(MaterialTheme.colorScheme.background).then(modifier)) {
                 content(darkTheme, brandFont)
             }
@@ -653,7 +667,7 @@ private fun HomeHeaderGlowPreview() {
 @Preview(name = "Header Dark", widthDp = 430, uiMode = 32)
 @Composable
 private fun HomeHeaderPreview() {
-    HomeComponentPreview { darkTheme, brandFont -> HomeHeader(darkTheme, brandFont) }
+    HomeComponentPreview { darkTheme, brandFont -> BookieHeader(darkTheme, brandFont) }
 }
 
 @Preview(name = "Greeting Light", widthDp = 430, uiMode = 16)
@@ -672,6 +686,7 @@ private fun FeaturedCharacterPreview() {
             darkTheme = darkTheme,
             brandFont = brandFont,
             onConversation = {},
+            onOpenBook = {},
             modifier = Modifier.padding(horizontal = 20.dp),
         )
     }
@@ -715,14 +730,17 @@ private fun HomeSectionTitlePreview() {
 @Preview(name = "Home Tab Bar Dark", widthDp = 430, uiMode = 32)
 @Composable
 private fun HomeTabBarPreview() {
-    HomeComponentPreview { _, _ -> HomeTabBar(onConversations = {}) }
+    HomeComponentPreview { _, _ -> HomeTabBar(onConversations = {}, onLibrary = {}, onSentences = {}) }
 }
 
 @Preview(name = "Character Portraits")
 @Composable
 private fun PortraitPreview() {
     HomeComponentPreview(Modifier.padding(16.dp)) { _, _ ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Portrait(KromerPortrait)
             Portrait(DemianPortrait)
             Portrait(ElizabethPortrait)
@@ -735,6 +753,11 @@ private fun PortraitPreview() {
 @Composable
 private fun DemianCoverPreview() {
     HomeComponentPreview(Modifier.padding(24.dp)) { darkTheme, brandFont ->
-        DemianCover(darkTheme, brandFont, scale = 1f, modifier = Modifier.size(96.dp, 140.dp).rotate(6f))
+        DemianCover(
+            darkTheme,
+            brandFont,
+            scale = 1f,
+            modifier = Modifier.size(96.dp, 140.dp).rotate(6f),
+        )
     }
 }

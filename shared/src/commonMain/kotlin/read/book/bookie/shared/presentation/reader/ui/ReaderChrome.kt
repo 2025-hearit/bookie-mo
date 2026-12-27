@@ -17,6 +17,7 @@ import bookie.shared.generated.resources.reader_like
 import bookie.shared.generated.resources.reader_memo
 import bookie.shared.generated.resources.reader_memo_edit
 import bookie.shared.generated.resources.reader_next
+import bookie.shared.generated.resources.reader_share
 import bookie.shared.generated.resources.reader_previous
 import bookie.shared.generated.resources.reader_return
 import bookie.shared.generated.resources.reader_scene_characters
@@ -430,6 +431,7 @@ internal fun SentencePopup(
     onCharacter: (BookCharacter) -> Unit,
     onLike: () -> Unit,
     onMemo: () -> Unit,
+    onShare: () -> Unit,
     onClose: () -> Unit,
 ) {
     val hasMemo = !memo.isNullOrBlank()
@@ -509,6 +511,14 @@ internal fun SentencePopup(
                 tint = if (hasMemo) palette.highlightTint else palette.text,
                 textColor = palette.text,
                 onClick = onMemo,
+            )
+            Spacer(Modifier.width(20.dp))
+            PopupAction(
+                icon = ReaderIcons.Share,
+                label = stringResource(Res.string.reader_share),
+                tint = palette.text,
+                textColor = palette.text,
+                onClick = onShare,
             )
         }
     }

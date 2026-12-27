@@ -13,6 +13,10 @@ import bookie.shared.generated.resources.reader_font_size
 import bookie.shared.generated.resources.reader_line_height
 import bookie.shared.generated.resources.reader_memo_view
 import bookie.shared.generated.resources.reader_scroll_mode
+import bookie.shared.generated.resources.reader_share_failed
+import bookie.shared.generated.resources.reader_share_save_failed
+import bookie.shared.generated.resources.reader_share_save_unavailable
+import bookie.shared.generated.resources.reader_share_saved
 import bookie.shared.generated.resources.reader_tab_contents
 import bookie.shared.generated.resources.reader_tab_my_sentences
 import bookie.shared.generated.resources.reader_tab_view_settings
@@ -109,6 +113,9 @@ import read.book.bookie.shared.presentation.reader.ReaderPalette
 import read.book.bookie.shared.domain.reader.ReaderSettings
 import read.book.bookie.shared.presentation.reader.ReaderEffect
 import read.book.bookie.shared.presentation.reader.ReaderIntent
+import read.book.bookie.shared.presentation.reader.ShareResult
+import read.book.bookie.shared.presentation.reader.ShareState
+import read.book.bookie.shared.presentation.reader.share.ShareSheet
 import kotlinx.coroutines.flow.Flow
 import read.book.bookie.shared.presentation.reader.ReadingPosition
 import read.book.bookie.shared.presentation.reader.ReaderBlock
@@ -169,6 +176,7 @@ internal fun ReaderScreen(
     bookmarks: List<SavedPosition>,
     /** 멀리 이동하기 전에 읽던 곳. 있으면 「읽던 곳으로」를 띄운다. */
     returnPoint: ReadingPosition?,
+    share: ShareState?,
     /** 지금 읽는 위치. 페이지를 다시 나눌 때만 읽으므로 상태로 받지 않는다. */
     currentPosition: () -> ReadingPosition,
     /** 하단 바만 읽는다. 페이지마다 바뀌므로 화면 전체를 다시 그리지 않게 꺼내 읽는다. */
@@ -188,6 +196,18 @@ internal fun ReaderScreen(
                 is ReaderEffect.CharacterChatUnavailable -> {
                     snackbar.currentSnackbarData?.dismiss()
                     snackbar.showSnackbar(getString(Res.string.reader_character_chat_unavailable, effect.name))
+                }
+
+                is ReaderEffect.ShareReported -> {
+                    val message =
+                        when (effect.result) {
+                            ShareResult.Saved -> Res.string.reader_share_saved
+                            ShareResult.SaveUnavailable -> Res.string.reader_share_save_unavailable
+                            ShareResult.SaveFailed -> Res.string.reader_share_save_failed
+                            ShareResult.Failed -> Res.string.reader_share_failed
+                        }
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(getString(message))
                 }
             }
         }
@@ -291,6 +311,7 @@ internal fun ReaderScreen(
                         onCharacter = { onIntent(ReaderIntent.SelectCharacter(it)) },
                         onLike = { onIntent(ReaderIntent.ToggleLike(p.paragraphId, p.sentenceId, p.text)) },
                         onMemo = { memoTarget = p },
+                        onShare = { onIntent(ReaderIntent.OpenShare(p)) },
                         onClose = { onIntent(ReaderIntent.DismissPopup) },
                     )
                 }
@@ -344,6 +365,16 @@ internal fun ReaderScreen(
 
     if (showSearch) {
         SearchSheet(book = book, palette = palette, onOpen = goTo, onDismiss = { showSearch = false })
+    }
+
+    share?.let {
+        ShareSheet(
+            share = it,
+            palette = palette,
+            onStyle = { style -> onIntent(ReaderIntent.ChangeShareStyle(style)) },
+            onResult = { result -> onIntent(ReaderIntent.ReportShareResult(result)) },
+            onDismiss = { onIntent(ReaderIntent.DismissShare) },
+        )
     }
 
     memoTarget?.let { target ->

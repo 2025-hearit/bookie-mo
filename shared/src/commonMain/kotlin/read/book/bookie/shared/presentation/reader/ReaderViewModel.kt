@@ -48,6 +48,9 @@ internal class ReaderViewModel(
     private val remote = mutableMapOf<String, RemoteIds>()
     private val annotationLock = Mutex()
 
+    /** 마지막으로 고른 카드 스타일. 다음에 시트를 열 때 그대로 쓴다. */
+    private var shareStyle = ShareCardStyle.Night
+
     init {
         onIntent(ReaderIntent.Load)
     }
@@ -81,6 +84,13 @@ internal class ReaderViewModel(
             ReaderIntent.MarkReturnPoint -> setState { copy(returnPoint = returnPoint ?: position) }
             ReaderIntent.ClearReturnPoint -> setState { copy(returnPoint = null) }
             ReaderIntent.Leave -> leave()
+            is ReaderIntent.OpenShare -> openShare(intent.popup)
+            is ReaderIntent.ChangeShareStyle -> {
+                shareStyle = intent.style
+                setState { copy(share = share?.copy(style = intent.style)) }
+            }
+            ReaderIntent.DismissShare -> setState { copy(share = null) }
+            is ReaderIntent.ReportShareResult -> reportShare(intent.result)
         }
     }
 
@@ -269,6 +279,30 @@ internal class ReaderViewModel(
                     if (this.popup?.sentenceId == popup.sentenceId) copy(popup = this.popup.copy(characters = result)) else this
                 }
             }
+    }
+
+    private fun openShare(popup: PopupState) {
+        val book = (currentState.content as? ReaderContent.Ready)?.book ?: return
+        val number = chapterNumberOf(popup.paragraphId)
+        dismissPopup()
+        setState {
+            copy(
+                share =
+                    ShareState(
+                        paragraphId = popup.paragraphId,
+                        text = popup.text,
+                        bookTitle = book.title,
+                        author = book.author.ifBlank { null },
+                        chapterNumber = number,
+                        style = shareStyle,
+                    ),
+            )
+        }
+    }
+
+    private fun reportShare(result: ShareResult) {
+        if (result == ShareResult.Saved) setState { copy(share = null) }
+        sendEffect(ReaderEffect.ShareReported(result))
     }
 
     private fun List<Annotation>.toggleLike(

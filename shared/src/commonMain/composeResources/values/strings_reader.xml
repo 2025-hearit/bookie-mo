@@ -62,4 +62,19 @@
     <string name="reader_annotations_filter_empty">이 조건에 맞는 문장이 없어요</string>
 
     <string name="reader_return">읽던 곳으로</string>
+
+    <string name="reader_share_saved">사진에 저장했어요</string>
+    <string name="reader_share_save_unavailable">이 기기에서는 바로 저장할 수 없어요. 공유하기로 저장해 주세요</string>
+    <string name="reader_share_failed">카드를 만들지 못했어요. 다시 시도해 주세요</string>
+    <string name="reader_share_save_failed">사진에 저장하지 못했어요. 사진 접근 권한과 저장 공간을 확인해 주세요</string>
+    <string name="reader_share">공유</string>
+    <string name="reader_share_title">이 문장을 카드로 남겨 보세요</string>
+    <string name="reader_share_subtitle">저장하거나 스토리에 바로 올릴 수 있어요</string>
+    <string name="reader_share_save_image">이미지 저장</string>
+    <string name="reader_share_send">공유하기</string>
+    <string name="reader_share_style_night">밤</string>
+    <string name="reader_share_style_paper">종이</string>
+    <string name="reader_share_style_marker">형광펜</string>
+    <string name="reader_share_prologue">Prologue</string>
+    <string name="reader_share_chapter">Chapter %1$s</string>
 </resources>
