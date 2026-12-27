@@ -127,6 +127,7 @@ fun BookieToast(
     )
 }
 
+/** [content]는 시트의 세로 스크롤 안에서 측정되므로, 자체 세로 스크롤이 있으면 높이를 제한해야 합니다. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookieBottomSheet(

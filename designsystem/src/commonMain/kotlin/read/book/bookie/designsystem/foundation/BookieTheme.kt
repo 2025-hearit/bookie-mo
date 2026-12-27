@@ -23,6 +23,7 @@ private fun ColorScheme.withBookieColors(colors: BookieColors): ColorScheme =
         outlineVariant = colors.line,
         primary = colors.inverse,
         onPrimary = colors.inverseText,
+        // ColorScheme.copy는 primary가 바뀌어도 surfaceTint를 다시 계산하지 않는다.
         surfaceTint = colors.inverse,
     )
 
