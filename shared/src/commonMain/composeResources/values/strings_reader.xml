@@ -48,8 +48,9 @@
     <string name="reader_share_title">이 문장을 카드로 남겨 보세요</string>
     <string name="reader_share_subtitle">저장하거나 스토리에 바로 올릴 수 있어요</string>
     <string name="reader_share_save_image">이미지 저장</string>
+    <string name="reader_share_save_short">저장</string>
     <string name="reader_share_send">공유하기</string>
-    <string name="reader_share_instagram_story">인스타 스토리에 올리기</string>
+    <string name="reader_share_instagram_story">스토리</string>
     <string name="reader_share_style_night">밤</string>
     <string name="reader_share_style_marker">형광펜</string>
     <string name="reader_share_prologue">프롤로그</string>
