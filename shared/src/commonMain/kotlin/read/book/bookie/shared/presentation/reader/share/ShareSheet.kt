@@ -72,8 +72,8 @@ import bookie.shared.generated.resources.reader_share_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import read.book.bookie.shared.BookieTheme
-import read.book.bookie.shared.presentation.common.BookieTypography
+import read.book.bookie.designsystem.foundation.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.share.SaveResult
 import read.book.bookie.shared.presentation.common.share.rememberImageShareLauncher
 import read.book.bookie.shared.presentation.common.share.toPngBytes

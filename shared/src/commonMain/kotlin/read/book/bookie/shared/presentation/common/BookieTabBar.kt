@@ -35,18 +35,19 @@ import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.conversation_unread_dot
 import bookie.shared.generated.resources.home_unread_dot
-import bookie.shared.generated.resources.pretendard_bold
-import bookie.shared.generated.resources.pretendard_medium
 import bookie.shared.generated.resources.tab_conversation
 import bookie.shared.generated.resources.tab_home
 import bookie.shared.generated.resources.tab_library
 import bookie.shared.generated.resources.tab_sentences
-import read.book.bookie.shared.BookieTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.foundation.BookieTheme
+import read.book.bookie.designsystem.generated.resources.pretendard_bold
+import read.book.bookie.designsystem.generated.resources.pretendard_medium
+import read.book.bookie.designsystem.generated.resources.Res as DesignSystemRes
 
 internal enum class BookieTabPage {
     Home,
@@ -230,8 +231,8 @@ private fun BookieTabsPreviewTheme(content: @Composable () -> Unit) {
     BookieTheme(darkTheme = isSystemInDarkTheme()) {
         val fontFamily =
             FontFamily(
-                Font(Res.font.pretendard_medium, FontWeight.Medium),
-                Font(Res.font.pretendard_bold, FontWeight.Bold),
+                Font(DesignSystemRes.font.pretendard_medium, FontWeight.Medium),
+                Font(DesignSystemRes.font.pretendard_bold, FontWeight.Bold),
             )
         Box(Modifier.background(MaterialTheme.colorScheme.background)) {
             ProvideTextStyle(TextStyle(fontFamily = fontFamily), content)

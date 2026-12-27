@@ -43,17 +43,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.pretendard_bold
-import bookie.shared.generated.resources.pretendard_extra_bold
-import bookie.shared.generated.resources.pretendard_regular
 import bookie.shared.generated.resources.reader_share_chapter
 import bookie.shared.generated.resources.reader_share_prologue
-import bookie.shared.generated.resources.unbounded_bold
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.generated.resources.pretendard_bold
+import read.book.bookie.designsystem.generated.resources.pretendard_extra_bold
+import read.book.bookie.designsystem.generated.resources.pretendard_regular
+import read.book.bookie.designsystem.generated.resources.unbounded_bold
 import read.book.bookie.shared.presentation.reader.ShareCardStyle
 import read.book.bookie.shared.presentation.reader.ShareState
+import read.book.bookie.designsystem.generated.resources.Res as DesignSystemRes
 
 // Figma 「세계문학」 17~20 화면 기준. 카드 이미지는 라이트·다크와 상관없이 같고, 책마다 다른 색은 ShareCardTheme 에 있다.
 private val Cream = Color(0xFFFFF6EC)
@@ -293,7 +294,7 @@ private fun Brand(color: Color) {
     Text(
         "Bookie",
         color = color,
-        fontFamily = FontFamily(Font(Res.font.unbounded_bold, FontWeight.Bold)),
+        fontFamily = FontFamily(Font(DesignSystemRes.font.unbounded_bold, FontWeight.Bold)),
         fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 18.sp,
@@ -363,7 +364,7 @@ private fun rememberFittedText(
 @Composable
 private fun cardFonts() =
     FontFamily(
-        Font(Res.font.pretendard_regular, FontWeight.Normal),
-        Font(Res.font.pretendard_bold, FontWeight.Bold),
-        Font(Res.font.pretendard_extra_bold, FontWeight.ExtraBold),
+        Font(DesignSystemRes.font.pretendard_regular, FontWeight.Normal),
+        Font(DesignSystemRes.font.pretendard_bold, FontWeight.Bold),
+        Font(DesignSystemRes.font.pretendard_extra_bold, FontWeight.ExtraBold),
     )

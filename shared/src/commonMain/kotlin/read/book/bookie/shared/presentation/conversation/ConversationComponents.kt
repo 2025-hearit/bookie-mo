@@ -66,23 +66,24 @@ import bookie.shared.generated.resources.conversation_recommendation_title
 import bookie.shared.generated.resources.conversation_unread_dot
 import bookie.shared.generated.resources.ic_setting
 import bookie.shared.generated.resources.settings
-import bookie.shared.generated.resources.unbounded_bold
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.generated.resources.unbounded_bold
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.presentation.common.BookieTabBar
 import read.book.bookie.shared.presentation.common.BookieTabPage
 import read.book.bookie.shared.presentation.common.noRippleSelectable
+import read.book.bookie.designsystem.generated.resources.Res as DesignSystemRes
 
 private val RecommendationTextColor = Color(0xFFFFF6EC)
 
 @Composable
 internal fun ConversationHeader(darkTheme: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val wordmarkFont = FontFamily(Font(Res.font.unbounded_bold, FontWeight.Bold))
+    val wordmarkFont = FontFamily(Font(DesignSystemRes.font.unbounded_bold, FontWeight.Bold))
     val settingsLabel = stringResource(Res.string.settings)
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 24.dp),
@@ -277,7 +278,7 @@ private fun FrankensteinCover(
             text = "FRANKENSTEIN",
             modifier = Modifier.offset(x = 4.83.dp, y = 5.32.dp),
             color = RecommendationTextColor.copy(alpha = 0.85f),
-            fontFamily = FontFamily(Font(Res.font.unbounded_bold, FontWeight.Bold)),
+            fontFamily = FontFamily(Font(DesignSystemRes.font.unbounded_bold, FontWeight.Bold)),
             fontSize = 2.9.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 3.34.sp,

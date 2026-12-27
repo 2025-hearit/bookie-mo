@@ -1,9 +1,9 @@
 package read.book.bookie.shared.presentation.reader.share
 
 import androidx.compose.ui.graphics.Color
-import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.illustration_sinclair
 import org.jetbrains.compose.resources.DrawableResource
+import read.book.bookie.designsystem.generated.resources.Res
+import read.book.bookie.designsystem.generated.resources.illustration_sinclair
 
 /**
  * 책마다 다른 카드의 색과 인물. 새 책은 [of] 에 한 줄을 더하면 된다.

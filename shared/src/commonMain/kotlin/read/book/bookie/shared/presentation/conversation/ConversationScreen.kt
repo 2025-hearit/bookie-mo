@@ -65,16 +65,16 @@ import bookie.shared.generated.resources.conversation_retry
 import bookie.shared.generated.resources.conversation_title
 import bookie.shared.generated.resources.conversation_unread_messages
 import bookie.shared.generated.resources.gothic_a1_bold
-import bookie.shared.generated.resources.pretendard_bold
-import bookie.shared.generated.resources.pretendard_extra_bold
-import bookie.shared.generated.resources.pretendard_medium
-import bookie.shared.generated.resources.pretendard_regular
-import bookie.shared.generated.resources.pretendard_semi_bold
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.generated.resources.pretendard_bold
+import read.book.bookie.designsystem.generated.resources.pretendard_extra_bold
+import read.book.bookie.designsystem.generated.resources.pretendard_medium
+import read.book.bookie.designsystem.generated.resources.pretendard_regular
+import read.book.bookie.designsystem.generated.resources.pretendard_semi_bold
 import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
@@ -84,6 +84,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import read.book.bookie.designsystem.generated.resources.Res as DesignSystemRes
 
 private val LightConversationColors =
     lightColorScheme(
@@ -118,11 +119,11 @@ internal fun ConversationTheme(
 ) {
     val pretendard =
         FontFamily(
-            Font(Res.font.pretendard_regular, FontWeight.Normal),
-            Font(Res.font.pretendard_medium, FontWeight.Medium),
-            Font(Res.font.pretendard_semi_bold, FontWeight.SemiBold),
-            Font(Res.font.pretendard_bold, FontWeight.Bold),
-            Font(Res.font.pretendard_extra_bold, FontWeight.ExtraBold),
+            Font(DesignSystemRes.font.pretendard_regular, FontWeight.Normal),
+            Font(DesignSystemRes.font.pretendard_medium, FontWeight.Medium),
+            Font(DesignSystemRes.font.pretendard_semi_bold, FontWeight.SemiBold),
+            Font(DesignSystemRes.font.pretendard_bold, FontWeight.Bold),
+            Font(DesignSystemRes.font.pretendard_extra_bold, FontWeight.ExtraBold),
         )
     MaterialTheme(
         colorScheme = if (darkTheme) DarkConversationColors else LightConversationColors,
