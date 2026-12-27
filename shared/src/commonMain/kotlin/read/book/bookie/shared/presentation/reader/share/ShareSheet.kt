@@ -213,7 +213,10 @@ internal fun ShareSheet(
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     export {
-                                        when (launcher.saveToPhotos(cardLayer.toPng(), fileName)) {
+                                        // 카드만 있는 것과 배경까지 있는 스토리용, 두 장을 저장한다.
+                                        val story = launcher.saveToPhotos(storyLayer.toPng(), "story-$fileName")
+                                        val result = if (story == SaveResult.Saved) launcher.saveToPhotos(cardLayer.toPng(), fileName) else story
+                                        when (result) {
                                             SaveResult.Saved -> ShareResult.Saved
                                             SaveResult.Unavailable -> ShareResult.SaveUnavailable
                                             SaveResult.Failed -> ShareResult.SaveFailed

@@ -12,6 +12,30 @@ internal data class FittedText(
 )
 
 /**
+ * 앞에서부터 첫 번째 후보([fits] 의 첫 항목) 크기로 다 보이는 문장까지만 골라 [fitText] 로 맞춘다.
+ *
+ * 문장 중간에서 끊지 않는다. 첫 문장부터 넘치면 그 문장만 더 작은 글자로 넣는다.
+ */
+internal fun fitSentences(
+    sentences: List<String>,
+    maxSize: Int,
+    fits: List<TextFit>,
+    maxWidth: Float,
+    lineHeight: Float,
+    unitWidth: (String) -> Float,
+): FittedText {
+    val readable = fits.first()
+    var text = sentences.first()
+    for (sentence in sentences.drop(1)) {
+        val longer = "$text $sentence"
+        val lines = wrapWords(longer, maxWidth / readable.min, unitWidth)
+        if (lines.size * readable.min * lineHeight > readable.maxHeight) break
+        text = longer
+    }
+    return fitText(text, maxSize, fits, maxWidth, lineHeight, unitWidth)
+}
+
+/**
  * 문장이 카드에 들어가는 가장 큰 글자 크기와 줄을 찾는다. 끝까지 안 들어가면 말줄임으로 자른다.
  *
  * @param lineHeight 글자 크기에 대한 줄 높이의 비율

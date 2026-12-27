@@ -11,6 +11,17 @@ data class ReaderBook(
     val author: String,
     val chapters: List<ReaderChapter>,
 ) {
+    /** 문단의 문장들. 줄바꿈과 이어진 공백은 한 칸으로 줄인다. */
+    fun sentencesOf(paragraphId: String): List<String> {
+        val paragraph =
+            chapters.firstNotNullOfOrNull { chapter ->
+                chapter.blocks.firstOrNull { it.paragraphId == paragraphId } as? ReaderBlock.Paragraph
+            } ?: return emptyList()
+        return paragraph.sentences
+            .map { paragraph.text.substring(it.start, it.end).trim().replace(WHITESPACE, " ") }
+            .filter { it.isNotEmpty() }
+    }
+
     /** 문단 id → 화면 위치. 다른 판에서 없어진 문단이면 같은 장에서 그 앞의 가장 가까운 문단, 장도 없으면 책 처음. */
     fun positionOf(paragraphId: String, offset: Int = 0): ReadingPosition {
         val number = chapterNumberOf(paragraphId) ?: return ReadingPosition()
@@ -164,6 +175,7 @@ private fun Paragraph.toBlock(): ReaderBlock.Paragraph {
     return ReaderBlock.Paragraph(paragraphId = id, text = text.toString(), sentences = ranges, epigraph = epigraph)
 }
 
+private val WHITESPACE = Regex("""\s+""")
 private val PARAGRAPH_ID = Regex("""c(\d+)-p(\d+)""")
 
 /** "c1-p003" → 1 */

@@ -140,7 +140,7 @@ private fun NightCard(share: ShareState) {
         ) {
             val fitted =
                 rememberFittedText(
-                    share.text,
+                    share.sentences,
                     fonts,
                     maxSize = 27,
                     fits = listOf(TextFit(min = 18, maxHeight = 190f), TextFit(min = 13, maxHeight = 275f)),
@@ -180,7 +180,7 @@ private fun MarkerCard(share: ShareState) {
 
         val fitted =
             rememberFittedText(
-                share.text,
+                share.sentences,
                 fonts,
                 maxSize = 34,
                 // 되도록 인물 얼굴(위에서 212dp)을 가리지 않는 크기로 맞춘다.
@@ -339,7 +339,7 @@ private fun sourceOf(share: ShareState): String {
 
 @Composable
 private fun rememberFittedText(
-    text: String,
+    sentences: List<String>,
     fonts: FontFamily,
     maxSize: Int,
     fits: List<TextFit>,
@@ -348,10 +348,10 @@ private fun rememberFittedText(
     letterSpacing: Float,
 ): FittedText {
     val measurer = rememberTextMeasurer(cacheSize = 0)
-    return remember(text, fonts, measurer) {
+    return remember(sentences, fonts, measurer) {
         val style = TextStyle(fontFamily = fonts, fontWeight = FontWeight.ExtraBold, fontSize = 100.sp, letterSpacing = letterSpacing.em)
         val widths = mutableMapOf<String, Float>()
-        fitText(text, maxSize, fits, maxWidth, lineHeight) { part ->
+        fitSentences(sentences, maxSize, fits, maxWidth, lineHeight) { part ->
             widths.getOrPut(part) {
                 // 밀도를 고정해 미리보기와 내보내는 이미지의 줄바꿈이 똑같게 한다.
                 measurer.measure(part, style, softWrap = false, maxLines = 1, density = Density(1f)).size.width / 100f

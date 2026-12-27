@@ -205,7 +205,7 @@ class ReaderViewModelTest {
         vm.onIntent(ReaderIntent.OpenShare(popup))
         val share = vm.state.value.share
         assertNull(vm.state.value.popup)
-        assertEquals("하나.", share?.text)
+        assertEquals(listOf("하나."), share?.sentences)
         assertEquals(1, share?.chapterNumber)
         assertEquals("이야기", share?.bookTitle)
         assertEquals("tale", share?.bookId)

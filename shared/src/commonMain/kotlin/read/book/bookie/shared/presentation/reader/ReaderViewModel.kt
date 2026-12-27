@@ -158,7 +158,7 @@ internal class ReaderViewModel(
                     ShareState(
                         bookId = book.id,
                         paragraphId = popup.paragraphId,
-                        text = popup.text,
+                        sentences = book.sentencesOf(popup.paragraphId).ifEmpty { listOf(popup.text) },
                         bookTitle = book.title,
                         author = book.author.ifBlank { null },
                         chapterNumber = number,

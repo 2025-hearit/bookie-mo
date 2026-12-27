@@ -70,7 +70,8 @@ internal data class ShareState(
     /** 카드의 색과 인물을 고르는 데 쓴다. */
     val bookId: String,
     val paragraphId: String,
-    val text: String,
+    /** 문단의 문장들. 카드에는 앞에서부터 들어가는 만큼만 넣는다. */
+    val sentences: List<String>,
     val bookTitle: String,
     val author: String?,
     /** 장 번호. 0 은 프롤로그, null 이면 장을 모른다(작가만 보여 준다). 문구는 화면이 만든다. */

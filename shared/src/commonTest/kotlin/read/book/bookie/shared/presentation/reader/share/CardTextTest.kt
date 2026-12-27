@@ -33,6 +33,23 @@ class CardTextTest {
         assertEquals(text, fitted.lines.joinToString(" "))
     }
 
+    private fun fitAll(vararg sentences: String) =
+        fitSentences(sentences.toList(), maxSize = 20, fits = listOf(TextFit(16, 40f), TextFit(10, 60f)), maxWidth = 200f, lineHeight = 1f, unitWidth = width)
+
+    @Test
+    fun `들어가는 문장까지만 넣고 문장 중간에서 끊지 않는다`() {
+        val fitted = fitAll("첫 번째 문장이다.", "두 번째 문장이다.", "세 번째 문장이다.")
+        assertEquals("첫 번째 문장이다. 두 번째 문장이다.", fitted.lines.joinToString(" "))
+    }
+
+    @Test
+    fun `첫 문장이 길면 그 문장만 글자를 줄여 넣는다`() {
+        val long = List(8) { "가나다라" }.joinToString(" ") + "."
+        val fitted = fitAll(long, "다음.")
+        assertTrue(fitted.size < 16)
+        assertEquals(long, fitted.lines.joinToString(" "))
+    }
+
     @Test
     fun `가장 작게 줄여도 넘치면 말줄임으로 끝난다`() {
         val fitted = fit(List(100) { "가나다라" }.joinToString(" "))
