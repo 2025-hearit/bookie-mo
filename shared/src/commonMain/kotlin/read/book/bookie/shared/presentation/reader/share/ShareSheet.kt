@@ -88,8 +88,8 @@ import read.book.bookie.shared.presentation.reader.ui.ReaderIcons
 private const val SHEET_HEIGHT_RATIO = 826f / 932f
 
 /** 카드, 버튼 위 여백, 시트 아래 여백을 뺀 나머지(손잡이·제목·스타일·버튼)의 높이 */
-private val SHEET_FIXED_HEIGHT = 291.dp
-private val BUTTON_HEIGHT = 54.dp
+private val SHEET_FIXED_HEIGHT = 285.dp
+private val BUTTON_HEIGHT = 48.dp
 private val BUTTON_SPACING = 10.dp
 private val DRAG_HANDLE_HEIGHT = 33.5.dp
 private val MIN_CARD_HEIGHT = 230.dp
@@ -162,7 +162,7 @@ internal fun ShareSheet(
                 val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
                 val sheetHeight = windowHeight * SHEET_HEIGHT_RATIO
                 val bottomPadding = maxOf(40.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 28.dp)
-                val flexible = sheetHeight - SHEET_FIXED_HEIGHT - bottomPadding - if (hasInstagram) BUTTON_HEIGHT + BUTTON_SPACING else 0.dp
+                val flexible = sheetHeight - SHEET_FIXED_HEIGHT - bottomPadding
                 val cardHeight = (flexible - MIN_BUTTON_GAP).coerceIn(MIN_CARD_HEIGHT, CARD_HEIGHT)
                 val buttonGap = (flexible - cardHeight).coerceIn(MIN_BUTTON_GAP, MAX_BUTTON_GAP)
                 Box(Modifier.heightIn(max = sheetHeight - DRAG_HANDLE_HEIGHT)) {
@@ -209,16 +209,18 @@ internal fun ShareSheet(
                         }
 
                         Box(Modifier.fillMaxWidth()) {
-                            Column(
+                            Row(
                                 Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = buttonGap - STYLE_TOUCH_PADDING).alpha(if (busy) 0.5f else 1f),
-                                verticalArrangement = Arrangement.spacedBy(BUTTON_SPACING),
+                                horizontalArrangement = Arrangement.spacedBy(BUTTON_SPACING),
                             ) {
+                                // 인스타그램 버튼이 있으면 저장과 공유는 아이콘만 남겨 한 줄에 놓는다.
+                                val secondary = if (hasInstagram) Modifier.width(BUTTON_HEIGHT) else Modifier.weight(1f)
                                 if (hasInstagram) {
                                     SheetButton(
                                         label = stringResource(Res.string.reader_share_instagram_story),
                                         icon = ReaderIcons.Camera,
                                         filled = true,
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.weight(1f),
                                     ) {
                                         export {
                                             val opened = launcher.shareToInstagramStory(backgroundLayer.toPng(), cardLayer.toPng(), fileName)
@@ -226,37 +228,34 @@ internal fun ShareSheet(
                                         }
                                     }
                                 }
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(BUTTON_SPACING),
+                                SheetButton(
+                                    label = stringResource(Res.string.reader_share_save_image),
+                                    icon = ReaderIcons.SaveImage,
+                                    filled = false,
+                                    showLabel = !hasInstagram,
+                                    modifier = secondary,
                                 ) {
-                                    SheetButton(
-                                        label = stringResource(Res.string.reader_share_save_image),
-                                        icon = ReaderIcons.SaveImage,
-                                        filled = false,
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        export {
-                                            // 카드만 있는 것과 배경까지 있는 스토리용, 두 장을 저장한다.
-                                            val story = launcher.saveToPhotos(storyLayer.toPng(), "story-$fileName")
-                                            val result = if (story == SaveResult.Saved) launcher.saveToPhotos(cardLayer.toPng(), fileName) else story
-                                            when (result) {
-                                                SaveResult.Saved -> ShareResult.Saved
-                                                SaveResult.Unavailable -> ShareResult.SaveUnavailable
-                                                SaveResult.Failed -> ShareResult.SaveFailed
-                                            }
+                                    export {
+                                        // 카드만 있는 것과 배경까지 있는 스토리용, 두 장을 저장한다.
+                                        val story = launcher.saveToPhotos(storyLayer.toPng(), "story-$fileName")
+                                        val result = if (story == SaveResult.Saved) launcher.saveToPhotos(cardLayer.toPng(), fileName) else story
+                                        when (result) {
+                                            SaveResult.Saved -> ShareResult.Saved
+                                            SaveResult.Unavailable -> ShareResult.SaveUnavailable
+                                            SaveResult.Failed -> ShareResult.SaveFailed
                                         }
                                     }
-                                    SheetButton(
-                                        label = stringResource(Res.string.reader_share_send),
-                                        icon = ReaderIcons.SendImage,
-                                        filled = true,
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        export {
-                                            launcher.share(cardLayer.toPng(), storyLayer.toPng(), fileName)
-                                            null
-                                        }
+                                }
+                                SheetButton(
+                                    label = stringResource(Res.string.reader_share_send),
+                                    icon = ReaderIcons.SendImage,
+                                    filled = !hasInstagram,
+                                    showLabel = !hasInstagram,
+                                    modifier = secondary,
+                                ) {
+                                    export {
+                                        launcher.share(cardLayer.toPng(), storyLayer.toPng(), fileName)
+                                        null
                                     }
                                 }
                             }
@@ -266,8 +265,7 @@ internal fun ShareSheet(
                                 Modifier.matchParentSize().wrapContentHeight(Alignment.Bottom, unbounded = true),
                             ) {
                                 // SnackbarHost 는 나타나고 사라지는 동안 내용 크기로 자르므로 그림자가 들어갈 여백을 안쪽에 둔다.
-                                val buttons = if (hasInstagram) BUTTON_HEIGHT * 2 + BUTTON_SPACING else BUTTON_HEIGHT
-                                ShareToast(it.visuals.message, dark, Modifier.padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = buttons + 8.dp))
+                                ShareToast(it.visuals.message, dark, Modifier.padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = BUTTON_HEIGHT + 8.dp))
                             }
                         }
                     }
@@ -339,6 +337,7 @@ private fun SheetButton(
     icon: ImageVector,
     filled: Boolean,
     modifier: Modifier,
+    showLabel: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -353,9 +352,10 @@ private fun SheetButton(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = content, modifier = Modifier.size(18.dp))
+        Icon(icon, if (showLabel) null else label, tint = content, modifier = Modifier.size(18.dp))
+        if (!showLabel) return@Row
         Spacer(Modifier.width(8.dp))
-        Text(label, color = content, fontSize = 15.sp, lineHeight = 18.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = content, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Bold)
     }
 }
 
