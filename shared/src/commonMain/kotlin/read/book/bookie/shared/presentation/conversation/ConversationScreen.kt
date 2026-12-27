@@ -1,6 +1,7 @@
 package read.book.bookie.shared.presentation.conversation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,18 +27,19 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -51,10 +53,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.conversation_book_title_format
+import bookie.shared.generated.resources.conversation_days_ago
 import bookie.shared.generated.resources.conversation_description
 import bookie.shared.generated.resources.conversation_empty
 import bookie.shared.generated.resources.conversation_filter_all
+import bookie.shared.generated.resources.conversation_hours_ago
+import bookie.shared.generated.resources.conversation_just_now
 import bookie.shared.generated.resources.conversation_load_error
+import bookie.shared.generated.resources.conversation_minutes_ago
+import bookie.shared.generated.resources.conversation_retry
 import bookie.shared.generated.resources.conversation_title
 import bookie.shared.generated.resources.conversation_unread_messages
 import bookie.shared.generated.resources.gothic_a1_bold
@@ -62,15 +69,21 @@ import bookie.shared.generated.resources.pretendard_bold
 import bookie.shared.generated.resources.pretendard_extra_bold
 import bookie.shared.generated.resources.pretendard_medium
 import bookie.shared.generated.resources.pretendard_regular
-import read.book.bookie.shared.domain.conversation.Conversation
-import read.book.bookie.shared.domain.conversation.ConversationCharacter
-import read.book.bookie.shared.domain.conversation.ConversationRepository
+import bookie.shared.generated.resources.pretendard_semi_bold
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringResource
-import kotlin.coroutines.cancellation.CancellationException
+import read.book.bookie.shared.domain.conversation.Conversation
+import read.book.bookie.shared.domain.conversation.ConversationCharacter
+import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
+import read.book.bookie.shared.presentation.conversation.contract.ConversationIntent
+import read.book.bookie.shared.presentation.conversation.contract.ConversationUiState
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 private val LightConversationColors =
     lightColorScheme(
@@ -107,6 +120,7 @@ internal fun ConversationTheme(
         FontFamily(
             Font(Res.font.pretendard_regular, FontWeight.Normal),
             Font(Res.font.pretendard_medium, FontWeight.Medium),
+            Font(Res.font.pretendard_semi_bold, FontWeight.SemiBold),
             Font(Res.font.pretendard_bold, FontWeight.Bold),
             Font(Res.font.pretendard_extra_bold, FontWeight.ExtraBold),
         )
@@ -114,49 +128,23 @@ internal fun ConversationTheme(
         colorScheme = if (darkTheme) DarkConversationColors else LightConversationColors,
         typography =
             MaterialTheme.typography.copy(
-                bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontFamily = pretendard, letterSpacing = 0.sp),
+                bodyLarge =
+                    MaterialTheme.typography.bodyLarge.copy(
+                        fontFamily = pretendard,
+                        letterSpacing = 0.sp,
+                    ),
             ),
         content = content,
     )
 }
 
-private sealed interface ConversationUiState {
-    data object Loading : ConversationUiState
-
-    data class Success(
-        val conversations: ImmutableList<Conversation>,
-    ) : ConversationUiState
-
-    data object Error : ConversationUiState
-}
-
 @Composable
 internal fun ConversationScreen(
-    repository: ConversationRepository,
-    onHome: () -> Unit,
-    onLibrary: () -> Unit,
-    onSentences: () -> Unit,
-) {
-    val uiState by produceState<ConversationUiState>(initialValue = ConversationUiState.Loading, key1 = repository) {
-        value = ConversationUiState.Loading
-        value =
-            try {
-                ConversationUiState.Success(repository.fetchConversations())
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                ConversationUiState.Error
-            }
-    }
-    ConversationScreenContent(uiState = uiState, onHome = onHome, onLibrary = onLibrary, onSentences = onSentences)
-}
-
-@Composable
-private fun ConversationScreenContent(
     uiState: ConversationUiState,
     onHome: () -> Unit,
     onLibrary: () -> Unit,
     onSentences: () -> Unit,
+    onIntent: (ConversationIntent) -> Unit,
 ) {
     val darkTheme = isSystemInDarkTheme()
     ConversationTheme(darkTheme) {
@@ -179,18 +167,27 @@ private fun ConversationScreenContent(
                     ConversationList(
                         conversations = uiState.conversations,
                         darkTheme = darkTheme,
+                        onConversation = { onIntent(ConversationIntent.SelectConversation(it.id)) },
                         modifier = Modifier.weight(1f),
                     )
                 }
 
                 ConversationUiState.Error -> {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Text(
                             text = stringResource(Res.string.conversation_load_error),
-                            modifier = Modifier.padding(horizontal = 24.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
+                        TextButton(onClick = { onIntent(ConversationIntent.Retry) }) {
+                            Text(
+                                stringResource(Res.string.conversation_retry),
+                            )
+                        }
                     }
                 }
             }
@@ -208,41 +205,54 @@ private fun ConversationScreenContent(
 @Preview(name = "Dark", widthDp = 430, heightDp = 872, uiMode = 32)
 @Composable
 private fun ConversationScreenPreview() {
+    val now = Clock.System.now()
     val conversations =
         persistentListOf(
             Conversation(
                 id = "preview-1",
                 character = ConversationCharacter.DEMIAN,
                 name = "데미안",
+                bookId = "demian",
                 bookTitle = "데미안",
-                excerpt = "“두려움을 이용하는 사람은…”",
-                lastActivity = "2분 전",
+                lastMessage = ConversationMessagePreview("“두려움을 이용하는 사람은…”", fromUser = false),
+                updatedAt = now - 2.minutes,
                 unreadCount = 2,
             ),
             Conversation(
                 id = "preview-2",
                 character = ConversationCharacter.ELIZABETH,
                 name = "엘리자베스",
+                bookId = "pride-and-prejudice",
                 bookTitle = "오만과 편견",
-                excerpt = "“첫인상이 다 틀린 건 아니잖아요?”",
-                lastActivity = "어제",
+                lastMessage = ConversationMessagePreview("“첫인상이 다 틀린 건 아니잖아요?”", fromUser = false),
+                updatedAt = now - 1.days,
             ),
         )
-    ConversationScreenContent(uiState = ConversationUiState.Success(conversations), onHome = {}, onLibrary = {}, onSentences = {})
+    ConversationScreen(
+        uiState = ConversationUiState.Success(conversations),
+        onHome = {},
+        onLibrary = {},
+        onSentences = {},
+        onIntent = {},
+    )
 }
 
 @Composable
 private fun ConversationList(
     conversations: ImmutableList<Conversation>,
     darkTheme: Boolean,
+    onConversation: (Conversation) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedBook by rememberSaveable { mutableStateOf<String?>(null) }
-    val bookTitles = remember(conversations) { conversations.map(Conversation::bookTitle).distinct().toImmutableList() }
+    val books =
+        remember(conversations) {
+            conversations.distinctBy(Conversation::bookId).toImmutableList()
+        }
     val visibleConversations =
         remember(conversations, selectedBook) {
-            selectedBook?.let { bookTitle ->
-                conversations.filter { it.bookTitle == bookTitle }.toImmutableList()
+            selectedBook?.let { bookId ->
+                conversations.filter { it.bookId == bookId }.toImmutableList()
             } ?: conversations
         }
 
@@ -276,12 +286,20 @@ private fun ConversationList(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
-                    ConversationFilter(stringResource(Res.string.conversation_filter_all), selectedBook == null, darkTheme) {
+                    ConversationFilter(
+                        stringResource(Res.string.conversation_filter_all),
+                        selectedBook == null,
+                        darkTheme,
+                    ) {
                         selectedBook = null
                     }
                 }
-                items(bookTitles) { bookTitle ->
-                    ConversationFilter(bookTitle, selectedBook == bookTitle, darkTheme) { selectedBook = bookTitle }
+                items(books, key = { it.bookId }) { book ->
+                    ConversationFilter(
+                        book.bookTitle,
+                        selectedBook == book.bookId,
+                        darkTheme,
+                    ) { selectedBook = book.bookId }
                 }
             }
             Spacer(Modifier.height(17.dp))
@@ -295,11 +313,20 @@ private fun ConversationList(
                 )
             }
         }
-        itemsIndexed(visibleConversations, key = { _, conversation -> conversation.id }) { index, conversation ->
-            ConversationRow(conversation)
+        itemsIndexed(
+            visibleConversations,
+            key = { _, conversation -> conversation.id },
+        ) { index, conversation ->
+            ConversationRow(conversation) { onConversation(conversation) }
             if (index < visibleConversations.lastIndex) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(start = 94.dp, end = 20.dp, top = 4.dp, bottom = 3.dp),
+                    modifier =
+                        Modifier.padding(
+                            start = 94.dp,
+                            end = 20.dp,
+                            top = 4.dp,
+                            bottom = 3.dp,
+                        ),
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
             }
@@ -312,14 +339,22 @@ private fun ConversationList(
 }
 
 @Composable
-private fun ConversationRow(conversation: Conversation) {
+private fun ConversationRow(
+    conversation: Conversation,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(start = 24.dp, end = 28.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 80.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(start = 24.dp, end = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ConversationAvatar(conversation.character)
+        ConversationAvatar(conversation.character, name = conversation.name)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -333,7 +368,11 @@ private fun ConversationRow(conversation: Conversation) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = stringResource(Res.string.conversation_book_title_format, conversation.bookTitle),
+                    text =
+                        stringResource(
+                            Res.string.conversation_book_title_format,
+                            conversation.bookTitle,
+                        ),
                     modifier = Modifier.alignByBaseline().weight(1f, fill = false),
                     color = colors.outline,
                     fontSize = 12.sp,
@@ -343,14 +382,16 @@ private fun ConversationRow(conversation: Conversation) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = conversation.excerpt,
-                color = colors.onSurfaceVariant,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (conversation.lastMessage != null) {
+                Text(
+                    text = conversation.lastMessage.text,
+                    color = colors.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Column(
             modifier = Modifier.widthIn(min = 44.dp).padding(top = 2.dp),
@@ -358,7 +399,7 @@ private fun ConversationRow(conversation: Conversation) {
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Text(
-                text = conversation.lastActivity,
+                text = conversationActivityLabel(conversation.updatedAt),
                 color = colors.outline,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
@@ -366,7 +407,11 @@ private fun ConversationRow(conversation: Conversation) {
                 maxLines = 1,
             )
             if (conversation.unreadCount > 0) {
-                val unreadDescription = stringResource(Res.string.conversation_unread_messages, conversation.unreadCount)
+                val unreadDescription =
+                    stringResource(
+                        Res.string.conversation_unread_messages,
+                        conversation.unreadCount,
+                    )
                 Badge(
                     modifier =
                         Modifier
@@ -388,6 +433,37 @@ private fun ConversationRow(conversation: Conversation) {
             } else {
                 Spacer(Modifier.height(22.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun conversationActivityLabel(updatedAt: Instant): String {
+    val elapsed = Clock.System.now() - updatedAt
+    return when {
+        elapsed.inWholeDays >= 1 -> {
+            stringResource(
+                Res.string.conversation_days_ago,
+                elapsed.inWholeDays,
+            )
+        }
+
+        elapsed.inWholeHours >= 1 -> {
+            stringResource(
+                Res.string.conversation_hours_ago,
+                elapsed.inWholeHours,
+            )
+        }
+
+        elapsed.inWholeMinutes >= 1 -> {
+            stringResource(
+                Res.string.conversation_minutes_ago,
+                elapsed.inWholeMinutes,
+            )
+        }
+
+        else -> {
+            stringResource(Res.string.conversation_just_now)
         }
     }
 }

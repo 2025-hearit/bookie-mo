@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
@@ -66,15 +67,15 @@ import bookie.shared.generated.resources.conversation_unread_dot
 import bookie.shared.generated.resources.ic_setting
 import bookie.shared.generated.resources.settings
 import bookie.shared.generated.resources.unbounded_bold
-import read.book.bookie.shared.domain.conversation.ConversationCharacter
-import read.book.bookie.shared.presentation.common.BookieTabBar
-import read.book.bookie.shared.presentation.common.BookieTabPage
-import read.book.bookie.shared.presentation.common.noRippleSelectable
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.shared.domain.conversation.ConversationCharacter
+import read.book.bookie.shared.presentation.common.BookieTabBar
+import read.book.bookie.shared.presentation.common.BookieTabPage
+import read.book.bookie.shared.presentation.common.noRippleSelectable
 
 private val RecommendationTextColor = Color(0xFFFFF6EC)
 
@@ -88,7 +89,10 @@ internal fun ConversationHeader(darkTheme: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(28.dp).background(colors.inverseSurface, RoundedCornerShape(8.dp)),
+            modifier =
+                Modifier
+                    .size(28.dp)
+                    .background(colors.inverseSurface, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -142,12 +146,17 @@ internal fun ConversationFilter(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(10.dp)
-    val border = if (selected || darkTheme) Modifier else Modifier.border(1.dp, colors.outlineVariant, shape)
+    val border =
+        if (selected || darkTheme) Modifier else Modifier.border(1.dp, colors.outlineVariant, shape)
     Box(
         modifier =
             Modifier
                 .heightIn(min = 48.dp)
-                .noRippleSelectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+                .noRippleSelectable(
+                    selected = selected,
+                    role = Role.RadioButton,
+                    onClick = onClick,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -253,7 +262,11 @@ private fun FrankensteinCover(
                 .rotate(6f)
                 .shadow(4.dp, shape, ambientColor = shadowColor, spotColor = shadowColor)
                 .background(
-                    Brush.verticalGradient(0f to Color(0xFF54419D), 0.55f to Color(0xFF4B3A8C), 1f to Color(0xFF413278)),
+                    Brush.verticalGradient(
+                        0f to Color(0xFF54419D),
+                        0.55f to Color(0xFF4B3A8C),
+                        1f to Color(0xFF413278),
+                    ),
                 ).semantics { hideFromAccessibility() },
     ) {
         ConversationArtwork(
@@ -285,7 +298,12 @@ private fun FrankensteinCover(
             Modifier
                 .fillMaxWidth()
                 .height(42.dp)
-                .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.1f), 1f to Color.Transparent)),
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.1f),
+                        1f to Color.Transparent,
+                    ),
+                ),
         )
     }
 }
@@ -312,23 +330,70 @@ private data class AvatarStyle(
 )
 
 @Composable
-internal fun ConversationAvatar(character: ConversationCharacter) {
+internal fun ConversationAvatar(
+    character: ConversationCharacter,
+    size: Dp = 56.dp,
+    name: String = character.displayName,
+) {
     val avatar =
         when (character) {
-            ConversationCharacter.KROMER -> AvatarStyle(Res.drawable.conversation_kromer, Color(0xFFDCCFC2))
-            ConversationCharacter.DEMIAN -> AvatarStyle(Res.drawable.conversation_demian, Color(0xFFC9D2E3))
-            ConversationCharacter.ELIZABETH -> AvatarStyle(Res.drawable.conversation_elizabeth, Color(0xFFF2D3C2))
-            ConversationCharacter.GREGOR -> AvatarStyle(Res.drawable.conversation_gregor, Color(0xFFF3E2A0))
-            ConversationCharacter.DARCY -> AvatarStyle(Res.drawable.conversation_darcy, Color(0xFFBFCDE8))
+            ConversationCharacter.KROMER -> {
+                AvatarStyle(
+                    Res.drawable.conversation_kromer,
+                    Color(0xFFDCCFC2),
+                )
+            }
+
+            ConversationCharacter.DEMIAN -> {
+                AvatarStyle(
+                    Res.drawable.conversation_demian,
+                    Color(0xFFC9D2E3),
+                )
+            }
+
+            ConversationCharacter.ELIZABETH -> {
+                AvatarStyle(
+                    Res.drawable.conversation_elizabeth,
+                    Color(0xFFF2D3C2),
+                )
+            }
+
+            ConversationCharacter.GREGOR -> {
+                AvatarStyle(
+                    Res.drawable.conversation_gregor,
+                    Color(0xFFF3E2A0),
+                )
+            }
+
+            ConversationCharacter.DARCY -> {
+                AvatarStyle(
+                    Res.drawable.conversation_darcy,
+                    Color(0xFFBFCDE8),
+                )
+            }
+
+            ConversationCharacter.UNKNOWN -> {
+                null
+            }
         }
-    ConversationArtwork(
-        resource = avatar.image,
-        modifier = Modifier.size(56.dp).clip(CircleShape).background(avatar.background),
-    )
+    val modifier = Modifier.size(size).clip(CircleShape)
+    if (avatar != null) {
+        ConversationArtwork(avatar.image, modifier.background(avatar.background))
+    } else {
+        val colors = MaterialTheme.colorScheme
+        Box(modifier.background(colors.inverseSurface), contentAlignment = Alignment.Center) {
+            Text(
+                text = name.take(1),
+                color = colors.inverseOnSurface,
+                fontSize = (size.value / 3).sp,
+                modifier = Modifier.semantics { hideFromAccessibility() },
+            )
+        }
+    }
 }
 
 @Composable
-private fun ConversationArtwork(
+internal fun ConversationArtwork(
     resource: DrawableResource,
     modifier: Modifier = Modifier,
 ) {
@@ -367,7 +432,11 @@ private fun ConversationFilterPreview() {
             modifier = Modifier.padding(horizontal = 24.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ConversationFilter(stringResource(Res.string.conversation_filter_all), selectedBook == null, darkTheme) {
+            ConversationFilter(
+                stringResource(Res.string.conversation_filter_all),
+                selectedBook == null,
+                darkTheme,
+            ) {
                 selectedBook = null
             }
             persistentListOf("데미안", "오만과 편견", "변신").forEach { bookTitle ->

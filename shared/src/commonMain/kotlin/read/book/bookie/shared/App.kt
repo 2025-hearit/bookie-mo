@@ -14,13 +14,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.splash_confirm
 import bookie.shared.generated.resources.splash_sign_in_notice
 import org.jetbrains.compose.resources.stringResource
-import read.book.bookie.shared.data.conversation.SampleConversationRepository
-import read.book.bookie.shared.presentation.conversation.ConversationScreen
+import read.book.bookie.shared.presentation.conversation.ConversationRoute
 import read.book.bookie.shared.presentation.home.HomeScreen
 import read.book.bookie.shared.presentation.reader.ReaderRoute
 import read.book.bookie.shared.presentation.library.LibraryScreen
@@ -82,8 +80,7 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
 
     BookieTheme(darkTheme) {
         systemBackHandler(
-            screen == AppScreen.Conversations ||
-                screen == AppScreen.Library ||
+            screen == AppScreen.Library ||
                 screen == AppScreen.Sentences ||
                 screen == AppScreen.Reader,
             openHome,
@@ -110,8 +107,8 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
             }
 
             AppScreen.Conversations -> {
-                ConversationScreen(
-                    repository = SampleConversationRepository,
+                ConversationRoute(
+                    systemBackHandler = systemBackHandler,
                     onHome = openHome,
                     onLibrary = { screen = AppScreen.Library },
                     onSentences = openSentences,
@@ -159,10 +156,4 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
             )
         }
     }
-}
-
-@Preview
-@Composable
-private fun AppPreview() {
-    App()
 }
