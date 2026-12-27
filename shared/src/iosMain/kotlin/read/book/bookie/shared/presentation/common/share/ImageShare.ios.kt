@@ -12,6 +12,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import platform.Foundation.NSData
 import platform.Foundation.NSItemProvider
+import platform.Foundation.NSItemProviderWritingProtocol
 import platform.Foundation.create
 import platform.LinkPresentation.LPLinkMetadata
 import platform.Photos.PHAssetChangeRequest
@@ -54,7 +55,7 @@ private class CardItemSource(
     ): objcnames.classes.LPLinkMetadata? {
         val metadata = LPLinkMetadata()
         metadata.title = "Bookie"
-        metadata.imageProvider = NSItemProvider(item = card, typeIdentifier = null)
+        metadata.imageProvider = NSItemProvider(`object` = card as NSItemProviderWritingProtocol)
         return metadata as objcnames.classes.LPLinkMetadata
     }
 }

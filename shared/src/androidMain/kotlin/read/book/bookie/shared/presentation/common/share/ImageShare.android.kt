@@ -49,7 +49,7 @@ private class AndroidImageShareLauncher(private val context: Context) : ImageSha
                 clipData = ClipData.newRawUri(fileName, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-        // 인스타그램을 고르면 EXTRA_STREAM 만 스토리용 이미지로 바뀐다. clipData 에는 없는 파일이라 읽기 권한을 따로 준다.
+        // 인스타그램을 고르면 EXTRA_STREAM 만 스토리용 이미지로 바뀐다. clipData 에는 없는 파일이라 읽기 권한을 따로 준다(매니페스트의 queries 필요).
         context.grantUriPermission(INSTAGRAM, storyUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val forInstagram = Bundle().apply { putParcelable(Intent.EXTRA_STREAM, storyUri) }
         val chooser =

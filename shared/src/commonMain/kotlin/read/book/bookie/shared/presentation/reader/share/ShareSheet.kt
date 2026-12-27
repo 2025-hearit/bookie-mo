@@ -5,13 +5,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -80,9 +83,15 @@ import read.book.bookie.shared.presentation.reader.ui.ReaderIcons
 
 private val SelectedOrange = Color(0xFFF05A28)
 
-/** 카드를 뺀 나머지(제목·스타일·버튼·여백)가 차지하는 높이. 낮은 화면에서 카드를 줄일 때 쓴다. */
-private val SHEET_CHROME_HEIGHT = 400.dp
-private val MIN_CARD_WIDTH = 220.dp
+/** 시트가 차지하는 화면 높이의 비율. 위로 리더의 상단 바가 보인다. (Figma 826 / 932) */
+private const val SHEET_HEIGHT_RATIO = 826f / 932f
+
+/** 카드, 버튼 위 여백, 시트 아래 여백을 뺀 나머지(손잡이·제목·스타일·버튼)의 높이 */
+private val SHEET_FIXED_HEIGHT = 291.dp
+private val DRAG_HANDLE_HEIGHT = 33.5.dp
+private val MIN_CARD_HEIGHT = 280.dp
+private val MIN_BUTTON_GAP = 24.dp
+private val MAX_BUTTON_GAP = 69.dp
 
 /**
  * 문장 카드 시트: 카드 미리보기, 스타일 고르기, 이미지 저장 / 공유하기.
@@ -135,15 +144,22 @@ internal fun ShareSheet(
             containerColor = colors.surface,
             contentColor = colors.onBackground,
             scrimColor = Color.Black.copy(alpha = 0.5f),
+            contentWindowInsets = { WindowInsets(0) },
             dragHandle = {
                 Box(Modifier.padding(top = 14.dp, bottom = 15.5.dp).size(36.dp, 4.dp).background(colors.outlineVariant, RoundedCornerShape(2.dp)))
             },
         ) {
             BookieTypography {
-                BoxWithConstraints {
-                    val cardWidth = ((maxHeight - SHEET_CHROME_HEIGHT) * (CARD_WIDTH / CARD_HEIGHT)).coerceIn(MIN_CARD_WIDTH, CARD_WIDTH)
+                // 낮은 화면에서는 버튼 위 여백과 카드를 차례로 줄이고, 그래도 넘치면 시트 안에서 스크롤한다.
+                val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+                val sheetHeight = windowHeight * SHEET_HEIGHT_RATIO
+                val bottomPadding = maxOf(40.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp)
+                val flexible = sheetHeight - SHEET_FIXED_HEIGHT - bottomPadding
+                val cardHeight = (flexible - MIN_BUTTON_GAP).coerceIn(MIN_CARD_HEIGHT, CARD_HEIGHT)
+                val buttonGap = (flexible - cardHeight).coerceIn(MIN_BUTTON_GAP, MAX_BUTTON_GAP)
+                Box(Modifier.heightIn(max = sheetHeight - DRAG_HANDLE_HEIGHT)) {
                     Column(
-                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp),
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = bottomPadding),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
@@ -170,20 +186,20 @@ internal fun ShareSheet(
                             }
                             OffscreenRecorder(storyLayer, StoryExportSize) { ShareStory(share) }
                             Box(Modifier.shareCardShadow()) {
-                                ShareCard(share, width = cardWidth)
+                                ShareCard(share, width = cardHeight * (CARD_WIDTH / CARD_HEIGHT))
                             }
                         }
 
                         Spacer(Modifier.height(32.dp))
                         Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                             ShareCardStyle.entries.forEach { style ->
-                                StyleOption(style, selected = style == share.style) { onStyle(style) }
+                                StyleOption(share.bookId, style, selected = style == share.style) { onStyle(style) }
                             }
                         }
 
                         Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.BottomCenter) {
                             Row(
-                                Modifier.fillMaxWidth().padding(top = 69.dp).alpha(if (busy) 0.5f else 1f),
+                                Modifier.fillMaxWidth().padding(top = buttonGap).alpha(if (busy) 0.5f else 1f),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 SheetButton(
@@ -242,6 +258,7 @@ private fun OffscreenRecorder(
 
 @Composable
 private fun StyleOption(
+    bookId: String,
     style: ShareCardStyle,
     selected: Boolean,
     onClick: () -> Unit,
@@ -255,7 +272,7 @@ private fun StyleOption(
             Modifier
                 .border(2.dp, if (selected) SelectedOrange else Color.Transparent, RoundedCornerShape(13.dp))
                 .padding(5.dp),
-        ) { ShareCardThumbnail(style) }
+        ) { ShareCardThumbnail(bookId, style) }
         Spacer(Modifier.height(7.dp))
         Text(
             stringResource(

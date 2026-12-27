@@ -67,6 +67,8 @@ internal sealed interface ReaderIntent {
 
 /** 문장 카드에 들어갈 내용 */
 internal data class ShareState(
+    /** 카드의 색과 인물을 고르는 데 쓴다. */
+    val bookId: String,
     val paragraphId: String,
     val text: String,
     val bookTitle: String,

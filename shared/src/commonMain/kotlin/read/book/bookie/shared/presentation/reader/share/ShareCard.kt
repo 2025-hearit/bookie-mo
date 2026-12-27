@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.illustration_sinclair
 import bookie.shared.generated.resources.pretendard_bold
 import bookie.shared.generated.resources.pretendard_extra_bold
 import bookie.shared.generated.resources.pretendard_regular
@@ -57,12 +55,7 @@ import org.jetbrains.compose.resources.stringResource
 import read.book.bookie.shared.presentation.reader.ShareCardStyle
 import read.book.bookie.shared.presentation.reader.ShareState
 
-// Figma 「세계문학」 17~20 화면 기준. 카드 이미지는 앱 테마와 상관없이 늘 같은 색이다.
-private val CoverTop = Color(0xFF2E8463)
-private val CoverMiddle = Color(0xFF1F5E45)
-private val NightBottom = Color(0xFF0D271D)
-private val NightScrim = Color(0xFF091C15)
-private val StoryBottom = Color(0xFF0E2A1E)
+// Figma 「세계문학」 17~20 화면 기준. 카드 이미지는 라이트·다크와 상관없이 같고, 책마다 다른 색은 ShareCardTheme 에 있다.
 private val Cream = Color(0xFFFFF6EC)
 private val MarkerInk = Color(0xFFFFFBF5)
 private val PaperInk = Color(0xFF1D2128)
@@ -110,9 +103,10 @@ internal fun ShareStory(
     share: ShareState,
     modifier: Modifier = Modifier,
 ) {
+    val theme = ShareCardTheme.of(share.bookId)
     CompositionLocalProvider(LocalDensity provides Density(EXPORT_WIDTH_PX / STORY_WIDTH_DP, fontScale = 1f)) {
         Box(
-            modifier.fillMaxSize().background(Brush.verticalGradient(0f to CoverTop, 0.55f to CoverMiddle, 1f to StoryBottom)),
+            modifier.fillMaxSize().background(Brush.verticalGradient(0f to theme.light, 0.55f to theme.base, 1f to theme.storyBottom)),
             contentAlignment = Alignment.Center,
         ) {
             Watermark(share.bookTitle, size = 190, x = (-10).dp, y = 33.dp)
@@ -124,10 +118,11 @@ internal fun ShareStory(
 /** 밤: 표지 색 배경에 인물, 아래쪽 어두운 곳에 문장 */
 @Composable
 private fun NightCard(share: ShareState) {
+    val theme = ShareCardTheme.of(share.bookId)
     val fonts = cardFonts()
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to CoverTop, 0.78f to NightBottom))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to theme.light, 0.78f to theme.nightBottom))) {
         Watermark(share.bookTitle, size = 176, x = (-10).dp, y = 52.dp)
-        Character(x = 55.dp, y = 44.dp, width = 213.8.dp)
+        Character(theme, centerX = 161.9.dp, y = 44.dp, height = 757.6.dp)
 
         // 문장이 길면 어두운 부분도 같이 위로 늘어나 글자가 인물 위에서도 읽힌다.
         Column(
@@ -137,7 +132,7 @@ private fun NightCard(share: ShareState) {
                 .heightIn(min = 250.dp)
                 .background(
                     Brush.verticalGradient(
-                        listOf(NightScrim.copy(alpha = 0f), NightScrim),
+                        listOf(theme.nightScrim.copy(alpha = 0f), theme.nightScrim),
                         endY = with(LocalDensity.current) { 145.dp.toPx() },
                     ),
                 ).padding(start = 22.dp, end = 22.dp, top = 60.dp, bottom = 26.5.dp),
@@ -178,9 +173,10 @@ private fun NightCard(share: ShareState) {
 /** 형광펜: 흰 종이에 줄마다 표지 색을 칠한 문장, 오른쪽 아래에 인물 */
 @Composable
 private fun MarkerCard(share: ShareState) {
+    val theme = ShareCardTheme.of(share.bookId)
     val fonts = cardFonts()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White, PaperBottom)))) {
-        Character(x = 120.7.dp, y = 204.dp, width = 154.9.dp)
+        Character(theme, centerX = 198.2.dp, y = 204.dp, height = 549.dp)
 
         val fitted =
             rememberFittedText(
@@ -208,7 +204,7 @@ private fun MarkerCard(share: ShareState) {
                     lineHeight = (47 * scale).sp,
                     letterSpacing = (-1.5f / 34f).em,
                     softWrap = false,
-                    modifier = Modifier.background(CoverTop, RoundedCornerShape((5 * scale).dp)).padding(horizontal = 7.dp),
+                    modifier = Modifier.background(theme.light, RoundedCornerShape((5 * scale).dp)).padding(horizontal = 7.dp),
                 )
             }
         }
@@ -224,34 +220,40 @@ private fun MarkerCard(share: ShareState) {
 /** 스타일 고르기에 쓰는 작은 카드 (56×76) */
 @Composable
 internal fun ShareCardThumbnail(
+    bookId: String,
     style: ShareCardStyle,
     modifier: Modifier = Modifier,
 ) {
+    val theme = ShareCardTheme.of(bookId)
     Box(modifier.size(56.dp, 76.dp).clip(RoundedCornerShape(9.dp))) {
         when (style) {
             ShareCardStyle.Night -> {
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CoverTop, NightBottom))))
-                Character(x = 10.3.dp, y = 12.dp, width = 36.7.dp)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(theme.light, theme.nightBottom))))
+                Character(theme, centerX = 28.7.dp, y = 12.dp, height = 130.dp)
             }
             ShareCardStyle.Marker -> {
                 Box(Modifier.fillMaxSize().background(Color.White))
-                Box(Modifier.offset(7.dp, 9.dp).size(36.dp, 8.dp).background(CoverTop, RoundedCornerShape(2.dp)))
-                Box(Modifier.offset(7.dp, 20.dp).size(26.dp, 8.dp).background(CoverTop, RoundedCornerShape(2.dp)))
-                Character(x = 23.9.dp, y = 28.dp, width = 24.3.dp)
+                Box(Modifier.offset(7.dp, 9.dp).size(36.dp, 8.dp).background(theme.light, RoundedCornerShape(2.dp)))
+                Box(Modifier.offset(7.dp, 20.dp).size(26.dp, 8.dp).background(theme.light, RoundedCornerShape(2.dp)))
+                Character(theme, centerX = 36.dp, y = 28.dp, height = 86.dp)
             }
         }
     }
 }
 
-/** 책을 대표하는 인물. 지금 열 수 있는 책이 『데미안』뿐이라 싱클레어로 고정한다. */
+/** 책을 대표하는 인물. 그림마다 폭이 달라서 키를 맞추고 [centerX] 를 가운데로 놓는다. */
 @Composable
 private fun BoxScope.Character(
-    x: Dp,
+    theme: ShareCardTheme,
+    centerX: Dp,
     y: Dp,
-    width: Dp,
+    height: Dp,
 ) {
+    val painter = painterResource(theme.character ?: return)
+    val size = painter.intrinsicSize
+    val width = height * (size.width / size.height)
     Image(
-        painterResource(Res.drawable.illustration_sinclair),
+        painter,
         contentDescription = null,
         contentScale = ContentScale.FillBounds,
         // 카드보다 길어서 아래가 잘린다.
@@ -259,8 +261,8 @@ private fun BoxScope.Character(
             Modifier
                 .matchParentSize()
                 .wrapContentSize(Alignment.TopStart, unbounded = true)
-                .offset(x, y)
-                .requiredSize(width, width * (1000f / 282f)),
+                .offset(centerX - width / 2, y)
+                .size(width, height),
     )
 }
 

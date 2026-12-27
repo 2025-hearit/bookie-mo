@@ -156,6 +156,7 @@ internal class ReaderViewModel(
             copy(
                 share =
                     ShareState(
+                        bookId = book.id,
                         paragraphId = popup.paragraphId,
                         text = popup.text,
                         bookTitle = book.title,

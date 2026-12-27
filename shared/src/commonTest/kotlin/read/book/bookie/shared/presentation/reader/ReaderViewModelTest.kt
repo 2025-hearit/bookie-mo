@@ -208,6 +208,7 @@ class ReaderViewModelTest {
         assertEquals("하나.", share?.text)
         assertEquals(1, share?.chapterNumber)
         assertEquals("이야기", share?.bookTitle)
+        assertEquals("tale", share?.bookId)
     }
 
     @Test
