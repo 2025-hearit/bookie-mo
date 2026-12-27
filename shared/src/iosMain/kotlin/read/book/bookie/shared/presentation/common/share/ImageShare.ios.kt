@@ -11,9 +11,12 @@ import kotlinx.cinterop.usePinned
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import platform.Foundation.NSData
+import platform.Foundation.NSDate
 import platform.Foundation.NSItemProvider
 import platform.Foundation.NSItemProviderWritingProtocol
+import platform.Foundation.NSURL
 import platform.Foundation.create
+import platform.Foundation.dateWithTimeIntervalSinceNow
 import platform.LinkPresentation.LPLinkMetadata
 import platform.Photos.PHAssetChangeRequest
 import platform.Photos.PHPhotoLibrary
@@ -24,6 +27,8 @@ import platform.UIKit.UIActivityType
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIImage
+import platform.UIKit.UIPasteboard
+import platform.UIKit.UIPasteboardOptionExpirationDate
 import platform.UIKit.UIViewController
 import platform.UIKit.popoverPresentationController
 import platform.darwin.NSObject
@@ -75,6 +80,34 @@ private object IosImageShareLauncher : ImageShareLauncher {
         top.presentViewController(sheet, animated = true, completion = null)
     }
 
+    /** Info.plist 의 LSApplicationQueriesSchemes 에 instagram-stories 가 있어야 true 가 나온다. */
+    override fun canShareToInstagramStory(): Boolean = UIApplication.sharedApplication.canOpenURL(storyUrl)
+
+    /** 인스타그램은 이미지를 클립보드로 받는다. 남지 않게 5분 뒤 지워지도록 한다. */
+    override suspend fun shareToInstagramStory(
+        backgroundPng: ByteArray,
+        stickerPng: ByteArray,
+        fileName: String,
+    ): Boolean {
+        if (!canShareToInstagramStory()) return false
+        UIPasteboard.generalPasteboard.setItems(
+            listOf(
+                mapOf<Any?, Any>(
+                    "com.instagram.sharedSticker.backgroundImage" to backgroundPng.toNSData(),
+                    "com.instagram.sharedSticker.stickerImage" to stickerPng.toNSData(),
+                ),
+            ),
+            options = mapOf<Any?, Any>(UIPasteboardOptionExpirationDate to NSDate.dateWithTimeIntervalSinceNow(300.0)),
+        )
+        return suspendCancellableCoroutine { cont ->
+            UIApplication.sharedApplication.openURL(storyUrl, options = emptyMap<Any?, Any>()) { opened ->
+                if (cont.isActive) cont.resume(opened)
+            }
+        }
+    }
+
+    private val storyUrl get() = NSURL(string = "instagram-stories://share?source_application=$META_APP_ID")
+
     /** Info.plist 의 NSPhotoLibraryAddUsageDescription 으로 권한을 묻는다. 권한을 거부하면 completion 이 실패로 온다. */
     override suspend fun saveToPhotos(
         png: ByteArray,
@@ -91,10 +124,9 @@ private object IosImageShareLauncher : ImageShareLauncher {
     }
 
     @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-    private fun ByteArray.toUIImage(): UIImage? {
-        val data = usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }
-        return UIImage.imageWithData(data)
-    }
+    private fun ByteArray.toNSData(): NSData = usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }
+
+    private fun ByteArray.toUIImage(): UIImage? = UIImage.imageWithData(toNSData())
 
     private fun topViewController(): UIViewController? {
         var top = UIApplication.sharedApplication.keyWindow?.rootViewController

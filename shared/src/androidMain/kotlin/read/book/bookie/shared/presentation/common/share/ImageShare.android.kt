@@ -68,6 +68,35 @@ private class AndroidImageShareLauncher(private val context: Context) : ImageSha
         context.startActivity(chooser)
     }
 
+    override fun canShareToInstagramStory(): Boolean =
+        context.packageManager.resolveActivity(storyIntent().setType(STORY_MIME), 0) != null
+
+    override suspend fun shareToInstagramStory(
+        backgroundPng: ByteArray,
+        stickerPng: ByteArray,
+        fileName: String,
+    ): Boolean {
+        val (background, sticker) =
+            withContext(Dispatchers.IO) {
+                deleteOldImages()
+                cacheUri("background-$fileName", backgroundPng) to cacheUri(fileName, stickerPng)
+            }
+        val intent =
+            storyIntent().apply {
+                setDataAndType(background, STORY_MIME)
+                putExtra("source_application", META_APP_ID)
+                putExtra("interactive_asset_uri", sticker)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        return runCatching {
+            // 인텐트의 읽기 권한은 배경에만 붙어서 카드에는 따로 준다.
+            context.grantUriPermission(INSTAGRAM, sticker, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(intent)
+        }.isSuccess
+    }
+
+    private fun storyIntent() = Intent("com.instagram.share.ADD_TO_STORY").setPackage(INSTAGRAM)
+
     /** 받는 앱이 아직 읽고 있을 수 있어서 하루가 지난 이미지만 지운다. */
     private fun deleteOldImages() {
         val limit = System.currentTimeMillis() - KEEP_MS
@@ -108,6 +137,7 @@ private class AndroidImageShareLauncher(private val context: Context) : ImageSha
 
     private companion object {
         const val SHARE_DIR = "shared"
+        const val STORY_MIME = "image/*"
         const val KEEP_MS = 24 * 60 * 60 * 1000L
         const val INSTAGRAM = "com.instagram.android"
     }

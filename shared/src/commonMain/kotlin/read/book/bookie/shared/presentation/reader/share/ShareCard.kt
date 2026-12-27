@@ -98,10 +98,11 @@ internal fun ShareCard(
 /** 카드가 떠 있는 것처럼 보이는 그림자. 이미지에는 넣지 않으므로 카드 바깥에서 그린다. */
 internal fun Modifier.shareCardShadow(): Modifier = dropShadow(CardShape, CardShadow)
 
-/** 스토리에 올릴 이미지. 책 표지 색 배경 가운데에 카드를 놓는다. */
+/** 스토리에 올릴 이미지. 책 표지 색 배경 가운데에 카드를 놓는다. [showCard] 가 false 면 배경만 그린다. */
 @Composable
 internal fun ShareStory(
     share: ShareState,
+    showCard: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val theme = ShareCardTheme.of(share.bookId)
@@ -111,7 +112,7 @@ internal fun ShareStory(
             contentAlignment = Alignment.Center,
         ) {
             Watermark(share.bookTitle, size = 190, x = (-10).dp, y = 33.dp)
-            ShareCard(share, Modifier.shareCardShadow())
+            if (showCard) ShareCard(share, Modifier.shareCardShadow())
         }
     }
 }

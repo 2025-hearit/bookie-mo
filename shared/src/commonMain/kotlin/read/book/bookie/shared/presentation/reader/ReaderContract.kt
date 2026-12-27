@@ -93,6 +93,9 @@ internal enum class ShareResult {
     /** 사진 앱에 저장하지 못했다 (권한 거부, 저장 공간 부족 등). */
     SaveFailed,
 
+    /** 인스타그램 스토리 화면을 열지 못했다. */
+    InstagramFailed,
+
     /** 카드 이미지를 만들지 못했다. */
     Failed,
 }

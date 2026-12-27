@@ -66,6 +66,7 @@ object ReaderIcons {
 
     val SaveImage = lineIcon("SaveImage", "M9,2.7V11.7M9,11.7L5.4,8.1M9,11.7L12.6,8.1M3.6,15.3H14.4")
     val SendImage = lineIcon("SendImage", "M9,11.7V2.7M5.4,5.4L9,1.8L12.6,5.4M3.6,9.9V15.3H14.4V9.9")
+    val Camera = lineIcon("Camera", "M6,2.7H12A3.3,3.3 0 0 1 15.3,6V12A3.3,3.3 0 0 1 12,15.3H6A3.3,3.3 0 0 1 2.7,12V6A3.3,3.3 0 0 1 6,2.7ZM9,6.2A2.8,2.8 0 1 1 9,11.8A2.8,2.8 0 1 1 9,6.2ZM12.4,5.6V5.6")
     val ChatBubble = icon(
         "ChatBubble",
         "M20,2H4c-1.1,0 -2,0.9 -2,2v18l4,-4h14c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM20,16H6l-2,2V4h16v12z",
