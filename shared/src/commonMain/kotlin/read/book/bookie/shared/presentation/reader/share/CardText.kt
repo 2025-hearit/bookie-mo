@@ -1,9 +1,10 @@
 package read.book.bookie.shared.presentation.reader.share
 
-/** 카드 문장의 크기 후보. [min] 까지 줄여도 [maxHeight] 를 넘으면 다음 후보로 넘어간다. */
+/** 카드에서 문장이 차지할 수 있는 자리. 글자는 [min] 까지만 줄이고, 그래도 넘치면 말줄임으로 자른다. */
 internal data class TextFit(
     val min: Int,
     val maxHeight: Float,
+    val maxLines: Int,
 )
 
 internal data class FittedText(
@@ -12,27 +13,25 @@ internal data class FittedText(
 )
 
 /**
- * 앞에서부터 첫 번째 후보([fits] 의 첫 항목) 크기로 다 보이는 문장까지만 골라 [fitText] 로 맞춘다.
+ * 앞에서부터 [fit] 에 다 들어가는 문장까지만 골라 [fitText] 로 맞춘다.
  *
- * 문장 중간에서 끊지 않는다. 첫 문장부터 넘치면 그 문장만 더 작은 글자로 넣는다.
+ * 첫 문장부터 넘치면 그 문장만 넣고 말줄임으로 자른다.
  */
 internal fun fitSentences(
     sentences: List<String>,
     maxSize: Int,
-    fits: List<TextFit>,
+    fit: TextFit,
     maxWidth: Float,
     lineHeight: Float,
     unitWidth: (String) -> Float,
 ): FittedText {
-    val readable = fits.first()
     var text = sentences.first()
     for (sentence in sentences.drop(1)) {
         val longer = "$text $sentence"
-        val lines = wrapWords(longer, maxWidth / readable.min, unitWidth)
-        if (lines.size * readable.min * lineHeight > readable.maxHeight) break
+        if (!fit.holds(wrapWords(longer, maxWidth / fit.min, unitWidth).size, fit.min, lineHeight)) break
         text = longer
     }
-    return fitText(text, maxSize, fits, maxWidth, lineHeight, unitWidth)
+    return fitText(text, maxSize, fit, maxWidth, lineHeight, unitWidth)
 }
 
 /**
@@ -44,24 +43,25 @@ internal fun fitSentences(
 internal fun fitText(
     text: String,
     maxSize: Int,
-    fits: List<TextFit>,
+    fit: TextFit,
     maxWidth: Float,
     lineHeight: Float,
     unitWidth: (String) -> Float,
 ): FittedText {
-    var size = maxSize
-    for (fit in fits) {
-        while (size >= fit.min) {
-            val lines = wrapWords(text, maxWidth / size, unitWidth)
-            if (lines.size * size * lineHeight <= fit.maxHeight) return FittedText(size, lines)
-            size--
-        }
+    for (size in maxSize downTo fit.min) {
+        val lines = wrapWords(text, maxWidth / size, unitWidth)
+        if (fit.holds(lines.size, size, lineHeight)) return FittedText(size, lines)
     }
-    val last = fits.last()
-    val count = (last.maxHeight / (last.min * lineHeight)).toInt().coerceAtLeast(1)
-    val lines = wrapWords(text, maxWidth / last.min, unitWidth).take(count)
-    return FittedText(last.min, lines.dropLast(1) + (lines.last().dropLast(1).trimEnd() + "…"))
+    val count = (fit.maxLines downTo 1).firstOrNull { fit.holds(it, fit.min, lineHeight) } ?: 1
+    val lines = wrapWords(text, maxWidth / fit.min, unitWidth).take(count)
+    return FittedText(fit.min, lines.dropLast(1) + (lines.last().dropLast(1).trimEnd(' ', ',', '.') + "…"))
 }
+
+private fun TextFit.holds(
+    lineCount: Int,
+    size: Int,
+    lineHeight: Float,
+) = lineCount <= maxLines && lineCount * size * lineHeight <= maxHeight
 
 /** 한글이 단어 중간에서 끊기지 않게 띄어쓰기에서만 줄을 바꾼다. 한 줄보다 긴 단어만 글자 단위로 자른다. */
 internal fun wrapWords(
