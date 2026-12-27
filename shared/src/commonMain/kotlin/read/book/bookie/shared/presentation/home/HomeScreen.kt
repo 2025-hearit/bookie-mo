@@ -22,9 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import read.book.bookie.shared.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.BookieHeader
-import read.book.bookie.shared.presentation.common.BookieTypography
 
 @Composable
 internal fun HomeScreen(

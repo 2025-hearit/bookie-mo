@@ -50,6 +50,8 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
         }
         commonMain.dependencies {
+            implementation(project(":designsystem"))
+
             // 공용 화면, 리소스, 프리뷰
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

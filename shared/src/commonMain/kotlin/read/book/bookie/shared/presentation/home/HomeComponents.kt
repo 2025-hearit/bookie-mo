@@ -84,11 +84,11 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import read.book.bookie.shared.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.BookieHeader
 import read.book.bookie.shared.presentation.common.BookieTabBar
 import read.book.bookie.shared.presentation.common.BookieTabPage
-import read.book.bookie.shared.presentation.common.BookieTypography
 import read.book.bookie.shared.presentation.common.artBounds
 import read.book.bookie.shared.presentation.common.artOffset
 
