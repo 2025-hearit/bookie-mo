@@ -10,6 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import kotlin.time.Clock
 
 private val clientMessageIdPattern = Regex("[A-Za-z0-9_-]{8,64}")
 
@@ -41,6 +42,22 @@ internal class MockConversationHistory(
     private val failedIds = mutableSetOf<String>()
     private var turnsUsed = messages.count { it["role"] == JsonPrimitive("user") }
 
+    suspend fun summary(conversation: JsonObject): JsonObject =
+        mutex.withLock {
+            val lastMessage = messages.firstOrNull() ?: return@withLock conversation
+            buildJsonObject {
+                conversation.forEach { (key, value) -> put(key, value) }
+                put(
+                    "last_message",
+                    buildJsonObject {
+                        put("role", lastMessage.getValue("role"))
+                        put("text", lastMessage.getValue("text"))
+                    },
+                )
+                put("updated_at", lastMessage.getValue("created_at"))
+            }
+        }
+
     suspend fun page(
         before: String?,
         limit: Int,
@@ -67,6 +84,7 @@ internal class MockConversationHistory(
             }
 
             val id = send.clientMessageId
+            val createdAt = Clock.System.now().toString()
             turnsUsed++
             val user =
                 buildJsonObject {
@@ -74,6 +92,7 @@ internal class MockConversationHistory(
                     put("role", "user")
                     put("text", send.text)
                     put("client_message_id", id)
+                    put("created_at", createdAt)
                 }
             val reply =
                 buildJsonObject {
@@ -81,6 +100,7 @@ internal class MockConversationHistory(
                     put("role", "character")
                     put("text", "그렇게 생각한 이유를 조금 더 들려줄래?")
                     put("reply_to", id)
+                    put("created_at", createdAt)
                     put("suggestions", JsonArray(listOf(JsonPrimitive("내가 읽은 장면을 이야기해 볼게."))))
                     if (turnsUsed >= 3) {
                         put(

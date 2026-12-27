@@ -22,7 +22,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 
 private val prettyJson = Json { prettyPrint = true }
 private val jsonHeaders =
@@ -34,11 +35,7 @@ class BookieMockEngine(
     override fun create(block: HttpClientEngineConfig.() -> Unit): HttpClientEngine {
         val chats =
             mockConversations.associate { conversation ->
-                val id =
-                    conversation.jsonObject
-                        .getValue("id")
-                        .jsonPrimitive.content
-                val path = "/v1/conversations/$id/messages"
+                val path = conversation.messagesPath()
                 path to MockConversationHistory(conversation.bookId(), mockMessages.getValue(path))
             }
         lateinit var engine: HttpClientEngine
@@ -66,8 +63,8 @@ class BookieMockEngine(
                     }
                     val chat = chats[path]
                     val isConversationRequest =
-                        request.method == HttpMethod.Get && (path == "/v1/conversations" || chat != null) ||
-                            request.method == HttpMethod.Post && chat != null
+                        (request.method == HttpMethod.Get && (path == "/v1/conversations" || chat != null)) ||
+                            (request.method == HttpMethod.Post && chat != null)
                     if (isConversationRequest) {
                         val authorization = request.headers[HttpHeaders.Authorization]
                         if (authorization != "Bearer mock-access" && authorization != "Bearer mock-refreshed-access") {
@@ -89,7 +86,7 @@ class BookieMockEngine(
                                         val frame = "event: ${event.name}\ndata: ${event.data}"
                                         log?.invoke("<-- $call $frame")
                                         channel.writeStringUtf8("$frame\n\n")
-                                        if (event.name == "phase") delay(350)
+                                        if (event.name == "phase") delay(350.milliseconds)
                                     }
                                 }.channel
                         return@addHandler respond(
@@ -110,7 +107,11 @@ class BookieMockEngine(
                             path == "/v1/conversations" -> {
                                 val book = request.url.parameters["book"]
                                 val conversations =
-                                    mockConversations.filter { book == null || it.bookId() == book }
+                                    mockConversations
+                                        .filter { book == null || it.bookId() == book }
+                                        .map {
+                                            chats.getValue(it.messagesPath()).summary(it.jsonObject)
+                                        }.sortedByDescending { Instant.parse(it.getValue("updated_at").jsonPrimitive.content) }
                                 buildJsonObject { put("conversations", JsonArray(conversations)) }
                             }
 
@@ -146,6 +147,8 @@ class BookieMockEngine(
         return engine
     }
 }
+
+private fun JsonElement.messagesPath(): String = "/v1/conversations/${jsonObject.getValue("id").jsonPrimitive.content}/messages"
 
 private fun JsonElement.bookId(): String =
     jsonObject

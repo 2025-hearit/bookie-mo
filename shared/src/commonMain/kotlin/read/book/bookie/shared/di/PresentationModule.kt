@@ -9,6 +9,8 @@ import read.book.bookie.shared.presentation.reader.ReaderViewModel
 internal val presentationModule =
     module {
         viewModel { ConversationViewModel(get()) }
-        viewModel { [conversationId: String] -> ConversationDetailViewModel(conversationId, get()) }
+        viewModel { [conversationId: String, onMessageSent: () -> Unit] ->
+            ConversationDetailViewModel(conversationId, get(), onMessageSent)
+        }
         viewModel { [bookId: String] -> ReaderViewModel(bookId, get(), get()) }
     }

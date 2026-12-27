@@ -83,6 +83,7 @@ import bookie.shared.generated.resources.conversation_older_messages_load_error
 import bookie.shared.generated.resources.conversation_reply_suggestions
 import bookie.shared.generated.resources.conversation_retry
 import bookie.shared.generated.resources.conversation_send
+import bookie.shared.generated.resources.conversation_send_clear_failure
 import bookie.shared.generated.resources.conversation_send_error
 import bookie.shared.generated.resources.conversation_send_forbidden
 import bookie.shared.generated.resources.conversation_send_not_found
@@ -263,9 +264,13 @@ private fun ConversationDetailMessages(
                 }
                 if (pending != null) {
                     item(key = "pending-send") {
-                        ConversationPendingMessage(pending, conversation, darkTheme) {
-                            onIntent(ConversationDetailIntent.RetrySend)
-                        }
+                        ConversationPendingMessage(
+                            pending,
+                            conversation,
+                            darkTheme,
+                            onRetry = { onIntent(ConversationDetailIntent.RetrySend) },
+                            onClearFailure = { onIntent(ConversationDetailIntent.ClearFailedSend) },
+                        )
                     }
                 }
                 items(uiState.messages, key = { "message:${it.id}" }) { message ->
@@ -335,6 +340,7 @@ private fun ConversationPendingMessage(
     conversation: Conversation,
     darkTheme: Boolean,
     onRetry: () -> Unit,
+    onClearFailure: () -> Unit,
 ) {
     Column {
         ConversationHistoryMessage(
@@ -368,7 +374,10 @@ private fun ConversationPendingMessage(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                 )
-                TextButton(onClick = onRetry) { Text(stringResource(Res.string.conversation_retry)) }
+                Row {
+                    TextButton(onClick = onClearFailure) { Text(stringResource(Res.string.conversation_send_clear_failure)) }
+                    TextButton(onClick = onRetry) { Text(stringResource(Res.string.conversation_retry)) }
+                }
             }
         } else if (pending.reply == null) {
             val label =

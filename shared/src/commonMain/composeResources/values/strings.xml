@@ -40,6 +40,7 @@
     <string name="conversation_sending">보내는 중</string>
     <string name="conversation_typing">입력 중</string>
     <string name="conversation_checking_reply">답변 확인 중</string>
+    <string name="conversation_send_clear_failure">닫기</string>
     <string name="conversation_send_error">메시지 전송을 완료하지 못했어요.</string>
     <string name="conversation_send_purchase_required">이 책을 구매하면 메시지를 보낼 수 있어요.</string>
     <string name="conversation_send_forbidden">아직 이 대화에서 메시지를 보낼 수 없어요.</string>

@@ -89,7 +89,10 @@ class ConversationRepositoryImplTest {
     fun `book을 전달하면 쿼리에 넣고 빈 배열을 반환한다`() =
         runTest {
             val book = "book / 한글"
-            withRepository(response = """{"conversations":[]}""", expectedParameters = mapOf("book" to book)) { repository ->
+            withRepository(
+                response = """{"conversations":[]}""",
+                expectedParameters = mapOf("book" to book),
+            ) { repository ->
                 assertTrue(repository.fetchConversations(book).isEmpty())
             }
         }
@@ -127,13 +130,22 @@ class ConversationRepositoryImplTest {
     @Test
     fun `서버 오류와 잘못된 응답은 DataError로 전달한다`() =
         runTest {
-            withRepository(response = "", status = HttpStatusCode.InternalServerError) { repository ->
-                assertEquals(500, assertFailsWith<DataError.Http> { repository.fetchConversations() }.status)
+            withRepository(
+                response = "",
+                status = HttpStatusCode.InternalServerError,
+            ) { repository ->
+                assertEquals(
+                    500,
+                    assertFailsWith<DataError.Http> { repository.fetchConversations() }.status,
+                )
             }
             withRepository(response = """{"conversations":[{"id":"c1"}]}""") { repository ->
                 assertFailsWith<DataError.InvalidData> { repository.fetchConversations() }
             }
-            withRepository(response = "unexpected response", contentType = "text/plain") { repository ->
+            withRepository(
+                response = "unexpected response",
+                contentType = "text/plain",
+            ) { repository ->
                 assertFailsWith<DataError.InvalidData> { repository.fetchConversations() }
             }
         }
@@ -189,19 +201,76 @@ class ConversationRepositoryImplTest {
                 HttpStatusCode.Conflict,
                 "application/problem+json",
             ) { repository ->
-                val error = assertFailsWith<DataError.Http> { repository.sendMessage("c/1", "client-123", "질문").toList() }
+                val error =
+                    assertFailsWith<DataError.Http> {
+                        repository
+                            .sendMessage(
+                                "c/1",
+                                "client-123",
+                                "질문",
+                            ).toList()
+                    }
                 assertEquals(409, error.status)
             }
             withSendResponse("event: error\ndata: {\"status\":500,\"detail\":\"failed\"}\n\n") { repository ->
-                val error = assertFailsWith<DataError.Http> { repository.sendMessage("c/1", "client-123", "질문").toList() }
+                val error =
+                    assertFailsWith<DataError.Http> {
+                        repository
+                            .sendMessage(
+                                "c/1",
+                                "client-123",
+                                "질문",
+                            ).toList()
+                    }
                 assertEquals(500, error.status)
             }
             withSendResponse(
                 "event: message\ndata: {\"id\":\"reply\",\"role\":\"character\",\"text\":\"답\",\"reply_to\":\"client-123\"}\n\n",
             ) { repository ->
                 val events = mutableListOf<ConversationSendEvent>()
-                assertFailsWith<DataError.Network> { repository.sendMessage("c/1", "client-123", "질문").toList(events) }
-                assertEquals("reply", assertIs<ConversationSendEvent.Reply>(events.single()).message.id)
+                assertFailsWith<DataError.Network> {
+                    repository
+                        .sendMessage(
+                            "c/1",
+                            "client-123",
+                            "질문",
+                        ).toList(events)
+                }
+                assertEquals(
+                    "reply",
+                    assertIs<ConversationSendEvent.Reply>(events.single()).message.id,
+                )
+            }
+        }
+
+    @Test
+    fun `개행 없이 바이트 상한을 넘는 SSE 줄은 잘못된 응답으로 처리한다`() =
+        runTest {
+            withSendResponse("data: " + "가".repeat(22_000)) { repository ->
+                assertFailsWith<DataError.InvalidData> {
+                    repository
+                        .sendMessage(
+                            "c/1",
+                            "client-123",
+                            "질문",
+                        ).toList()
+                }
+            }
+        }
+
+    @Test
+    fun `여러 줄이 이벤트 전체 상한을 넘으면 잘못된 응답으로 처리한다`() =
+        runTest {
+            val line = "data: " + "a".repeat(40 * 1024) + "\n"
+            withSendResponse("event: future_event\n" + line.repeat(7) + "\n") { repository ->
+                assertFailsWith<DataError.InvalidData> {
+                    repository
+                        .sendMessage(
+                            "c/1",
+                            "client-123",
+                            "질문",
+                        ).toList()
+                }
             }
         }
 
@@ -234,12 +303,18 @@ class ConversationRepositoryImplTest {
     ) {
         val engine =
             MockEngine { request ->
-                assertEquals(if (expectedBody == null) HttpMethod.Get else HttpMethod.Post, request.method)
+                assertEquals(
+                    if (expectedBody == null) HttpMethod.Get else HttpMethod.Post,
+                    request.method,
+                )
                 assertEquals(expectedPath, request.url.encodedPath)
                 assertEquals("Bearer test-access", request.headers[HttpHeaders.Authorization])
                 if (expectedBody != null) {
                     assertEquals("text/event-stream", request.headers[HttpHeaders.Accept])
-                    assertEquals(expectedBody, Json.parseToJsonElement(request.body.toByteArray().decodeToString()))
+                    assertEquals(
+                        expectedBody,
+                        Json.parseToJsonElement(request.body.toByteArray().decodeToString()),
+                    )
                 }
                 assertEquals(
                     expectedParameters,
@@ -250,10 +325,19 @@ class ConversationRepositoryImplTest {
                 respond(response, status, headersOf(HttpHeaders.ContentType, contentType))
             }
         val config = ApiConfig(baseUrl = "https://api.test/", devUserName = "dev")
-        val store = SettingsTokenStore(MapSettings()).also { it.save(Tokens("test-access", "test-refresh")) }
+        val store =
+            SettingsTokenStore(MapSettings()).also {
+                it.save(
+                    Tokens(
+                        "test-access",
+                        "test-refresh",
+                    ),
+                )
+            }
         try {
             plainHttpClient(config, engine).use { plain ->
-                val session = AuthSession(AuthApi(plain), { error("A test token is already stored") }, store)
+                val session =
+                    AuthSession(AuthApi(plain), { error("A test token is already stored") }, store)
                 apiHttpClient(config, session, engine).use { authenticated ->
                     test(ConversationRepositoryImpl(ConversationApi(authenticated)))
                 }

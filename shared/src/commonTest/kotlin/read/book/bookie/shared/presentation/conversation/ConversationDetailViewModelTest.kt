@@ -49,7 +49,7 @@ class ConversationDetailViewModelTest {
                     { throw DataError.Network() },
                     { ConversationMessagePage(persistentListOf(), hasMore = false) },
                 )
-            val viewModel = ConversationDetailViewModel("selected", repository)
+            val viewModel = ConversationDetailViewModel("selected", repository) {}
             assertEquals(ConversationDetailUiState.Loading, viewModel.state.value)
             advanceUntilIdle()
             assertEquals(ConversationDetailUiState.Error, viewModel.state.value)
@@ -59,7 +59,10 @@ class ConversationDetailViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                ConversationDetailUiState.Success(persistentListOf(), OlderMessagesUiState.EXHAUSTED),
+                ConversationDetailUiState.Success(
+                    persistentListOf(),
+                    OlderMessagesUiState.EXHAUSTED,
+                ),
                 viewModel.state.value,
             )
             assertEquals(listOf<String?>(null, null), repository.cursors)
@@ -78,22 +81,37 @@ class ConversationDetailViewModelTest {
                     { throw DataError.Network() },
                     { ConversationMessagePage(persistentListOf(older), hasMore = false) },
                 )
-            val viewModel = ConversationDetailViewModel("selected", repository)
+            val viewModel = ConversationDetailViewModel("selected", repository) {}
             advanceUntilIdle()
-            assertEquals(ConversationDetailUiState.Success(firstPage, OlderMessagesUiState.AVAILABLE), viewModel.state.value)
+            assertEquals(
+                ConversationDetailUiState.Success(
+                    firstPage,
+                    OlderMessagesUiState.AVAILABLE,
+                ),
+                viewModel.state.value,
+            )
 
             viewModel.onIntent(ConversationDetailIntent.LoadOlderMessages)
             viewModel.onIntent(ConversationDetailIntent.LoadOlderMessages)
-            assertEquals(ConversationDetailUiState.Success(firstPage, OlderMessagesUiState.LOADING), viewModel.state.value)
+            assertEquals(
+                ConversationDetailUiState.Success(firstPage, OlderMessagesUiState.LOADING),
+                viewModel.state.value,
+            )
             advanceUntilIdle()
-            assertEquals(ConversationDetailUiState.Success(firstPage, OlderMessagesUiState.ERROR), viewModel.state.value)
+            assertEquals(
+                ConversationDetailUiState.Success(firstPage, OlderMessagesUiState.ERROR),
+                viewModel.state.value,
+            )
 
             viewModel.onIntent(ConversationDetailIntent.LoadOlderMessages)
             advanceUntilIdle()
             viewModel.onIntent(ConversationDetailIntent.LoadOlderMessages)
             advanceUntilIdle()
             assertEquals(
-                ConversationDetailUiState.Success(firstPage.adding(older), OlderMessagesUiState.EXHAUSTED),
+                ConversationDetailUiState.Success(
+                    firstPage.adding(older),
+                    OlderMessagesUiState.EXHAUSTED,
+                ),
                 viewModel.state.value,
             )
             assertEquals(listOf(null, "m2", "m2"), repository.cursors)
@@ -102,6 +120,7 @@ class ConversationDetailViewModelTest {
     @Test
     fun `부분 응답 후 연결이 끊기면 같은 ID와 본문으로 재시도하고 말풍선을 중복 표시하지 않는다`() =
         runTest(dispatcher) {
+            var completedSends = 0
             val attempts = mutableListOf<Pair<String, String>>()
             val repository =
                 MessagesRepository(
@@ -110,13 +129,22 @@ class ConversationDetailViewModelTest {
                         flow {
                             attempts += clientMessageId to text
                             emit(ConversationSendEvent.Phase(ConversationPhase.THINKING))
-                            emit(ConversationSendEvent.Reply(ConversationMessage("reply", "잘 들었어요", false, replyTo = clientMessageId)))
+                            emit(
+                                ConversationSendEvent.Reply(
+                                    ConversationMessage(
+                                        "reply",
+                                        "잘 들었어요",
+                                        false,
+                                        replyTo = clientMessageId,
+                                    ),
+                                ),
+                            )
                             if (attempts.size == 1) throw DataError.Network()
                             emit(ConversationSendEvent.Quota(12))
                         }
                     },
                 )
-            val viewModel = ConversationDetailViewModel("selected", repository)
+            val viewModel = ConversationDetailViewModel("selected", repository) { completedSends++ }
             advanceUntilIdle()
 
             viewModel.onIntent(ConversationDetailIntent.UpdateMessageDraft("  안녕하세요  "))
@@ -124,6 +152,7 @@ class ConversationDetailViewModelTest {
             viewModel.onIntent(ConversationDetailIntent.SendMessage)
             advanceUntilIdle()
 
+            assertEquals(0, completedSends)
             val failed = assertNotNull(viewModel.success().pendingSend)
             assertEquals(ConversationSendFailure.OTHER, failed.failure)
             assertEquals("reply", failed.reply?.id)
@@ -137,7 +166,60 @@ class ConversationDetailViewModelTest {
             assertEquals(listOf(attempts.first(), attempts.first()), attempts)
             assertEquals(listOf("잘 들었어요", "안녕하세요"), viewModel.success().messages.map { it.text })
             assertEquals(12, viewModel.success().turnsLeft)
+            assertEquals(1, completedSends)
             assertNull(viewModel.success().pendingSend)
+        }
+
+    @Test
+    fun `전송 실패를 닫은 뒤 원문을 보내면 ID를 유지하고 수정하면 새 ID를 발급한다`() =
+        runTest(dispatcher) {
+            val attempts = mutableListOf<Pair<String, String>>()
+            val repository =
+                MessagesRepository(
+                    { ConversationMessagePage(persistentListOf(), hasMore = false) },
+                    onSend = { id, text ->
+                        flow {
+                            attempts += id to text
+                            if (attempts.size < 3) throw DataError.Http(403)
+                            emit(
+                                ConversationSendEvent.Reply(
+                                    ConversationMessage(
+                                        "reply",
+                                        "답",
+                                        false,
+                                        replyTo = id,
+                                    ),
+                                ),
+                            )
+                        }
+                    },
+                )
+            val viewModel = ConversationDetailViewModel("selected", repository) {}
+            advanceUntilIdle()
+
+            viewModel.onIntent(ConversationDetailIntent.UpdateMessageDraft("첫 질문"))
+            viewModel.onIntent(ConversationDetailIntent.SendMessage)
+            advanceUntilIdle()
+            assertEquals(
+                ConversationSendFailure.FORBIDDEN,
+                viewModel.success().pendingSend?.failure,
+            )
+
+            viewModel.onIntent(ConversationDetailIntent.ClearFailedSend)
+            assertEquals("첫 질문", viewModel.success().draft)
+            assertNull(viewModel.success().pendingSend)
+            viewModel.onIntent(ConversationDetailIntent.SendMessage)
+            advanceUntilIdle()
+            assertEquals(attempts.first(), attempts[1])
+
+            viewModel.onIntent(ConversationDetailIntent.ClearFailedSend)
+            viewModel.onIntent(ConversationDetailIntent.UpdateMessageDraft("수정한 질문"))
+            viewModel.onIntent(ConversationDetailIntent.SendMessage)
+            advanceUntilIdle()
+
+            assertEquals(listOf("첫 질문", "첫 질문", "수정한 질문"), attempts.map { it.second })
+            assertEquals(2, attempts.map { it.first }.distinct().size)
+            assertEquals(listOf("답", "수정한 질문"), viewModel.success().messages.map { it.text })
         }
 
     @Test
@@ -153,10 +235,21 @@ class ConversationDetailViewModelTest {
                         id,
                         _,
                         ->
-                        flow { emit(ConversationSendEvent.Reply(ConversationMessage("reply", "답", false, replyTo = id))) }
+                        flow {
+                            emit(
+                                ConversationSendEvent.Reply(
+                                    ConversationMessage(
+                                        "reply",
+                                        "답",
+                                        false,
+                                        replyTo = id,
+                                    ),
+                                ),
+                            )
+                        }
                     },
                 )
-            val viewModel = ConversationDetailViewModel("selected", repository)
+            val viewModel = ConversationDetailViewModel("selected", repository) {}
             advanceUntilIdle()
 
             viewModel.onIntent(ConversationDetailIntent.LoadOlderMessages)
@@ -165,10 +258,24 @@ class ConversationDetailViewModelTest {
             advanceUntilIdle()
             assertEquals(OlderMessagesUiState.LOADING, viewModel.success().olderMessages)
 
-            older.complete(ConversationMessagePage(persistentListOf(ConversationMessage("older", "이전", true)), hasMore = false))
+            older.complete(
+                ConversationMessagePage(
+                    persistentListOf(
+                        ConversationMessage(
+                            "older",
+                            "이전",
+                            true,
+                        ),
+                    ),
+                    hasMore = false,
+                ),
+            )
             advanceUntilIdle()
 
-            assertEquals(listOf("답", "질문", "최근", "이전"), viewModel.success().messages.map { it.text })
+            assertEquals(
+                listOf("답", "질문", "최근", "이전"),
+                viewModel.success().messages.map { it.text },
+            )
             assertEquals(OlderMessagesUiState.EXHAUSTED, viewModel.success().olderMessages)
         }
 

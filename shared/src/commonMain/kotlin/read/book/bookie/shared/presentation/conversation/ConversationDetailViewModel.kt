@@ -5,6 +5,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.launch
 import read.book.bookie.shared.domain.common.DataError
+import read.book.bookie.shared.domain.conversation.ConversationMessage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePage
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.conversation.ConversationSendEvent
@@ -22,9 +23,12 @@ private const val MAX_MESSAGE_LENGTH = 400
 internal class ConversationDetailViewModel(
     private val conversationId: String,
     private val repository: ConversationRepository,
+    private val onMessageSent: () -> Unit,
 ) : MviViewModel<ConversationDetailUiState, ConversationDetailIntent, ConversationDetailEffect>(
         ConversationDetailUiState.Loading,
     ) {
+    private var editableSend: PendingMessageUiState? = null
+
     init {
         loadMessages()
     }
@@ -49,6 +53,10 @@ internal class ConversationDetailViewModel(
 
             ConversationDetailIntent.RetrySend -> {
                 retrySend()
+            }
+
+            ConversationDetailIntent.ClearFailedSend -> {
+                clearFailedSend()
             }
         }
     }
@@ -92,7 +100,11 @@ internal class ConversationDetailViewModel(
         val state = currentState as? ConversationDetailUiState.Success ?: return
         if (!state.canSend) return
 
-        val pending = PendingMessageUiState(Uuid.random().toString(), state.draft.trim())
+        val text = state.draft.trim()
+        val clientMessageId =
+            editableSend?.takeIf { it.text == text }?.clientMessageId ?: Uuid.random().toString()
+        editableSend = null
+        val pending = PendingMessageUiState(clientMessageId, text)
         updateSuccess { copy(draft = "", pendingSend = pending) }
         send(pending)
     }
@@ -104,6 +116,20 @@ internal class ConversationDetailViewModel(
         val retry = pending.copy(phase = null, failure = null)
         updateSuccess { copy(pendingSend = retry) }
         send(retry)
+    }
+
+    private fun clearFailedSend() {
+        val state = currentState as? ConversationDetailUiState.Success ?: return
+        val pending = state.pendingSend ?: return
+        if (pending.failure == null) return
+
+        val reply = pending.reply
+        if (reply != null) {
+            completeSend(pending, reply)
+        } else {
+            editableSend = pending
+            updateSuccess { copy(draft = draft.ifBlank { pending.text }, pendingSend = null) }
+        }
     }
 
     private fun send(pending: PendingMessageUiState) {
@@ -131,21 +157,31 @@ internal class ConversationDetailViewModel(
                             }
                         }
                     }
-                updateSuccess {
-                    val reply = pendingSend?.reply ?: return@updateSuccess this
-                    val history =
-                        messages.filterNot {
-                            it.id == reply.id || it.replyTo == pending.clientMessageId || it.clientMessageId == pending.clientMessageId
-                        }
-                    copy(
-                        messages = persistentListOf(reply, pending.userMessage).addingAll(history),
-                        pendingSend = null,
-                    )
-                }
+                val reply =
+                    (currentState as? ConversationDetailUiState.Success)?.pendingSend?.reply
+                        ?: throw DataError.InvalidData()
+                completeSend(pending, reply)
             } catch (error: DataError) {
                 updatePending { copy(phase = null, failure = error.toSendFailure()) }
             }
         }
+    }
+
+    private fun completeSend(
+        pending: PendingMessageUiState,
+        reply: ConversationMessage,
+    ) {
+        updateSuccess {
+            val history =
+                messages.filterNot {
+                    it.id == reply.id || it.replyTo == pending.clientMessageId || it.clientMessageId == pending.clientMessageId
+                }
+            copy(
+                messages = persistentListOf(reply, pending.userMessage).addingAll(history),
+                pendingSend = null,
+            )
+        }
+        onMessageSent()
     }
 
     private fun updatePending(reduce: PendingMessageUiState.() -> PendingMessageUiState) =

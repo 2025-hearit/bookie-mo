@@ -12,4 +12,6 @@ internal sealed interface ConversationDetailIntent {
     data object SendMessage : ConversationDetailIntent
 
     data object RetrySend : ConversationDetailIntent
+
+    data object ClearFailedSend : ConversationDetailIntent
 }

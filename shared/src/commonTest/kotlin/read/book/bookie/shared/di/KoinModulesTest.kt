@@ -34,6 +34,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -53,7 +54,14 @@ class KoinModulesTest {
         val koin = app.koin
         assertIs<ReaderViewModel>(koin.get<ReaderViewModel> { parametersOf("demian") })
         assertIs<ConversationViewModel>(koin.get<ConversationViewModel>())
-        assertIs<ConversationDetailViewModel>(koin.get<ConversationDetailViewModel> { parametersOf("conversation-1") })
+        assertIs<ConversationDetailViewModel>(
+            koin.get<ConversationDetailViewModel> {
+                parametersOf(
+                    "conversation-1",
+                    {},
+                )
+            },
+        )
         assertSame(koin.get<ConversationRepository>(), koin.get<ConversationRepository>())
         assertSame(koin.get<BookRepository>(), koin.get<BookRepository>())
         assertSame(koin.get<ReaderPreferences>(), koin.get<ReaderPreferences>())
@@ -76,9 +84,11 @@ class KoinModulesTest {
                 }
             try {
                 val repository = app.koin.get<ConversationRepository>()
+                val conversations = repository.fetchConversations()
                 assertEquals(
                     listOf("demian", "pride-and-prejudice"),
-                    repository.fetchConversations().map { it.bookId },
+                    conversations.map { it.bookId },
+                    logs.joinToString("\n"),
                 )
                 assertEquals("크로머", repository.fetchConversations(book = "demian").single().name)
                 assertEquals(emptyList(), repository.fetchConversations(book = "unknown"))
@@ -152,15 +162,23 @@ class KoinModulesTest {
                 val id = "mock-retry-1"
                 val text = "재시도 테스트"
                 val before = repository.fetchMessages(conversationId).messages
+                val summaryBefore = repository.fetchConversations(book = "demian").single()
                 assertFailsWith<DataError.Http> {
                     repository.sendMessage(conversationId, id, text).toList()
                 }
                 assertEquals(before, repository.fetchMessages(conversationId).messages)
+                assertEquals(summaryBefore, repository.fetchConversations(book = "demian").single())
 
                 val sent = repository.sendMessage(conversationId, id, text).toList()
                 assertEquals(2, sent.filterIsInstance<ConversationSendEvent.Phase>().size)
+                val summaryAfter = repository.fetchConversations(book = "demian").single()
+                val reply = sent.filterIsInstance<ConversationSendEvent.Reply>().single().message
+                assertEquals(reply.text, summaryAfter.lastMessage?.text)
+                assertEquals(false, summaryAfter.lastMessage?.fromUser)
+                assertNotEquals(summaryBefore.updatedAt, summaryAfter.updatedAt)
                 val replayed = repository.sendMessage(conversationId, id, text).toList()
                 assertEquals(sent.takeLast(2), replayed)
+                assertEquals(summaryAfter, repository.fetchConversations(book = "demian").single())
 
                 val history = repository.fetchMessages(conversationId).messages
                 assertEquals(before.size + 2, history.size)

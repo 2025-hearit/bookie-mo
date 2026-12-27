@@ -1,6 +1,7 @@
 package read.book.bookie.shared.presentation.conversation
 
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import read.book.bookie.shared.domain.common.DataError
 import read.book.bookie.shared.domain.conversation.ConversationRepository
@@ -12,6 +13,8 @@ import read.book.bookie.shared.presentation.conversation.contract.ConversationUi
 internal class ConversationViewModel(
     private val repository: ConversationRepository,
 ) : MviViewModel<ConversationUiState, ConversationIntent, ConversationEffect>(ConversationUiState.Loading) {
+    private var fetchJob: Job? = null
+
     init {
         fetchData()
     }
@@ -31,16 +34,23 @@ internal class ConversationViewModel(
         }
     }
 
-    private fun fetchData() {
-        setState { ConversationUiState.Loading }
-        viewModelScope.launch {
-            val result =
-                try {
-                    ConversationUiState.Success(repository.fetchConversations())
-                } catch (_: DataError) {
-                    ConversationUiState.Error
-                }
-            setState { result }
-        }
+    fun refreshAfterSend() {
+        fetchData(keepCurrentList = true)
+    }
+
+    private fun fetchData(keepCurrentList: Boolean = false) {
+        fetchJob?.cancel()
+        if (!keepCurrentList) setState { ConversationUiState.Loading }
+        fetchJob =
+            viewModelScope.launch {
+                val result =
+                    try {
+                        ConversationUiState.Success(repository.fetchConversations())
+                    } catch (_: DataError) {
+                        if (keepCurrentList) return@launch
+                        ConversationUiState.Error
+                    }
+                setState { result }
+            }
     }
 }
