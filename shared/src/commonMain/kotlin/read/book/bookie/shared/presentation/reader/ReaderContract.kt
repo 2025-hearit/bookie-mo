@@ -71,14 +71,13 @@ internal data class ShareState(
     val text: String,
     val bookTitle: String,
     val author: String?,
-    /** 장 번호. 0 은 프롤로그, null 이면 장을 모른다(책 제목을 보여 준다). 문구는 화면이 만든다. */
+    /** 장 번호. 0 은 프롤로그, null 이면 장을 모른다(작가만 보여 준다). 문구는 화면이 만든다. */
     val chapterNumber: Int?,
     val style: ShareCardStyle = ShareCardStyle.Night,
 )
 
 internal enum class ShareCardStyle {
     Night,
-    Paper,
     Marker,
 }
 

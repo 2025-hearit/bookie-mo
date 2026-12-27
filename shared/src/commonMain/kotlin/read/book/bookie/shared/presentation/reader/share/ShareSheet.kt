@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,11 +15,17 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -32,12 +39,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
@@ -45,31 +63,40 @@ import bookie.shared.generated.resources.reader_share_save_image
 import bookie.shared.generated.resources.reader_share_send
 import bookie.shared.generated.resources.reader_share_style_marker
 import bookie.shared.generated.resources.reader_share_style_night
-import bookie.shared.generated.resources.reader_share_style_paper
 import bookie.shared.generated.resources.reader_share_subtitle
 import bookie.shared.generated.resources.reader_share_title
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.shared.BookieTheme
+import read.book.bookie.shared.presentation.common.BookieTypography
 import read.book.bookie.shared.presentation.common.share.SaveResult
 import read.book.bookie.shared.presentation.common.share.rememberImageShareLauncher
 import read.book.bookie.shared.presentation.common.share.toPngBytes
-import read.book.bookie.shared.presentation.reader.ReaderPalette
 import read.book.bookie.shared.presentation.reader.ShareCardStyle
 import read.book.bookie.shared.presentation.reader.ShareResult
 import read.book.bookie.shared.presentation.reader.ShareState
 import read.book.bookie.shared.presentation.reader.ui.ReaderIcons
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+
+private val SelectedOrange = Color(0xFFF05A28)
+
+/** 카드를 뺀 나머지(제목·스타일·버튼·여백)가 차지하는 높이. 낮은 화면에서 카드를 줄일 때 쓴다. */
+private val SHEET_CHROME_HEIGHT = 400.dp
+private val MIN_CARD_WIDTH = 220.dp
 
 /**
  * 문장 카드 시트: 카드 미리보기, 스타일 고르기, 이미지 저장 / 공유하기.
  *
- * 미리보기를 그대로 PNG 로 떠서 보내므로 보이는 카드와 보내는 카드가 같다.
+ * 미리보기와 같은 카드를 화면 밖에서 [CardExportSize] 로 그려 PNG 로 보낸다.
+ *
+ * @param dark 리더의 테마. 시스템 테마와 다를 수 있다.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ShareSheet(
     share: ShareState,
-    palette: ReaderPalette,
+    dark: Boolean,
+    snackbar: SnackbarHostState,
     onStyle: (ShareCardStyle) -> Unit,
     onResult: (ShareResult) -> Unit,
     onDismiss: () -> Unit,
@@ -77,17 +104,18 @@ internal fun ShareSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val launcher = rememberImageShareLauncher()
     val cardLayer = rememberGraphicsLayer()
+    val storyLayer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val fileName = "bookie-${share.paragraphId}-${share.style.name.lowercase()}.png"
 
-    fun export(action: suspend (ByteArray) -> ShareResult?) {
+    fun export(action: suspend () -> ShareResult?) {
         if (busy) return
         busy = true
         scope.launch {
             val result =
                 try {
-                    action(cardLayer.toImageBitmap().toPngBytes())
+                    action()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -98,67 +126,94 @@ internal fun ShareSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.popupBackground,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+    BookieTheme(dark) {
+        val colors = MaterialTheme.colorScheme
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+            containerColor = colors.surface,
+            contentColor = colors.onBackground,
+            scrimColor = Color.Black.copy(alpha = 0.5f),
+            dragHandle = {
+                Box(Modifier.padding(top = 14.dp, bottom = 15.5.dp).size(36.dp, 4.dp).background(colors.outlineVariant, RoundedCornerShape(2.dp)))
+            },
         ) {
-            Icon(ReaderIcons.Share, null, tint = palette.text, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(Res.string.reader_share_title), color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(Res.string.reader_share_subtitle), color = palette.subText, fontSize = 12.sp)
-            Spacer(Modifier.height(20.dp))
+            BookieTypography {
+                BoxWithConstraints {
+                    val cardWidth = ((maxHeight - SHEET_CHROME_HEIGHT) * (CARD_WIDTH / CARD_HEIGHT)).coerceIn(MIN_CARD_WIDTH, CARD_WIDTH)
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            stringResource(Res.string.reader_share_title),
+                            color = colors.onBackground,
+                            fontSize = 18.sp,
+                            lineHeight = 24.sp,
+                            letterSpacing = (-0.4).sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(Res.string.reader_share_subtitle),
+                            color = colors.onSurfaceVariant,
+                            fontSize = 13.sp,
+                            lineHeight = 20.sp,
+                            letterSpacing = 0.sp,
+                        )
+                        Spacer(Modifier.height(14.5.dp))
 
-            ShareCard(
-                share = share,
-                modifier =
-                    Modifier
-                        .width(248.dp)
-                        .drawWithContent {
-                            cardLayer.record { this@drawWithContent.drawContent() }
-                            drawLayer(cardLayer)
-                        },
-            )
-
-            Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                ShareCardStyle.entries.forEach { style ->
-                    StyleDot(style, selected = style == share.style, palette = palette) { onStyle(style) }
-                }
-            }
-
-            Spacer(Modifier.height(22.dp))
-            Row(Modifier.fillMaxWidth().alpha(if (busy) 0.5f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SheetButton(
-                    label = stringResource(Res.string.reader_share_save_image),
-                    icon = ReaderIcons.Download,
-                    filled = false,
-                    palette = palette,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    export { png ->
-                        when (launcher.saveToPhotos(png, fileName)) {
-                            SaveResult.Saved -> ShareResult.Saved
-                            SaveResult.Unavailable -> ShareResult.SaveUnavailable
-                            SaveResult.Failed -> ShareResult.SaveFailed
+                        Box {
+                            OffscreenRecorder(cardLayer, CardExportSize) {
+                                ShareCard(share, width = with(LocalDensity.current) { CardExportSize.width.toDp() })
+                            }
+                            OffscreenRecorder(storyLayer, StoryExportSize) { ShareStory(share) }
+                            Box(Modifier.shareCardShadow()) {
+                                ShareCard(share, width = cardWidth)
+                            }
                         }
-                    }
-                }
-                SheetButton(
-                    label = stringResource(Res.string.reader_share_send),
-                    icon = ReaderIcons.Share,
-                    filled = true,
-                    palette = palette,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    export { png ->
-                        launcher.share(png, fileName)
-                        null
+
+                        Spacer(Modifier.height(32.dp))
+                        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            ShareCardStyle.entries.forEach { style ->
+                                StyleOption(style, selected = style == share.style) { onStyle(style) }
+                            }
+                        }
+
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.BottomCenter) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 69.dp).alpha(if (busy) 0.5f else 1f),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                SheetButton(
+                                    label = stringResource(Res.string.reader_share_save_image),
+                                    icon = ReaderIcons.SaveImage,
+                                    filled = false,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    export {
+                                        when (launcher.saveToPhotos(cardLayer.toPng(), fileName)) {
+                                            SaveResult.Saved -> ShareResult.Saved
+                                            SaveResult.Unavailable -> ShareResult.SaveUnavailable
+                                            SaveResult.Failed -> ShareResult.SaveFailed
+                                        }
+                                    }
+                                }
+                                SheetButton(
+                                    label = stringResource(Res.string.reader_share_send),
+                                    icon = ReaderIcons.SendImage,
+                                    filled = true,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    export {
+                                        launcher.share(cardLayer.toPng(), storyLayer.toPng(), fileName)
+                                        null
+                                    }
+                                }
+                            }
+                            SnackbarHost(snackbar, Modifier.padding(bottom = 62.dp)) { ShareToast(it.visuals.message, dark) }
+                        }
                     }
                 }
             }
@@ -166,38 +221,55 @@ internal fun ShareSheet(
     }
 }
 
+private suspend fun GraphicsLayer.toPng(): ByteArray = toImageBitmap().toPngBytes()
+
+/** 화면에는 보이지 않게 [size] 픽셀 크기로 그려 [layer] 에만 담는다. */
 @Composable
-private fun StyleDot(
+private fun OffscreenRecorder(
+    layer: GraphicsLayer,
+    size: IntSize,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        Modifier
+            .clearAndSetSemantics {}
+            .layout { measurable, _ ->
+                val placeable = measurable.measure(Constraints.fixed(size.width, size.height))
+                layout(0, 0) { placeable.place(0, 0) }
+            }.drawWithContent { layer.record { this@drawWithContent.drawContent() } },
+    ) { content() }
+}
+
+@Composable
+private fun StyleOption(
     style: ShareCardStyle,
     selected: Boolean,
-    palette: ReaderPalette,
     onClick: () -> Unit,
 ) {
-    val colors = ShareCardColors.of(style)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.clip(RoundedCornerShape(13.dp)).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(
             Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .border(if (selected) 2.dp else 1.dp, if (selected) palette.text else palette.popupBorder, CircleShape)
-                .padding(4.dp)
-                .clip(CircleShape)
-                .background(colors.background)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.size(8.dp).graphicsLayer { rotationZ = 45f }.background(colors.marker ?: colors.accent))
-        }
-        Spacer(Modifier.height(4.dp))
+                .border(2.dp, if (selected) SelectedOrange else Color.Transparent, RoundedCornerShape(13.dp))
+                .padding(5.dp),
+        ) { ShareCardThumbnail(style) }
+        Spacer(Modifier.height(7.dp))
         Text(
             stringResource(
                 when (style) {
                     ShareCardStyle.Night -> Res.string.reader_share_style_night
-                    ShareCardStyle.Paper -> Res.string.reader_share_style_paper
                     ShareCardStyle.Marker -> Res.string.reader_share_style_marker
                 },
             ),
-            color = if (selected) palette.text else palette.subText, fontSize = 10.sp)
+            color = if (selected) colors.onBackground else colors.onSurfaceVariant,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            letterSpacing = 0.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        )
     }
 }
 
@@ -206,24 +278,46 @@ private fun SheetButton(
     label: String,
     icon: ImageVector,
     filled: Boolean,
-    palette: ReaderPalette,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    val content = if (filled) palette.popupBackground else palette.text
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    val content = if (filled) colors.onPrimary else colors.onBackground
     Row(
         modifier
-            .height(48.dp)
+            .height(54.dp)
             .clip(shape)
-            .background(if (filled) palette.text else Color.Transparent)
-            .border(1.dp, palette.text.copy(alpha = if (filled) 1f else 0.3f), shape)
-            .clickable(onClick = onClick),
+            .then(if (filled) Modifier.background(colors.primary) else Modifier.border(1.dp, colors.outlineVariant, shape))
+            .clickable(role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = content, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = content, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Icon(icon, null, tint = content, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = content, fontSize = 15.sp, lineHeight = 18.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Bold)
     }
+}
+
+@Composable
+private fun ShareToast(
+    message: String,
+    dark: Boolean,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Text(
+        message,
+        color = if (dark) Color(0xFF292E36) else Color.White,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp,
+        fontWeight = FontWeight.Bold,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .dropShadow(shape, Shadow(26.dp, color = Color.Black.copy(alpha = 0.35f), offset = DpOffset(0.dp, 10.dp)))
+                .background(if (dark) Color(0xFFFFF6EC) else Color(0xFF292E36), shape)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .padding(horizontal = 18.dp, vertical = 15.dp),
+    )
 }

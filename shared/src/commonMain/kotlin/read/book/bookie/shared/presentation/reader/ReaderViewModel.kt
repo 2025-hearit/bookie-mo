@@ -60,7 +60,7 @@ internal class ReaderViewModel(
                 setState { copy(share = share?.copy(style = intent.style)) }
             }
             ReaderIntent.DismissShare -> setState { copy(share = null) }
-            is ReaderIntent.ReportShareResult -> reportShare(intent.result)
+            is ReaderIntent.ReportShareResult -> sendEffect(ReaderEffect.ShareReported(intent.result))
         }
     }
 
@@ -165,11 +165,6 @@ internal class ReaderViewModel(
                     ),
             )
         }
-    }
-
-    private fun reportShare(result: ShareResult) {
-        if (result == ShareResult.Saved) setState { copy(share = null) }
-        sendEffect(ReaderEffect.ShareReported(result))
     }
 
     private fun List<Annotation>.toggleLike(

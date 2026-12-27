@@ -222,11 +222,11 @@ class ReaderViewModelTest {
     }
 
     @Test
-    fun `저장하면 시트를 닫고 안내한다`() = runTest(dispatcher) {
+    fun `저장하면 시트를 그대로 두고 안내한다`() = runTest(dispatcher) {
         val vm = newViewModel()
         vm.onIntent(ReaderIntent.OpenShare(popup))
         vm.onIntent(ReaderIntent.ReportShareResult(ShareResult.Saved))
-        assertNull(vm.state.value.share)
+        assertNotNull(vm.state.value.share)
         assertEquals(ReaderEffect.ShareReported(ShareResult.Saved), vm.effects.first())
     }
 
