@@ -20,6 +20,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 private val prettyJson = Json { prettyPrint = true }
+private val jsonHeaders =
+    headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
 
 class BookieMockEngine(
     private val log: ((String) -> Unit)? = null,
@@ -28,7 +30,28 @@ class BookieMockEngine(
         MockEngine.create {
             block(this)
             addHandler { request ->
+                if (request.method == HttpMethod.Post) {
+                    when (request.url.encodedPath) {
+                        "/v1/auth/dev" -> {
+                            return@addHandler respond(
+                                content = """{"access_token":"mock-access","refresh_token":"mock-refresh"}""",
+                                headers = jsonHeaders,
+                            )
+                        }
+
+                        "/v1/auth/refresh" -> {
+                            return@addHandler respond(
+                                content = """{"access_token":"mock-refreshed-access","refresh_token":"mock-refreshed-refresh"}""",
+                                headers = jsonHeaders,
+                            )
+                        }
+                    }
+                }
                 if (request.method == HttpMethod.Get && request.url.encodedPath == "/v1/conversations") {
+                    val authorization = request.headers[HttpHeaders.Authorization]
+                    if (authorization != "Bearer mock-access" && authorization != "Bearer mock-refreshed-access") {
+                        return@addHandler respondError(HttpStatusCode.Unauthorized)
+                    }
                     val call = "${request.method.value} ${request.url.encodedPathAndQuery}"
                     log?.invoke("--> $call")
                     val book = request.url.parameters["book"]
@@ -44,11 +67,7 @@ class BookieMockEngine(
                     respond(
                         content = body.toString(),
                         status = status,
-                        headers =
-                            headersOf(
-                                HttpHeaders.ContentType,
-                                ContentType.Application.Json.toString(),
-                            ),
+                        headers = jsonHeaders,
                     )
                 } else {
                     respondError(

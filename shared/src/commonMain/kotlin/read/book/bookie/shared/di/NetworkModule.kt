@@ -16,15 +16,11 @@ internal val PlainClient = named("plain")
 internal val ApiClient = named("api")
 
 /** 통신: 서버 설정, HTTP 클라이언트, API */
-internal fun networkModule(
-    httpClientFactory: HttpClientFactory,
-    authenticateConversations: Boolean,
-) = module {
-    val conversationClient = if (authenticateConversations) ApiClient else PlainClient
-
-    single { ApiConfig.Dev }
-    single(PlainClient) { plainHttpClient(get(), factory = httpClientFactory) }
-    single(ApiClient) { apiHttpClient(get(), get(), factory = httpClientFactory) }
-    single { BookApi(client = get(ApiClient), fileClient = get(PlainClient)) }
-    single { ConversationApi(client = get(conversationClient)) }
-}
+internal fun networkModule(httpClientFactory: HttpClientFactory) =
+    module {
+        single { ApiConfig.Dev }
+        single(PlainClient) { plainHttpClient(get(), factory = httpClientFactory) }
+        single(ApiClient) { apiHttpClient(get(), get(), factory = httpClientFactory) }
+        single { BookApi(client = get(ApiClient), fileClient = get(PlainClient)) }
+        single { ConversationApi(client = get(ApiClient)) }
+    }

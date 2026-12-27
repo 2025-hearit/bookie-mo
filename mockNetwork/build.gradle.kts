@@ -27,6 +27,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(libs.ktor.client.core)
+            api(libs.multiplatformSettings.core)
+            api(libs.multiplatformSettings.test)
             implementation(libs.ktor.client.mock)
             implementation(libs.kotlinx.serialization.json)
         }
