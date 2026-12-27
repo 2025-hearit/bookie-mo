@@ -65,6 +65,7 @@ class ReaderViewModelTest {
     private class FakePreferences : ReaderPreferences {
         var settings = ReaderSettings()
         val positions = mutableMapOf<String, SavedPosition>()
+        val bookmarks = mutableMapOf<String, List<SavedPosition>>()
 
         override fun loadSettings() = settings
 
@@ -79,6 +80,15 @@ class ReaderViewModelTest {
             value: SavedPosition,
         ) {
             positions[bookId] = value
+        }
+
+        override fun loadBookmarks(bookId: String) = bookmarks[bookId].orEmpty()
+
+        override fun saveBookmarks(
+            bookId: String,
+            value: List<SavedPosition>,
+        ) {
+            bookmarks[bookId] = value
         }
     }
 
@@ -259,5 +269,39 @@ class ReaderViewModelTest {
                         ),
                     ),
             )
+    }
+
+    @Test
+    fun `책갈피를 꽂으면 저장하고 같은 화면에서 다시 누르면 뺀다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        // 마지막 페이지: 끝이 없다.
+        val start = vm.book().positionOf("c1-p002")
+        val end: ReadingPosition? = null
+
+        vm.onIntent(ReaderIntent.ToggleBookmark(start, end))
+        assertEquals(listOf(SavedPosition("c1-p002", 0)), vm.state.value.bookmarks)
+        assertEquals(vm.state.value.bookmarks, preferences.bookmarks["tale"])
+
+        vm.onIntent(ReaderIntent.ToggleBookmark(start, end))
+        assertTrue(vm.state.value.bookmarks.isEmpty())
+        assertEquals(emptyList(), preferences.bookmarks["tale"])
+    }
+
+    @Test
+    fun `저장한 책갈피를 불러오고 목록에서 뺄 수 있다`() = runTest(dispatcher) {
+        val mark = SavedPosition("c1-p001", 0)
+        preferences.bookmarks["tale"] = listOf(mark)
+        val vm = newViewModel()
+        assertEquals(listOf(mark), vm.state.value.bookmarks)
+
+        vm.onIntent(ReaderIntent.RemoveBookmark(mark))
+        assertTrue(vm.state.value.bookmarks.isEmpty())
+    }
+
+    @Test
+    fun `책을 열면 진행률을 계산한다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        assertEquals(0, vm.state.value.progress?.percent)
+        assertNull(ReaderUiState().progress)
     }
 }
