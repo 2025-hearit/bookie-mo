@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 문장 카드 공유용. 앱 캐시의 shared/ 폴더만 다른 앱에 보여 준다. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

@@ -40,7 +40,10 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +76,7 @@ import bookie.shared.generated.resources.home_header_glow_light
 import bookie.shared.generated.resources.home_kromer
 import bookie.shared.generated.resources.home_kromer_excerpt
 import bookie.shared.generated.resources.home_kromer_time
+import bookie.shared.generated.resources.home_open_book
 import bookie.shared.generated.resources.home_pride_book
 import bookie.shared.generated.resources.home_recent_elizabeth
 import bookie.shared.generated.resources.home_sinclair
@@ -84,11 +88,11 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import read.book.bookie.shared.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.BookieHeader
 import read.book.bookie.shared.presentation.common.BookieTabBar
 import read.book.bookie.shared.presentation.common.BookieTabPage
-import read.book.bookie.shared.presentation.common.BookieTypography
 import read.book.bookie.shared.presentation.common.artBounds
 import read.book.bookie.shared.presentation.common.artOffset
 
@@ -395,6 +399,7 @@ internal fun FeaturedCharacter(
     darkTheme: Boolean,
     brandFont: FontFamily,
     onConversation: () -> Unit,
+    onOpenBook: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -453,6 +458,7 @@ internal fun FeaturedCharacter(
                             width = 96f,
                             height = 140f,
                         ).rotate(6f),
+                onClick = onOpenBook,
             )
         }
 
@@ -540,8 +546,10 @@ private fun DemianCover(
     brandFont: FontFamily,
     scale: Float,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
 ) {
     val shape = RoundedCornerShape(6.dp * scale)
+    val openBook = stringResource(Res.string.home_open_book)
     Box(
         modifier =
             modifier
@@ -559,7 +567,15 @@ private fun DemianCover(
                         0.55f to CoverGreen,
                         1f to Color(0xFF1B513B),
                     ),
-                ).clearAndSetSemantics {},
+                ).clickable(onClick = onClick)
+                .clearAndSetSemantics {
+                    contentDescription = openBook
+                    role = Role.Button
+                    this.onClick(action = {
+                        onClick()
+                        true
+                    })
+                },
     ) {
         Image(
             painter = painterResource(Res.drawable.home_cover_circle),
@@ -670,6 +686,7 @@ private fun FeaturedCharacterPreview() {
             darkTheme = darkTheme,
             brandFont = brandFont,
             onConversation = {},
+            onOpenBook = {},
             modifier = Modifier.padding(horizontal = 20.dp),
         )
     }

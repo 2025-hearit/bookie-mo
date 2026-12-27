@@ -22,14 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import read.book.bookie.shared.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.BookieHeader
-import read.book.bookie.shared.presentation.common.BookieTypography
 
 @Composable
 internal fun HomeScreen(
     darkTheme: Boolean,
     onConversations: () -> Unit,
+    onOpenBook: () -> Unit,
     onLibrary: () -> Unit,
     onSentences: () -> Unit,
 ) {
@@ -60,6 +61,7 @@ internal fun HomeScreen(
                         darkTheme = darkTheme,
                         brandFont = brandFont,
                         onConversation = onConversations,
+                        onOpenBook = onOpenBook,
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )
                     Spacer(Modifier.height(22.dp))
@@ -77,7 +79,7 @@ internal fun HomeScreen(
 @Composable
 private fun HomeLightPreview() {
     BookieTheme(darkTheme = false) {
-        HomeScreen(darkTheme = false, onConversations = {}, onLibrary = {}, onSentences = {})
+        HomeScreen(darkTheme = false, onConversations = {}, onOpenBook = {}, onLibrary = {}, onSentences = {})
     }
 }
 
@@ -85,6 +87,6 @@ private fun HomeLightPreview() {
 @Composable
 private fun HomeDarkPreview() {
     BookieTheme(darkTheme = true) {
-        HomeScreen(darkTheme = true, onConversations = {}, onLibrary = {}, onSentences = {})
+        HomeScreen(darkTheme = true, onConversations = {}, onOpenBook = {}, onLibrary = {}, onSentences = {})
     }
 }
