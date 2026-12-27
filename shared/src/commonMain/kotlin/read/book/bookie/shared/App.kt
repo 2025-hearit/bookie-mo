@@ -1,13 +1,11 @@
 package read.book.bookie.shared
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,15 +13,18 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.splash_confirm
+import bookie.shared.generated.resources.splash_session_expired
 import bookie.shared.generated.resources.splash_sign_in_notice
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import read.book.bookie.shared.domain.auth.AuthRepository
 import read.book.bookie.shared.presentation.conversation.ConversationRoute
 import read.book.bookie.shared.presentation.home.HomeScreen
 import read.book.bookie.shared.presentation.reader.ReaderRoute
 import read.book.bookie.shared.presentation.library.LibraryScreen
 import read.book.bookie.shared.presentation.sentences.SentencesScreen
-import read.book.bookie.shared.presentation.splash.SplashScreen
+import read.book.bookie.shared.presentation.splash.NoticeDialog
+import read.book.bookie.shared.presentation.splash.SplashRoute
 
 /** 서재 화면이 생기기 전까지 홈의 책 표지로 여는 책 */
 private const val BOOK_ID = "demian"
@@ -72,11 +73,22 @@ private enum class AppScreen {
 @Composable
 fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
     val darkTheme = isSystemInDarkTheme()
-    var screen by rememberSaveable { mutableStateOf(AppScreen.Splash) }
+    val authRepository = koinInject<AuthRepository>()
+    var screen by rememberSaveable {
+        mutableStateOf(if (authRepository.isSignedIn()) AppScreen.Home else AppScreen.Splash)
+    }
     var showSignInNotice by rememberSaveable { mutableStateOf(false) }
+    var showSessionExpired by rememberSaveable { mutableStateOf(false) }
     val screenStateHolder = rememberSaveableStateHolder()
     val openHome: () -> Unit = { screen = AppScreen.Home }
     val openSentences: () -> Unit = { screen = AppScreen.Sentences }
+
+    LaunchedEffect(authRepository) {
+        authRepository.sessionExpired.collect {
+            screen = AppScreen.Splash
+            showSessionExpired = true
+        }
+    }
 
     BookieTheme(darkTheme) {
         systemBackHandler(
@@ -87,9 +99,9 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
         )
         when (screen) {
             AppScreen.Splash -> {
-                SplashScreen(
+                SplashRoute(
                     darkTheme = darkTheme,
-                    onStartConversation = openHome,
+                    onHome = openHome,
                     onSignIn = { showSignInNotice = true },
                 )
             }
@@ -145,15 +157,10 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
         }
 
         if (showSignInNotice) {
-            AlertDialog(
-                onDismissRequest = { showSignInNotice = false },
-                text = { Text(stringResource(Res.string.splash_sign_in_notice)) },
-                confirmButton = {
-                    TextButton(onClick = { showSignInNotice = false }) {
-                        Text(stringResource(Res.string.splash_confirm))
-                    }
-                },
-            )
+            NoticeDialog(stringResource(Res.string.splash_sign_in_notice)) { showSignInNotice = false }
+        }
+        if (showSessionExpired) {
+            NoticeDialog(stringResource(Res.string.splash_session_expired)) { showSessionExpired = false }
         }
     }
 }

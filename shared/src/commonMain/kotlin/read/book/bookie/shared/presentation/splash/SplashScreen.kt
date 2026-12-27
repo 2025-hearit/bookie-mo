@@ -19,16 +19,52 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.splash_error_apple
+import bookie.shared.generated.resources.splash_error_network
+import bookie.shared.generated.resources.splash_error_server
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import read.book.bookie.shared.BookieTheme
+import read.book.bookie.shared.presentation.splash.contract.SignInError
+import read.book.bookie.shared.presentation.splash.contract.SplashEffect
+import read.book.bookie.shared.presentation.splash.contract.SplashIntent
+import read.book.bookie.shared.presentation.splash.contract.SplashUiState
 
 @Composable
-internal fun SplashScreen(
+internal fun SplashRoute(
     darkTheme: Boolean,
-    onStartConversation: () -> Unit,
+    onHome: () -> Unit,
+    onSignIn: () -> Unit,
+) {
+    val viewModel = koinViewModel<SplashViewModel>()
+    val uiState by viewModel.state.collectAsState()
+    val currentOnHome by rememberUpdatedState(onHome)
+
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                SplashEffect.OpenHome -> currentOnHome()
+            }
+        }
+    }
+
+    SplashScreen(darkTheme = darkTheme, uiState = uiState, onIntent = viewModel::onIntent, onSignIn = onSignIn)
+}
+
+@Composable
+private fun SplashScreen(
+    darkTheme: Boolean,
+    uiState: SplashUiState,
+    onIntent: (SplashIntent) -> Unit,
     onSignIn: () -> Unit,
 ) {
     val bodyFont = splashBodyFont()
@@ -66,8 +102,38 @@ internal fun SplashScreen(
                 Spacer(Modifier.height(28.dp))
             }
 
-            SplashActions(scale, darkTheme, bodyFont, onStartConversation, onSignIn)
+            if (uiState.canSignInWithApple) {
+                AppleSplashActions(
+                    scale = scale,
+                    bodyFont = bodyFont,
+                    isSigningIn = uiState.isSigningIn,
+                    onSignInWithApple = { onIntent(SplashIntent.SignInWithApple) },
+                    onBrowse = { onIntent(SplashIntent.ContinueAsGuest) },
+                )
+            } else {
+                SplashActions(
+                    scale = scale,
+                    darkTheme = darkTheme,
+                    bodyFont = bodyFont,
+                    onStartConversation = { onIntent(SplashIntent.ContinueAsGuest) },
+                    onSignIn = onSignIn,
+                )
+            }
         }
+    }
+
+    uiState.error?.let { error ->
+        NoticeDialog(
+            text =
+                stringResource(
+                    when (error) {
+                        SignInError.Network -> Res.string.splash_error_network
+                        SignInError.Server -> Res.string.splash_error_server
+                        SignInError.Apple -> Res.string.splash_error_apple
+                    },
+                ),
+            onDismiss = { onIntent(SplashIntent.DismissError) },
+        )
     }
 }
 
@@ -75,6 +141,6 @@ internal fun SplashScreen(
 @Composable
 private fun SplashScreenPreview() {
     BookieTheme(darkTheme = false) {
-        SplashScreen(darkTheme = false, onStartConversation = {}, onSignIn = {})
+        SplashScreen(darkTheme = false, uiState = SplashUiState(canSignInWithApple = false), onIntent = {}, onSignIn = {})
     }
 }

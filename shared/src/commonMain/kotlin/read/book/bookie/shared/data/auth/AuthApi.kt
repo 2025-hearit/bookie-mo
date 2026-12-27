@@ -17,6 +17,13 @@ internal class AuthApi(private val client: HttpClient) {
                 setBody(DevLoginRequest(name))
             }.body()
 
+    suspend fun appleLogin(request: AppleLoginRequest): TokenResponse =
+        client
+            .post("v1/auth/apple") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }.body()
+
     suspend fun refresh(refreshToken: String): TokenResponse =
         client
             .post("v1/auth/refresh") {
@@ -27,6 +34,15 @@ internal class AuthApi(private val client: HttpClient) {
 
 @Serializable
 internal data class DevLoginRequest(val name: String)
+
+/** @param nonce 원본 nonce. Apple 에는 이 값의 SHA-256 hex 를 보냈다. */
+@Serializable
+internal class AppleLoginRequest(
+    @SerialName("id_token") val idToken: String,
+    val nonce: String,
+    val name: String? = null,
+    @SerialName("authorization_code") val authorizationCode: String? = null,
+)
 
 @Serializable
 internal data class RefreshRequest(

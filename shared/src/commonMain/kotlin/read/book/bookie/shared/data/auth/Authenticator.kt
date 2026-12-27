@@ -2,7 +2,7 @@ package read.book.bookie.shared.data.auth
 
 import read.book.bookie.shared.data.network.ApiConfig
 
-/** 저장된 토큰이 없거나 갱신이 거절됐을 때 새 토큰을 받는 방법. Google·Apple 로그인(#7)은 구현을 하나 더 둔다. */
+/** 로그인하지 않은 사람의 토큰을 받는 방법. 실제 계정은 [DefaultAuthRepository] 로 로그인한다. */
 internal fun interface Authenticator {
     suspend fun signIn(): Tokens
 }

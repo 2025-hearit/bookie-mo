@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.splash_body
 import bookie.shared.generated.resources.splash_brand
+import bookie.shared.generated.resources.splash_browse_as_guest
+import bookie.shared.generated.resources.splash_confirm
 import bookie.shared.generated.resources.splash_cool_glow_dark
 import bookie.shared.generated.resources.splash_cool_glow_light
 import bookie.shared.generated.resources.splash_demian_author
@@ -62,6 +65,7 @@ import bookie.shared.generated.resources.splash_pride_author
 import bookie.shared.generated.resources.splash_pride_ellipse
 import bookie.shared.generated.resources.splash_pride_title
 import bookie.shared.generated.resources.splash_sign_in
+import bookie.shared.generated.resources.splash_signing_in
 import bookie.shared.generated.resources.splash_start_conversation
 import bookie.shared.generated.resources.splash_warm_glow_dark
 import bookie.shared.generated.resources.splash_warm_glow_light
@@ -209,6 +213,52 @@ internal fun SplashActions(
             )
         }
     }
+}
+
+/** 피그마 「02 로그인 안내」 의 버튼. Apple 로그인을 할 수 있는 기기에서 쓴다. */
+@Composable
+internal fun AppleSplashActions(
+    scale: Float,
+    bodyFont: FontFamily,
+    isSigningIn: Boolean,
+    onSignInWithApple: () -> Unit,
+    onBrowse: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp * scale),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AppleSignInButton(
+            enabled = !isSigningIn,
+            onClick = onSignInWithApple,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+        )
+        Spacer(Modifier.height(8.dp * scale))
+        TextButton(onClick = onBrowse, enabled = !isSigningIn, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(
+                text = stringResource(if (isSigningIn) Res.string.splash_signing_in else Res.string.splash_browse_as_guest),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontFamily = bodyFont,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                letterSpacing = 0.sp,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun NoticeDialog(
+    text: String,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.splash_confirm)) }
+        },
+    )
 }
 
 @Composable
