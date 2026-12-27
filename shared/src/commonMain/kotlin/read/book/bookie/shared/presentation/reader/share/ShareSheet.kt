@@ -215,19 +215,6 @@ internal fun ShareSheet(
                                 Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = buttonGap - STYLE_TOUCH_PADDING).alpha(if (busy) 0.5f else 1f),
                                 horizontalArrangement = Arrangement.spacedBy(BUTTON_SPACING),
                             ) {
-                                if (hasInstagram) {
-                                    SheetButton(
-                                        label = stringResource(Res.string.reader_share_instagram_story),
-                                        icon = ReaderIcons.Camera,
-                                        filled = true,
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        export {
-                                            val opened = launcher.shareToInstagramStory(backgroundLayer.toPng(), cardLayer.toPng(), fileName)
-                                            if (opened) null else ShareResult.InstagramFailed
-                                        }
-                                    }
-                                }
                                 SheetButton(
                                     label = stringResource(if (hasInstagram) Res.string.reader_share_save_short else Res.string.reader_share_save_image),
                                     icon = ReaderIcons.SaveImage,
@@ -254,6 +241,19 @@ internal fun ShareSheet(
                                     export {
                                         launcher.share(cardLayer.toPng(), storyLayer.toPng(), fileName)
                                         null
+                                    }
+                                }
+                                if (hasInstagram) {
+                                    SheetButton(
+                                        label = stringResource(Res.string.reader_share_instagram_story),
+                                        icon = ReaderIcons.Camera,
+                                        filled = true,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        export {
+                                            val opened = launcher.shareToInstagramStory(backgroundLayer.toPng(), cardLayer.toPng(), fileName)
+                                            if (opened) null else ShareResult.InstagramFailed
+                                        }
                                     }
                                 }
                             }
