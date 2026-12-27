@@ -36,8 +36,10 @@ class BookieTextStyles internal constructor(
 ) {
     val overline = style(10, FontWeight.Medium, lineHeight = 1.4.em, letterSpacing = 0.12.em)
     val displayLarge = style(34, FontWeight.Medium, lineHeight = 1.3.em, letterSpacing = (-0.02).em)
-    val headingLarge = style(28, FontWeight.Medium, lineHeight = 1.35.em, letterSpacing = (-0.015).em)
-    val headingMedium = style(22, FontWeight.Medium, lineHeight = 1.4.em, letterSpacing = (-0.01).em)
+    val headingLarge =
+        style(28, FontWeight.Medium, lineHeight = 1.35.em, letterSpacing = (-0.015).em)
+    val headingMedium =
+        style(22, FontWeight.Medium, lineHeight = 1.4.em, letterSpacing = (-0.01).em)
     val headingSmall = style(18, FontWeight.Bold, lineHeight = 1.4.em, letterSpacing = (-0.005).em)
     val bodyReader = style(19, FontWeight.Normal, lineHeight = 1.8.em)
     val bodyLarge = style(16, FontWeight.Normal, lineHeight = 1.6.em)
@@ -47,7 +49,8 @@ class BookieTextStyles internal constructor(
     val labelMedium = style(14, FontWeight.Medium, lineHeight = 1.4.em)
     val labelSmall = style(12, FontWeight.Medium, lineHeight = 1.4.em)
     val brandLogo = style(26, FontWeight.Bold, lineHeight = 1.em, letterSpacing = (-0.04).em)
-    val bookCoverTitle = style(14, FontWeight.Bold, lineHeight = 1.1.em, fontFamily = bookCoverFontFamily)
+    val bookCoverTitle =
+        style(14, FontWeight.Bold, lineHeight = 1.1.em, fontFamily = bookCoverFontFamily)
     val bookSpine = style(16, FontWeight.Bold, lineHeight = 1.2.em)
 
     val screenTitle = style(27, FontWeight.ExtraBold)
