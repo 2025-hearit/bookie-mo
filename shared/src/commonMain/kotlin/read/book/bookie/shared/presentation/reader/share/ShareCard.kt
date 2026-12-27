@@ -37,16 +37,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.pretendard_bold
-import bookie.shared.generated.resources.pretendard_medium
-import bookie.shared.generated.resources.pretendard_regular
 import bookie.shared.generated.resources.reader_share_chapter
 import bookie.shared.generated.resources.reader_share_prologue
-import bookie.shared.generated.resources.unbounded_bold
-import read.book.bookie.shared.presentation.reader.ShareCardStyle
-import read.book.bookie.shared.presentation.reader.ShareState
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.generated.resources.pretendard_bold
+import read.book.bookie.designsystem.generated.resources.pretendard_medium
+import read.book.bookie.designsystem.generated.resources.pretendard_regular
+import read.book.bookie.designsystem.generated.resources.unbounded_bold
+import read.book.bookie.shared.presentation.reader.ShareCardStyle
+import read.book.bookie.shared.presentation.reader.ShareState
+import read.book.bookie.designsystem.generated.resources.Res as DesignSystemRes
 
 /** 카드 한 장의 색 */
 internal data class ShareCardColors(
@@ -60,21 +61,25 @@ internal data class ShareCardColors(
     companion object {
         fun of(style: ShareCardStyle) =
             when (style) {
-                ShareCardStyle.Night ->
+                ShareCardStyle.Night -> {
                     ShareCardColors(
                         background = Color(0xFF16181D),
                         text = Color(0xFFEFEBE3),
                         subText = Color(0xFF8A8F98),
                         accent = Color(0xFFE3B34C),
                     )
-                ShareCardStyle.Paper ->
+                }
+
+                ShareCardStyle.Paper -> {
                     ShareCardColors(
                         background = Color(0xFFF1EBDF),
                         text = Color(0xFF1D1C1A),
                         subText = Color(0xFF7D766A),
                         accent = Color(0xFFC4472E),
                     )
-                ShareCardStyle.Marker ->
+                }
+
+                ShareCardStyle.Marker -> {
                     ShareCardColors(
                         background = Color(0xFFFAFAF7),
                         text = Color(0xFF111111),
@@ -82,6 +87,7 @@ internal data class ShareCardColors(
                         accent = Color(0xFF111111),
                         marker = Color(0xFFF5C842).copy(alpha = 0.55f),
                     )
+                }
             }
     }
 }
@@ -97,12 +103,12 @@ internal fun ShareCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = ShareCardColors.of(share.style)
-    val display = FontFamily(Font(Res.font.unbounded_bold, FontWeight.Bold))
+    val display = FontFamily(Font(DesignSystemRes.font.unbounded_bold, FontWeight.Bold))
     val body =
         FontFamily(
-            Font(Res.font.pretendard_regular, FontWeight.Normal),
-            Font(Res.font.pretendard_medium, FontWeight.Medium),
-            Font(Res.font.pretendard_bold, FontWeight.Bold),
+            Font(DesignSystemRes.font.pretendard_regular, FontWeight.Normal),
+            Font(DesignSystemRes.font.pretendard_medium, FontWeight.Medium),
+            Font(DesignSystemRes.font.pretendard_bold, FontWeight.Bold),
         )
 
     Box(
@@ -113,15 +119,30 @@ internal fun ShareCard(
     ) {
         Ribbon(
             color = colors.accent,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 26.dp).size(width = 18.dp, height = 46.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 26.dp)
+                    .size(width = 18.dp, height = 46.dp),
         )
 
         Column(Modifier.padding(start = 26.dp, end = 26.dp, top = 24.dp, bottom = 22.dp)) {
             Text(
                 when (val number = share.chapterNumber) {
-                    null -> share.bookTitle
-                    0 -> stringResource(Res.string.reader_share_prologue)
-                    else -> stringResource(Res.string.reader_share_chapter, number.toString().padStart(2, '0'))
+                    null -> {
+                        share.bookTitle
+                    }
+
+                    0 -> {
+                        stringResource(Res.string.reader_share_prologue)
+                    }
+
+                    else -> {
+                        stringResource(
+                            Res.string.reader_share_chapter,
+                            number.toString().padStart(2, '0'),
+                        )
+                    }
                 }.uppercase(),
                 color = colors.subText,
                 fontFamily = display,
@@ -132,7 +153,13 @@ internal fun ShareCard(
             Spacer(Modifier.height(14.dp))
             // 문장 영역은 남는 높이만 쓴다. 길면 말줄임으로 끝나고 아래 작품 정보는 늘 보인다.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                Text("“", color = colors.accent, fontFamily = display, fontSize = 48.sp, lineHeight = 48.sp)
+                Text(
+                    "“",
+                    color = colors.accent,
+                    fontFamily = display,
+                    fontSize = 48.sp,
+                    lineHeight = 48.sp,
+                )
                 Spacer(Modifier.height(2.dp))
                 Sentence(share.text, colors, body)
             }
@@ -142,14 +169,38 @@ internal fun ShareCard(
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Text("『${share.bookTitle}』", color = colors.text, fontFamily = body, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(
+                        "『${share.bookTitle}』",
+                        color = colors.text,
+                        fontFamily = body,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                    )
                     share.author?.let {
-                        Text(it, color = colors.subText, fontFamily = body, fontWeight = FontWeight.Medium, fontSize = 10.sp)
+                        Text(
+                            it,
+                            color = colors.subText,
+                            fontFamily = body,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 10.sp,
+                        )
                     }
                 }
-                Text("bookie", color = colors.text, fontFamily = display, fontSize = 12.sp, letterSpacing = (-0.02).em)
+                Text(
+                    "bookie",
+                    color = colors.text,
+                    fontFamily = display,
+                    fontSize = 12.sp,
+                    letterSpacing = (-0.02).em,
+                )
                 Spacer(Modifier.width(3.dp))
-                Box(Modifier.padding(bottom = 3.dp).size(4.dp).clip(RoundedCornerShape(1.dp)).background(colors.accent))
+                Box(
+                    Modifier
+                        .padding(bottom = 3.dp)
+                        .size(4.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(colors.accent),
+                )
             }
         }
     }
@@ -186,7 +237,11 @@ private fun Sentence(
                     if (right <= left) continue
                     // 줄의 아래쪽 절반만 칠해 손으로 그은 형광펜처럼 보이게 한다.
                     val markTop = top + (bottom - top) * 0.45f
-                    drawRect(marker, Offset(left - 2.dp.toPx(), markTop), Size(right - left + 4.dp.toPx(), bottom - markTop - 3.dp.toPx()))
+                    drawRect(
+                        marker,
+                        Offset(left - 2.dp.toPx(), markTop),
+                        Size(right - left + 4.dp.toPx(), bottom - markTop - 3.dp.toPx()),
+                    )
                 }
             },
     )
