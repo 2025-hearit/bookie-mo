@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">나만의 작은 서재</string>
+    <string name="library_reading_count">읽는 중 %1$d</string>
+    <string name="library_saved_count">담아둔 책 %1$d</string>
+    <string name="library_finished_count">다 읽음 %1$d</string>
+    <string name="library_pride">오만과 편견</string>
+    <string name="library_pride_author">제인 오스틴</string>
+    <string name="library_metamorphosis">변신</string>
+    <string name="library_metamorphosis_author">프란츠 카프카</string>
+    <string name="library_frankenstein">프랑켄슈타인</string>
+    <string name="library_frankenstein_author">메리 셸리</string>
+    <string name="library_book_title_and_author">%1$s, 작가 %2$s</string>
+    <string name="library_demian_conversations">싱클레어 외 2명</string>
+    <string name="library_pride_conversations">엘리자베스와 대화</string>
+    <string name="library_no_conversation">아직 대화 전</string>
+    <string name="library_search_hint">제목 또는 작가 검색</string>
+    <string name="library_search_close">검색 닫기</string>
+    <string name="library_search_empty">검색 결과가 없어요.</string>
+</resources>
