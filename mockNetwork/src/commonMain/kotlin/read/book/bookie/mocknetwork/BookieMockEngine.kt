@@ -25,6 +25,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 private val prettyJson = Json { prettyPrint = true }
+private val jsonHeaders =
+    headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
 
 class BookieMockEngine(
     private val log: ((String) -> Unit)? = null,
@@ -45,7 +47,33 @@ class BookieMockEngine(
                 block(this)
                 addHandler { request ->
                     val path = request.url.encodedPath
+                    if (request.method == HttpMethod.Post) {
+                        when (request.url.encodedPath) {
+                            "/v1/auth/dev" -> {
+                                return@addHandler respond(
+                                    content = """{"access_token":"mock-access","refresh_token":"mock-refresh"}""",
+                                    headers = jsonHeaders,
+                                )
+                            }
+
+                            "/v1/auth/refresh" -> {
+                                return@addHandler respond(
+                                    content = """{"access_token":"mock-refreshed-access","refresh_token":"mock-refreshed-refresh"}""",
+                                    headers = jsonHeaders,
+                                )
+                            }
+                        }
+                    }
                     val chat = chats[path]
+                    val isConversationRequest =
+                        request.method == HttpMethod.Get && (path == "/v1/conversations" || chat != null) ||
+                            request.method == HttpMethod.Post && chat != null
+                    if (isConversationRequest) {
+                        val authorization = request.headers[HttpHeaders.Authorization]
+                        if (authorization != "Bearer mock-access" && authorization != "Bearer mock-refreshed-access") {
+                            return@addHandler respondError(HttpStatusCode.Unauthorized)
+                        }
+                    }
                     if (request.method == HttpMethod.Post && chat != null) {
                         val send =
                             parseMockSend(request.body.toByteArray().decodeToString())
@@ -66,7 +94,11 @@ class BookieMockEngine(
                                 }.channel
                         return@addHandler respond(
                             stream,
-                            headers = headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString()),
+                            headers =
+                                headersOf(
+                                    HttpHeaders.ContentType,
+                                    ContentType.Text.EventStream.toString(),
+                                ),
                         )
                     }
                     val body =
@@ -77,7 +109,8 @@ class BookieMockEngine(
 
                             path == "/v1/conversations" -> {
                                 val book = request.url.parameters["book"]
-                                val conversations = mockConversations.filter { book == null || it.bookId() == book }
+                                val conversations =
+                                    mockConversations.filter { book == null || it.bookId() == book }
                                 buildJsonObject { put("conversations", JsonArray(conversations)) }
                             }
 
@@ -100,11 +133,7 @@ class BookieMockEngine(
                         respond(
                             content = body.toString(),
                             status = status,
-                            headers =
-                                headersOf(
-                                    HttpHeaders.ContentType,
-                                    ContentType.Application.Json.toString(),
-                                ),
+                            headers = jsonHeaders,
                         )
                     } else {
                         respondError(

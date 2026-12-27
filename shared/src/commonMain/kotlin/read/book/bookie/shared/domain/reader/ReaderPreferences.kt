@@ -1,6 +1,6 @@
 package read.book.bookie.shared.domain.reader
 
-/** 이 기기의 보기 설정과 읽던 위치 */
+/** 이 기기의 보기 설정, 읽던 위치, 책갈피 */
 interface ReaderPreferences {
     fun loadSettings(): ReaderSettings
 
@@ -11,6 +11,14 @@ interface ReaderPreferences {
     fun savePosition(
         bookId: String,
         value: SavedPosition,
+    )
+
+    /** 책갈피. 꽂은 순서대로 둔다. */
+    fun loadBookmarks(bookId: String): List<SavedPosition>
+
+    fun saveBookmarks(
+        bookId: String,
+        value: List<SavedPosition>,
     )
 }
 

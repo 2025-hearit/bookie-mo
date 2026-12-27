@@ -58,9 +58,12 @@ kotlin {
         androidMain.dependencies {
             // 시스템 바 제어와 Android HTTP 엔진
             implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.core.ktx)
             implementation(libs.ktor.client.okhttp)
         }
         commonMain.dependencies {
+            implementation(project(":designsystem"))
+
             // 공용 화면, 리소스, 프리뷰
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

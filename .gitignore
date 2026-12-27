@@ -4,6 +4,7 @@
 /build/
 /androidApp/build/
 /mockNetwork/build/
+/designsystem/build/
 /shared/build/
 xcuserdata
 local.properties

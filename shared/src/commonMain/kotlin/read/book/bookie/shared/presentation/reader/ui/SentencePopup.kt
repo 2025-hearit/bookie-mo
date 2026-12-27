@@ -1,7 +1,6 @@
 package read.book.bookie.shared.presentation.reader.ui
 
 import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.reader_back
 import bookie.shared.generated.resources.reader_characters_empty
 import bookie.shared.generated.resources.reader_characters_failed
 import bookie.shared.generated.resources.reader_characters_loading
@@ -9,11 +8,8 @@ import bookie.shared.generated.resources.reader_close
 import bookie.shared.generated.resources.reader_like
 import bookie.shared.generated.resources.reader_memo
 import bookie.shared.generated.resources.reader_memo_edit
-import bookie.shared.generated.resources.reader_next
-import bookie.shared.generated.resources.reader_previous
+import bookie.shared.generated.resources.reader_share
 import bookie.shared.generated.resources.reader_scene_characters
-import bookie.shared.generated.resources.reader_switch_to_dark
-import bookie.shared.generated.resources.reader_switch_to_light
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,28 +23,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,123 +48,7 @@ import read.book.bookie.shared.domain.book.BookCharacter
 import read.book.bookie.shared.presentation.reader.PopupCharacters
 import kotlin.math.roundToInt
 
-// 리더 상단/하단 바, 문장 팝업, 설정 시트에서 쓰는 작은 컴포넌트들.
-
-@Composable
-internal fun ReaderTopBar(
-    title: String,
-    author: String,
-    palette: ReaderPalette,
-    dark: Boolean,
-    onBack: (() -> Unit)?,
-    onToggleTheme: () -> Unit,
-    onSettings: () -> Unit,
-) {
-    Column(Modifier.statusBarsPadding()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 돌아갈 화면이 없으면(지금은 리더가 첫 화면) 뒤로 버튼을 숨긴다
-            if (onBack != null) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(ReaderIcons.ChevronLeft, stringResource(Res.string.reader_back), tint = palette.text, modifier = Modifier.size(22.dp))
-                }
-            } else {
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, color = palette.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                if (author.isNotBlank()) Text(author, color = palette.subText, fontSize = 10.sp)
-            }
-            // 다크 ↔ 라이트 전환: 바꿀 대상 모드의 아이콘을 보여준다 (다크일 때 해, 라이트일 때 달)
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleTheme),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (dark) ReaderIcons.LightMode else ReaderIcons.DarkMode,
-                    stringResource(if (dark) Res.string.reader_switch_to_light else Res.string.reader_switch_to_dark),
-                    tint = palette.text,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onSettings),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("Aa", color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            }
-        }
-        HorizontalDivider(color = palette.divider, thickness = 1.dp)
-    }
-}
-
-@Composable
-internal fun ReaderBottomBar(
-    palette: ReaderPalette,
-    pageLabel: String,
-    canGoBack: Boolean,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-) {
-    Column(Modifier.navigationBarsPadding()) {
-        HorizontalDivider(color = palette.divider, thickness = 1.dp)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(enabled = canGoBack, onClick = onPrevious)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .alpha(if (canGoBack) 1f else 0.45f),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(ReaderIcons.ChevronLeft, null, tint = palette.subText, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(2.dp))
-                Text(stringResource(Res.string.reader_previous), color = palette.subText, fontSize = 12.sp)
-            }
-            Text(
-                pageLabel,
-                color = palette.text,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClick = onNext)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(Res.string.reader_next), color = palette.text, fontSize = 12.sp)
-                Spacer(Modifier.width(4.dp))
-                Icon(ReaderIcons.ArrowForward, null, tint = palette.text, modifier = Modifier.size(14.dp))
-            }
-        }
-    }
-}
+// 문단을 눌렀을 때 뜨는 문장 팝업.
 
 /** 문단 위(공간이 없으면 아래)에 팝업을 배치한다. 팝업 밖 터치는 아래 리더로 그대로 전달된다. */
 @Composable
@@ -205,6 +80,7 @@ internal fun SentencePopup(
     onCharacter: (BookCharacter) -> Unit,
     onLike: () -> Unit,
     onMemo: () -> Unit,
+    onShare: () -> Unit,
     onClose: () -> Unit,
 ) {
     val hasMemo = !memo.isNullOrBlank()
@@ -285,6 +161,14 @@ internal fun SentencePopup(
                 textColor = palette.text,
                 onClick = onMemo,
             )
+            Spacer(Modifier.width(20.dp))
+            PopupAction(
+                icon = ReaderIcons.Share,
+                label = stringResource(Res.string.reader_share),
+                tint = palette.text,
+                textColor = palette.text,
+                onClick = onShare,
+            )
         }
     }
 }
@@ -347,23 +231,5 @@ private fun PopupAction(
         Icon(icon, null, tint = tint, modifier = Modifier.size(13.dp))
         Spacer(Modifier.width(5.dp))
         Text(label, color = textColor, fontSize = 11.sp)
-    }
-}
-
-@Composable
-internal fun SettingLabel(text: String, palette: ReaderPalette) {
-    Text(text, color = palette.subText, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-}
-
-@Composable
-internal fun ThemeChip(label: String, selected: Boolean, palette: ReaderPalette, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) palette.text else palette.chipBackground)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 8.dp)
-    ) {
-        Text(label, color = if (selected) palette.background else palette.text, fontSize = 13.sp)
     }
 }

@@ -17,6 +17,7 @@ import read.book.bookie.shared.data.auth.Authenticator
 import read.book.bookie.shared.data.auth.DevAuthenticator
 import read.book.bookie.shared.data.auth.SettingsTokenStore
 import read.book.bookie.shared.data.auth.TokenStore
+import read.book.bookie.shared.data.auth.Tokens
 import read.book.bookie.shared.data.network.engineHttpClientFactory
 import read.book.bookie.shared.domain.book.BookRepository
 import read.book.bookie.shared.domain.common.DataError
@@ -47,7 +48,8 @@ class KoinModulesTest {
 
     @Test
     fun `모든 의존성을 만들 수 있다`() {
-        val app = koinApplication { modules(appModules() + module { single<Settings> { MapSettings() } }) }
+        val app =
+            koinApplication { modules(appModules() + module { single<Settings> { MapSettings() } }) }
         val koin = app.koin
         assertIs<ReaderViewModel>(koin.get<ReaderViewModel> { parametersOf("demian") })
         assertIs<ConversationViewModel>(koin.get<ConversationViewModel>())
@@ -61,32 +63,75 @@ class KoinModulesTest {
     }
 
     @Test
-    fun `Mock 대화 목록은 토큰 없이 조회하고 책으로 필터링할 수 있다`() =
+    fun `Mock 로그인 후 대화 목록을 조회하고 토큰은 메모리에만 저장한다`() =
         runTest {
             val logs = mutableListOf<String>()
             val engine = BookieMockEngine { logs.add(it) }
-            val mockModules = appModules(engineHttpClientFactory(engine), authenticateConversations = false)
+            val appSettings = MapSettings()
+            val mockModules =
+                appModules(engineHttpClientFactory(engine), tokenSettings = MapSettings())
             val app =
                 koinApplication {
-                    modules(mockModules + module { single<Settings> { MapSettings() } })
+                    modules(mockModules + module { single<Settings> { appSettings } })
                 }
             try {
                 val repository = app.koin.get<ConversationRepository>()
-                assertEquals(listOf("demian", "pride-and-prejudice"), repository.fetchConversations().map { it.bookId })
+                assertEquals(
+                    listOf("demian", "pride-and-prejudice"),
+                    repository.fetchConversations().map { it.bookId },
+                )
                 assertEquals("크로머", repository.fetchConversations(book = "demian").single().name)
                 assertEquals(emptyList(), repository.fetchConversations(book = "unknown"))
                 val latest = repository.fetchMessages("mock-conversation-1", limit = 1)
                 assertEquals("mock-message-3", latest.messages.single().id)
                 assertEquals(true, latest.hasMore)
-                val older = repository.fetchMessages("mock-conversation-1", before = latest.messages.single().id)
-                assertEquals(listOf("mock-message-2", "mock-message-1"), older.messages.map { it.id })
+                val older =
+                    repository.fetchMessages(
+                        "mock-conversation-1",
+                        before = latest.messages.single().id,
+                    )
+                assertEquals(
+                    listOf("mock-message-2", "mock-message-1"),
+                    older.messages.map { it.id },
+                )
                 assertEquals(false, older.hasMore)
-                assertNull(app.koin.get<TokenStore>().load())
+                assertEquals(
+                    Tokens("mock-access", "mock-refresh"),
+                    app.koin.get<TokenStore>().load(),
+                )
+                assertNull(SettingsTokenStore(appSettings).load())
                 assertContains(logs, "--> GET /v1/conversations?book=demian")
                 assertContains(logs, "<-- 200 OK GET /v1/conversations?book=demian")
-                val response = logs.single { it.startsWith("<-- GET /v1/conversations?book=demian body\n") }
+                val response =
+                    logs.single { it.startsWith("<-- GET /v1/conversations?book=demian body\n") }
                 assertContains(response, "\n    \"conversations\": [\n")
                 assertContains(response, "mock-conversation-1")
+            } finally {
+                app.close()
+            }
+        }
+
+    @Test
+    fun `Mock 대화 요청이 401이면 토큰을 갱신하고 다시 요청한다`() =
+        runTest {
+            val tokenSettings = MapSettings()
+            SettingsTokenStore(tokenSettings).save(Tokens("expired", "mock-refresh"))
+            val app =
+                koinApplication {
+                    modules(appModules(engineHttpClientFactory(BookieMockEngine()), tokenSettings))
+                }
+            try {
+                assertEquals(
+                    2,
+                    app.koin
+                        .get<ConversationRepository>()
+                        .fetchConversations()
+                        .size,
+                )
+                assertEquals(
+                    Tokens("mock-refreshed-access", "mock-refreshed-refresh"),
+                    app.koin.get<TokenStore>().load(),
+                )
             } finally {
                 app.close()
             }
@@ -97,15 +142,19 @@ class KoinModulesTest {
         runTest {
             val logs = mutableListOf<String>()
             val engine = BookieMockEngine { logs.add(it) }
-            val mockModules = appModules(engineHttpClientFactory(engine), authenticateConversations = false)
-            val app = koinApplication { modules(mockModules + module { single<Settings> { MapSettings() } }) }
+            val mockModules =
+                appModules(engineHttpClientFactory(engine), tokenSettings = MapSettings())
+            val app =
+                koinApplication { modules(mockModules + module { single<Settings> { MapSettings() } }) }
             try {
                 val repository = app.koin.get<ConversationRepository>()
                 val conversationId = "mock-conversation-1"
                 val id = "mock-retry-1"
                 val text = "재시도 테스트"
                 val before = repository.fetchMessages(conversationId).messages
-                assertFailsWith<DataError.Http> { repository.sendMessage(conversationId, id, text).toList() }
+                assertFailsWith<DataError.Http> {
+                    repository.sendMessage(conversationId, id, text).toList()
+                }
                 assertEquals(before, repository.fetchMessages(conversationId).messages)
 
                 val sent = repository.sendMessage(conversationId, id, text).toList()
@@ -117,7 +166,10 @@ class KoinModulesTest {
                 assertEquals(before.size + 2, history.size)
                 assertEquals(id, history[0].replyTo)
                 assertEquals(id, history[1].clientMessageId)
-                assertNull(app.koin.get<TokenStore>().load())
+                assertEquals(
+                    Tokens("mock-access", "mock-refresh"),
+                    app.koin.get<TokenStore>().load(),
+                )
 
                 val call = "POST /v1/conversations/$conversationId/messages"
                 val prefix = "<-- $call event: "
@@ -126,10 +178,21 @@ class KoinModulesTest {
                     listOf("200 OK", "phase", "phase", "error") +
                         listOf("200 OK", "phase", "phase", "message", "quota", "done") +
                         listOf("200 OK", "message", "quota", "done"),
-                    responseLogs.map { if (it.startsWith(prefix)) it.removePrefix(prefix).substringBefore('\n') else "200 OK" },
+                    responseLogs.map {
+                        if (it.startsWith(prefix)) {
+                            it
+                                .removePrefix(prefix)
+                                .substringBefore('\n')
+                        } else {
+                            "200 OK"
+                        }
+                    },
                 )
                 assertContains(responseLogs, "${prefix}phase\ndata: {\"phase\":\"thinking\"}")
-                assertContains(responseLogs.first { it.startsWith("${prefix}message\n") }, "\"reply_to\":\"$id\"")
+                assertContains(
+                    responseLogs.first { it.startsWith("${prefix}message\n") },
+                    "\"reply_to\":\"$id\"",
+                )
             } finally {
                 app.close()
             }

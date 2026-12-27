@@ -29,4 +29,5 @@ dependencyResolutionManagement {
 
 include(":androidApp")
 include(":mockNetwork")
+include(":designsystem")
 include(":shared")

@@ -23,7 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import read.book.bookie.shared.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTheme
 
 @Composable
 internal fun SplashScreen(

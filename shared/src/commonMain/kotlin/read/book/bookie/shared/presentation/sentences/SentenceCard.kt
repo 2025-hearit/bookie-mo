@@ -36,14 +36,15 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.pretendard_semi_bold
 import bookie.shared.generated.resources.sentences_author_memo
 import bookie.shared.generated.resources.sentences_pride_conversation
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.generated.resources.pretendard_semi_bold
 import read.book.bookie.shared.presentation.common.artBounds
 import read.book.bookie.shared.presentation.common.artOffset
+import read.book.bookie.designsystem.generated.resources.Res as DesignSystemRes
 
 @Composable
 internal fun SentenceCard(
@@ -109,7 +110,7 @@ internal fun SentenceCard(
                 modifier = Modifier.padding(bottom = 16.dp),
                 color = sentence.book.cover.ink,
                 fontSize = sentence.quoteSize.sp,
-                fontFamily = FontFamily(Font(Res.font.pretendard_semi_bold, FontWeight.SemiBold)),
+                fontFamily = FontFamily(Font(DesignSystemRes.font.pretendard_semi_bold, FontWeight.SemiBold)),
                 fontWeight = FontWeight.SemiBold,
                 lineHeight = (sentence.quoteSize * 1.45f).sp,
                 letterSpacing = (-sentence.quoteSize * 0.02f).sp,

@@ -25,6 +25,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -64,6 +65,7 @@ class ReaderViewModelTest {
     private class FakePreferences : ReaderPreferences {
         var settings = ReaderSettings()
         val positions = mutableMapOf<String, SavedPosition>()
+        val bookmarks = mutableMapOf<String, List<SavedPosition>>()
 
         override fun loadSettings() = settings
 
@@ -78,6 +80,15 @@ class ReaderViewModelTest {
             value: SavedPosition,
         ) {
             positions[bookId] = value
+        }
+
+        override fun loadBookmarks(bookId: String) = bookmarks[bookId].orEmpty()
+
+        override fun saveBookmarks(
+            bookId: String,
+            value: List<SavedPosition>,
+        ) {
+            bookmarks[bookId] = value
         }
     }
 
@@ -197,6 +208,47 @@ class ReaderViewModelTest {
         assertIs<ReaderEffect.CharacterChatUnavailable>(vm.effects.first())
     }
 
+    @Test
+    fun `공유를 누르면 팝업을 닫고 장 번호와 함께 카드 시트를 연다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.OpenPopup(popup))
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        val share = vm.state.value.share
+        assertNull(vm.state.value.popup)
+        assertEquals("하나.", share?.text)
+        assertEquals(1, share?.chapterNumber)
+        assertEquals("이야기", share?.bookTitle)
+    }
+
+    @Test
+    fun `고른 카드 스타일은 다음에 시트를 열 때도 남는다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        vm.onIntent(ReaderIntent.ChangeShareStyle(ShareCardStyle.Marker))
+        vm.onIntent(ReaderIntent.DismissShare)
+        assertNull(vm.state.value.share)
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        assertEquals(ShareCardStyle.Marker, vm.state.value.share?.style)
+    }
+
+    @Test
+    fun `저장하면 시트를 닫고 안내한다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        vm.onIntent(ReaderIntent.ReportShareResult(ShareResult.Saved))
+        assertNull(vm.state.value.share)
+        assertEquals(ReaderEffect.ShareReported(ShareResult.Saved), vm.effects.first())
+    }
+
+    @Test
+    fun `저장에 실패하면 시트를 그대로 두고 안내한다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        vm.onIntent(ReaderIntent.ReportShareResult(ShareResult.SaveFailed))
+        assertNotNull(vm.state.value.share)
+        assertEquals(ReaderEffect.ShareReported(ShareResult.SaveFailed), vm.effects.first())
+    }
+
     private companion object {
         val book =
             Book(
@@ -217,5 +269,39 @@ class ReaderViewModelTest {
                         ),
                     ),
             )
+    }
+
+    @Test
+    fun `책갈피를 꽂으면 저장하고 같은 화면에서 다시 누르면 뺀다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        // 마지막 페이지: 끝이 없다.
+        val start = vm.book().positionOf("c1-p002")
+        val end: ReadingPosition? = null
+
+        vm.onIntent(ReaderIntent.ToggleBookmark(start, end))
+        assertEquals(listOf(SavedPosition("c1-p002", 0)), vm.state.value.bookmarks)
+        assertEquals(vm.state.value.bookmarks, preferences.bookmarks["tale"])
+
+        vm.onIntent(ReaderIntent.ToggleBookmark(start, end))
+        assertTrue(vm.state.value.bookmarks.isEmpty())
+        assertEquals(emptyList(), preferences.bookmarks["tale"])
+    }
+
+    @Test
+    fun `저장한 책갈피를 불러오고 목록에서 뺄 수 있다`() = runTest(dispatcher) {
+        val mark = SavedPosition("c1-p001", 0)
+        preferences.bookmarks["tale"] = listOf(mark)
+        val vm = newViewModel()
+        assertEquals(listOf(mark), vm.state.value.bookmarks)
+
+        vm.onIntent(ReaderIntent.RemoveBookmark(mark))
+        assertTrue(vm.state.value.bookmarks.isEmpty())
+    }
+
+    @Test
+    fun `책을 열면 진행률을 계산한다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        assertEquals(0, vm.state.value.progress?.percent)
+        assertNull(ReaderUiState().progress)
     }
 }

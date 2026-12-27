@@ -2,6 +2,7 @@ package read.book.bookie.shared.presentation.reader
 
 import read.book.bookie.shared.domain.book.BookCharacter
 import read.book.bookie.shared.domain.reader.ReaderSettings
+import read.book.bookie.shared.domain.reader.SavedPosition
 
 /** 리더 화면의 상태 전체 */
 internal data class ReaderUiState(
@@ -9,9 +10,17 @@ internal data class ReaderUiState(
     val settings: ReaderSettings = ReaderSettings(),
     val annotations: List<Annotation> = emptyList(),
     val popup: PopupState? = null,
+    /** 문장 카드 시트. 열려 있지 않으면 null */
+    val share: ShareState? = null,
     /** 마지막 읽은 위치. 설정이 바뀌어 페이지를 다시 나눌 때 여기로 돌아온다. */
     val position: ReadingPosition = ReadingPosition(),
-)
+    /** 이 기기에 저장한 책갈피. 꽂은 순서대로. */
+    val bookmarks: List<SavedPosition> = emptyList(),
+) {
+    /** 책을 아직 못 열었으면 null */
+    val progress: ReadingProgress?
+        get() = (content as? ReaderContent.Ready)?.book?.progressAt(position)
+}
 
 internal sealed interface ReaderContent {
     data object Loading : ReaderContent
@@ -51,10 +60,61 @@ internal sealed interface ReaderIntent {
     data class SaveMemo(val paragraphId: String, val text: String, val memo: String) : ReaderIntent
 
     data class DeleteAnnotation(val id: String) : ReaderIntent
+
+    /**
+     * 지금 화면([start] 부터 [end] 전까지)에 책갈피가 있으면 빼고, 없으면 [start] 에 꽂는다.
+     * [end] 는 다음 페이지의 시작. 마지막 페이지면 null.
+     */
+    data class ToggleBookmark(val start: ReadingPosition, val end: ReadingPosition?) : ReaderIntent
+
+    data class RemoveBookmark(val bookmark: SavedPosition) : ReaderIntent
+
+    /** 팝업의 「공유」: 팝업을 닫고 문장 카드 시트를 연다. */
+    data class OpenShare(val popup: PopupState) : ReaderIntent
+
+    data class ChangeShareStyle(val style: ShareCardStyle) : ReaderIntent
+
+    data object DismissShare : ReaderIntent
+
+    /** 저장·공유를 마쳤다. 결과에 맞는 안내를 띄운다. */
+    data class ReportShareResult(val result: ShareResult) : ReaderIntent
+}
+
+/** 문장 카드에 들어갈 내용 */
+internal data class ShareState(
+    val paragraphId: String,
+    val text: String,
+    val bookTitle: String,
+    val author: String?,
+    /** 장 번호. 0 은 프롤로그, null 이면 장을 모른다(책 제목을 보여 준다). 문구는 화면이 만든다. */
+    val chapterNumber: Int?,
+    val style: ShareCardStyle = ShareCardStyle.Night,
+)
+
+internal enum class ShareCardStyle {
+    Night,
+    Paper,
+    Marker,
+}
+
+internal enum class ShareResult {
+    Saved,
+
+    /** 이 기기에서는 바로 저장할 수 없다 (Android 9 이하). */
+    SaveUnavailable,
+
+    /** 사진 앱에 저장하지 못했다 (권한 거부, 저장 공간 부족 등). */
+    SaveFailed,
+
+    /** 카드 이미지를 만들지 못했다. */
+    Failed,
 }
 
 /** 한 번만 처리할 일 */
 internal sealed interface ReaderEffect {
     /** 인물 대화 화면이 아직 없어서 안내만 한다. */
     data class CharacterChatUnavailable(val name: String) : ReaderEffect
+
+    /** 문장 카드 저장·공유 결과 안내. 문구는 화면이 [result] 에 맞춰 고른다. */
+    data class ShareReported(val result: ShareResult) : ReaderEffect
 }
