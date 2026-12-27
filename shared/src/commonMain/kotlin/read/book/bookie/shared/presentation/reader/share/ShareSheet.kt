@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -89,9 +90,12 @@ private const val SHEET_HEIGHT_RATIO = 826f / 932f
 /** 카드, 버튼 위 여백, 시트 아래 여백을 뺀 나머지(손잡이·제목·스타일·버튼)의 높이 */
 private val SHEET_FIXED_HEIGHT = 291.dp
 private val DRAG_HANDLE_HEIGHT = 33.5.dp
-private val MIN_CARD_HEIGHT = 280.dp
+private val MIN_CARD_HEIGHT = 230.dp
 private val MIN_BUTTON_GAP = 24.dp
 private val MAX_BUTTON_GAP = 69.dp
+
+/** 스타일을 누를 때 눌림 표시가 썸네일과 글자 바깥으로 퍼지는 여백 */
+private val STYLE_TOUCH_PADDING = 10.dp
 
 /**
  * 문장 카드 시트: 카드 미리보기, 스타일 고르기, 이미지 저장 / 공유하기.
@@ -153,7 +157,7 @@ internal fun ShareSheet(
                 // 낮은 화면에서는 버튼 위 여백과 카드를 차례로 줄이고, 그래도 넘치면 시트 안에서 스크롤한다.
                 val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
                 val sheetHeight = windowHeight * SHEET_HEIGHT_RATIO
-                val bottomPadding = maxOf(40.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp)
+                val bottomPadding = maxOf(40.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 28.dp)
                 val flexible = sheetHeight - SHEET_FIXED_HEIGHT - bottomPadding
                 val cardHeight = (flexible - MIN_BUTTON_GAP).coerceIn(MIN_CARD_HEIGHT, CARD_HEIGHT)
                 val buttonGap = (flexible - cardHeight).coerceIn(MIN_BUTTON_GAP, MAX_BUTTON_GAP)
@@ -190,16 +194,16 @@ internal fun ShareSheet(
                             }
                         }
 
-                        Spacer(Modifier.height(32.dp))
-                        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Spacer(Modifier.height(32.dp - STYLE_TOUCH_PADDING))
+                        Row(Modifier.selectableGroup()) {
                             ShareCardStyle.entries.forEach { style ->
                                 StyleOption(share.bookId, style, selected = style == share.style) { onStyle(style) }
                             }
                         }
 
-                        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.BottomCenter) {
+                        Box(Modifier.fillMaxWidth()) {
                             Row(
-                                Modifier.fillMaxWidth().padding(top = buttonGap).alpha(if (busy) 0.5f else 1f),
+                                Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = buttonGap - STYLE_TOUCH_PADDING).alpha(if (busy) 0.5f else 1f),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 SheetButton(
@@ -228,7 +232,14 @@ internal fun ShareSheet(
                                     }
                                 }
                             }
-                            SnackbarHost(snackbar, Modifier.padding(bottom = 62.dp)) { ShareToast(it.visuals.message, dark) }
+                            // 안내가 떠도 버튼이 밀리지 않게 자리를 차지하지 않고 위로 겹친다.
+                            SnackbarHost(
+                                snackbar,
+                                Modifier.matchParentSize().wrapContentHeight(Alignment.Bottom, unbounded = true),
+                            ) {
+                                // SnackbarHost 는 나타나고 사라지는 동안 내용 크기로 자르므로 그림자가 들어갈 여백을 안쪽에 둔다.
+                                ShareToast(it.visuals.message, dark, Modifier.padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 62.dp))
+                            }
                         }
                     }
                 }
@@ -265,7 +276,10 @@ private fun StyleOption(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
-        Modifier.clip(RoundedCornerShape(13.dp)).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(STYLE_TOUCH_PADDING),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -320,6 +334,7 @@ private fun SheetButton(
 private fun ShareToast(
     message: String,
     dark: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Text(
@@ -330,7 +345,7 @@ private fun ShareToast(
         letterSpacing = 0.sp,
         fontWeight = FontWeight.Bold,
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .dropShadow(shape, Shadow(26.dp, color = Color.Black.copy(alpha = 0.35f), offset = DpOffset(0.dp, 10.dp)))
                 .background(if (dark) Color(0xFFFFF6EC) else Color(0xFF292E36), shape)
