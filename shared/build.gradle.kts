@@ -29,7 +29,7 @@ kotlin {
                 .get()
                 .toInt()
         compilerOptions {
-            jvmTarget = JvmTarget.JVM_11
+            jvmTarget = JvmTarget.JVM_17
         }
         androidResources {
             enable = true
@@ -47,6 +47,7 @@ kotlin {
         androidMain.dependencies {
             // 시스템 바 제어와 Android HTTP 엔진
             implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.core.ktx)
             implementation(libs.ktor.client.okhttp)
         }
         commonMain.dependencies {

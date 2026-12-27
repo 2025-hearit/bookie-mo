@@ -13,20 +13,6 @@ val keystoreProperties =
         }
     }
 
-kotlin {
-    compilerOptions {
-        jvmTarget = JvmTarget.JVM_17
-    }
-}
-dependencies {
-    // 공용 화면과 Android Activity 진입점
-    implementation(project(":shared"))
-    implementation(libs.androidx.activity.compose)
-
-    // 디버그 앱에서 Compose 프리뷰 실행
-    debugImplementation(libs.compose.uiTooling)
-}
-
 android {
     namespace = "read.book.bookie"
     compileSdk =
@@ -47,11 +33,13 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
     signingConfigs {
         if (keystoreProperties != null) {
             create("release") {
@@ -62,6 +50,7 @@ android {
             }
         }
     }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
@@ -72,11 +61,28 @@ android {
             )
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
     buildFeatures {
         compose = true
     }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+    }
+}
+
+dependencies {
+    // 공용 화면과 Android Activity 진입점
+    implementation(project(":shared"))
+    implementation(libs.androidx.activity.compose)
+
+    // 디버그 앱에서 Compose 프리뷰 실행
+    debugImplementation(libs.compose.uiTooling)
 }

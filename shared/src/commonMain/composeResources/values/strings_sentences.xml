@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sentences_title">모아 둔 문장</string>
+    <string name="sentences_description">책과 대화에서 모아 둔 문장을 한곳에서 볼 수 있어요.</string>
+    <string name="sentences_count_all">전체 %1$d</string>
+    <string name="sentences_count_liked">좋아요 %1$d</string>
+    <string name="sentences_count_memo">메모 %1$d</string>
+    <string name="sentences_count_conversation">대화 %1$d</string>
+    <string name="sentences_author_memo">%1$s · 메모 %2$d</string>
+    <string name="sentences_pride_conversation">엘리자베스와의 대화</string>
+    <string name="sentences_quote_demian">“새는 알에서 나오려고 투쟁한다. 알은 세계다. 태어나려는 자는 하나의 세계를 깨뜨려야 한다.”</string>
+    <string name="sentences_quote_pride">“첫인상은 늘 틀릴 수 있죠.”</string>
+    <string name="sentences_quote_metamorphosis">“어느 날 아침, 불안한 꿈에서 깨어났다.”</string>
+    <string name="sentences_quote_frankenstein">“나는 혼자였고, 비참했다.”</string>
+</resources>
