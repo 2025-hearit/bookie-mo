@@ -41,7 +41,10 @@ private class AndroidImageShareLauncher(private val context: Context) : ImageSha
         fileName: String,
     ) {
         val (uri, storyUri) =
-            withContext(Dispatchers.IO) { cacheUri(fileName, png) to cacheUri("story-$fileName", storyPng) }
+            withContext(Dispatchers.IO) {
+                deleteOldImages()
+                cacheUri(fileName, png) to cacheUri("story-$fileName", storyPng)
+            }
         val send =
             Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
@@ -63,6 +66,12 @@ private class AndroidImageShareLauncher(private val context: Context) : ImageSha
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         context.startActivity(chooser)
+    }
+
+    /** 받는 앱이 아직 읽고 있을 수 있어서 하루가 지난 이미지만 지운다. */
+    private fun deleteOldImages() {
+        val limit = System.currentTimeMillis() - KEEP_MS
+        File(context.cacheDir, SHARE_DIR).listFiles()?.filter { it.lastModified() < limit }?.forEach { it.delete() }
     }
 
     private fun cacheUri(
@@ -99,6 +108,7 @@ private class AndroidImageShareLauncher(private val context: Context) : ImageSha
 
     private companion object {
         const val SHARE_DIR = "shared"
+        const val KEEP_MS = 24 * 60 * 60 * 1000L
         const val INSTAGRAM = "com.instagram.android"
     }
 }
