@@ -35,10 +35,9 @@ echo "PLAY_WIF_PROVIDER = ${POOL}/providers/bookie-mo"
 백엔드의 `github` 풀은 같이 쓰지 않습니다. 그 풀의 로그 읽기 계정은 브랜치 이름(`refs/heads/main`)에만 묶여 있어,
 앱 저장소를 넣으면 앱 저장소의 `main`에도 열릴 수 있습니다.
 
-## 2. 저장소 변수 넣기
+## 2. 공급자 값
 
-마지막 줄에 나온 값을 bookie-mo 저장소의 Settings → Secrets and variables → Actions → **Variables**에
-`PLAY_WIF_PROVIDER`라는 이름으로 넣습니다. 비밀 값이 아닙니다.
+위 명령이 마지막에 출력하는 공급자 이름은 비밀이 아니라서 `play.yml`에 적어 두었습니다. 프로젝트나 풀을 바꾸면 그 값을 고칩니다.
 
 ## 3. Play Console에서 권한 주기
 
@@ -70,3 +69,8 @@ echo "PLAY_WIF_PROVIDER = ${POOL}/providers/bookie-mo"
 저장소에 쓸 수 있는 사람은 워크플로를 고쳐 secret을 꺼낼 수 있습니다. 키를 소유자 PC에만 두려면 넣지 말고 AAB를 콘솔에서 직접 올립니다.
 
 앱을 아직 정식으로 게시하지 않았으면 `release_status`는 `draft`여야 합니다. 올린 뒤 콘솔에서 출시를 누릅니다.
+
+## 6. 스토어 문구
+
+`store/listings/<언어>.json`을 고쳐 develop에 합친 뒤 `listing`을 돌리면 앱 이름, 짧은 설명, 자세한 설명이 등록됩니다.
+콘솔에서 직접 고친 문구는 덮어씁니다. 콘솔 설문 답변 초안은 [play-console-answers.md](play-console-answers.md)에 있습니다.

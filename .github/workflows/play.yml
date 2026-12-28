@@ -1,6 +1,6 @@
 name: Play
 
-# Google Play 권한 확인과 내부 테스트 트랙 업로드. 손으로만 돌린다. 준비 방법: docs/play-publishing.md
+# Google Play 권한 확인, 내부 테스트 트랙 업로드, 스토어 문구 등록. 손으로만 돌린다. 준비 방법: docs/play-publishing.md
 # 인증은 WIF 로 업로드 전용 계정이 된다 (서비스 계정 키 파일 없음). GCP 쪽 조건이 develop 의 이 파일만 받는다.
 run-name: "Play ${{ inputs.action }}"
 
@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "check: 권한만 확인 / upload: AAB 를 만들어 내부 테스트에 올림"
+        description: "check: 권한만 확인 / upload: AAB 를 만들어 내부 테스트에 올림 / listing: store/listings 문구를 스토어에 등록"
         type: choice
         default: check
-        options: [check, upload]
+        options: [check, upload, listing]
       release_status:
         description: "upload 일 때: draft 는 콘솔에서 출시를 눌러야 함, completed 는 바로 테스터에게 배포"
         type: choice
@@ -67,7 +67,7 @@ jobs:
       - uses: google-github-actions/auth@v3
         id: auth
         with:
-          workload_identity_provider: ${{ vars.PLAY_WIF_PROVIDER }}
+          workload_identity_provider: projects/478136038149/locations/global/workloadIdentityPools/github-mobile/providers/bookie-mo
           service_account: bookie-play-publisher@project-4e645c67-481e-4dc0-a49.iam.gserviceaccount.com
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
@@ -83,5 +83,5 @@ jobs:
             python3 .github/scripts/play_publisher.py upload \
               androidApp/build/outputs/bundle/release/androidApp-release.aab --status "$RELEASE_STATUS"
           else
-            python3 .github/scripts/play_publisher.py check
+            python3 .github/scripts/play_publisher.py "$ACTION"
           fi
