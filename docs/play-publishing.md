@@ -24,7 +24,7 @@ gcloud iam workload-identity-pools providers create-oidc bookie-mo \
   --project="$PROJECT_ID" --location=global --workload-identity-pool=github-mobile \
   --issuer-uri="https://token.actions.githubusercontent.com" \
   --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
-  --attribute-condition="assertion.repository == '${REPO}' && assertion.workflow_ref == '${REPO}/.github/workflows/play.yml@refs/heads/develop'"
+  --attribute-condition="assertion.repository == '${REPO}' && assertion.workflow_ref in ['${REPO}/.github/workflows/play.yml@refs/heads/release-play', '${REPO}/.github/workflows/play.yml@refs/heads/develop']"
 gcloud iam service-accounts add-iam-policy-binding "$SA" --project="$PROJECT_ID" \
   --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/${POOL}/attribute.repository/${REPO}"
@@ -57,7 +57,7 @@ echo "PLAY_WIF_PROVIDER = ${POOL}/providers/bookie-mo"
 ## 4. 첫 AAB와 확인
 
 첫 AAB(versionCode 1)는 키가 있는 PC에서 만들어 콘솔의 내부 테스트에 직접 올립니다.
-그다음 Actions → **Play** → Run workflow에서 `check`를 돌립니다. 권한만 확인하고 스토어는 바꾸지 않습니다.
+그다음 `release-play`에 푸시해 문구를 등록합니다(6번). `play.yml`이 develop에 있으면 Actions → **Play** → Run workflow에서 `check`로 권한만 먼저 확인할 수 있습니다.
 
 ## 5. 업로드
 
@@ -70,7 +70,16 @@ echo "PLAY_WIF_PROVIDER = ${POOL}/providers/bookie-mo"
 
 앱을 아직 정식으로 게시하지 않았으면 `release_status`는 `draft`여야 합니다. 올린 뒤 콘솔에서 출시를 누릅니다.
 
-## 6. 스토어 문구
+## 6. 스토어 문구와 이미지
 
-`store/listings/<언어>.json`을 고쳐 develop에 합친 뒤 `listing`을 돌리면 앱 이름, 짧은 설명, 자세한 설명이 등록됩니다.
-콘솔에서 직접 고친 문구는 덮어씁니다. 콘솔 설문 답변 초안은 [play-console-answers.md](play-console-answers.md)에 있습니다.
+```
+store/play/ko-KR/listing.json   이름(30자), 짧은 설명(80자), 자세한 설명(4000자)
+store/play/ko-KR/icon.png       512x512
+store/play/ko-KR/feature.png    1024x500, 투명 배경 없이
+store/play/ko-KR/phone/*.png    2~8장, 파일 이름 순서대로
+```
+
+`release-play` 브랜치에 푸시하면 이 내용이 스토어에 등록되고, 다시 읽어 저장됐는지 확인합니다.
+콘솔에서 고친 문구는 덮어쓰고, 폴더에 있는 종류의 이미지는 기존 것을 지우고 새로 올립니다. 없는 종류는 그대로 둡니다.
+이미 출시한 앱은 바뀐 내용이 심사로 넘어가거나 바로 반영될 수 있습니다.
+콘솔 설문 답변 초안은 [play-console-answers.md](play-console-answers.md)에 있습니다.

@@ -1,14 +1,17 @@
 name: Play
 
-# Google Play 권한 확인, 내부 테스트 트랙 업로드, 스토어 문구 등록. 손으로만 돌린다. 준비 방법: docs/play-publishing.md
-# 인증은 WIF 로 업로드 전용 계정이 된다 (서비스 계정 키 파일 없음). GCP 쪽 조건이 develop 의 이 파일만 받는다.
-run-name: "Play ${{ inputs.action }}"
+# Google Play 권한 확인, 내부 테스트 트랙 업로드, 스토어 문구·이미지 등록. 준비 방법: docs/play-publishing.md
+# 인증은 WIF 로 업로드 전용 계정이 된다 (서비스 계정 키 파일 없음). GCP 쪽 조건이 release-play 와 develop 의 이 파일만 받는다.
+# release-play 에 푸시하면 listing 이 바로 돈다. 손으로 고르는 실행은 이 파일이 develop 에 있을 때만 된다.
+run-name: "Play ${{ inputs.action || 'listing' }}"
 
 on:
+  push:
+    branches: [release-play]
   workflow_dispatch:
     inputs:
       action:
-        description: "check: 권한만 확인 / upload: AAB 를 만들어 내부 테스트에 올림 / listing: store/listings 문구를 스토어에 등록"
+        description: "check: 권한만 확인 / upload: AAB 를 만들어 내부 테스트에 올림 / listing: store/play 문구와 이미지를 스토어에 등록"
         type: choice
         default: check
         options: [check, upload, listing]
@@ -27,7 +30,7 @@ permissions:
 
 jobs:
   play:
-    if: github.ref == 'refs/heads/develop'
+    if: github.ref == 'refs/heads/release-play' || github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -76,7 +79,7 @@ jobs:
       - name: Play API
         env:
           PLAY_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-          ACTION: ${{ inputs.action }}
+          ACTION: ${{ inputs.action || 'listing' }}
           RELEASE_STATUS: ${{ inputs.release_status }}
         run: |
           if [ "$ACTION" = upload ]; then
