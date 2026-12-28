@@ -2,6 +2,7 @@ package read.book.bookie.shared.data.auth
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -24,6 +25,8 @@ internal class AuthApi(
             .post("v1/auth/google") {
                 contentType(ContentType.Application.Json)
                 setBody(GoogleLoginRequest(idToken))
+                // Android 엔진의 기본 소켓 제한이 전체 요청 제한(30초)보다 먼저 로그인을 끊지 않도록 맞춘다.
+                timeout { socketTimeoutMillis = 30_000 }
             }.body()
 
     suspend fun refreshTokens(refreshToken: String): TokenResponse =
@@ -64,4 +67,6 @@ internal data class TokenResponse(
 )
 
 @Serializable
-internal data class AuthUserResponse(val id: String)
+internal data class AuthUserResponse(
+    val id: String,
+)
