@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -22,8 +23,11 @@ import kotlin.time.TimeSource
 private const val LOG_TAG = "BookieHttp"
 private const val MAX_BODY_BYTES = 8_192L
 private val prettyJson = Json { prettyPrint = true }
+private val redacted = JsonPrimitive("***")
+private val jwtPattern = Regex("\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\b")
+private val emailPattern = Regex("[\\w.%+-]+@[\\w.-]+\\.[A-Za-z]{2,}")
 
-internal fun devHttpClient(
+internal fun debugHttpClient(
     config: ApiConfig,
     configure: HttpClientConfig<*>.() -> Unit,
 ): HttpClient =
@@ -31,7 +35,7 @@ internal fun devHttpClient(
         configure(this)
         engine {
             addInterceptor(
-                DevHttpLoggingInterceptor(config.baseUrl.toHttpUrl()) {
+                DebugHttpLoggingInterceptor(config.baseUrl.toHttpUrl()) {
                     Log.d(
                         LOG_TAG,
                         it,
@@ -41,7 +45,7 @@ internal fun devHttpClient(
         }
     }
 
-internal class DevHttpLoggingInterceptor(
+internal class DebugHttpLoggingInterceptor(
     private val apiUrl: HttpUrl,
     private val log: (String) -> Unit,
 ) : Interceptor {
@@ -51,20 +55,30 @@ internal class DevHttpLoggingInterceptor(
 
         val call = "${request.method} ${request.url.encodedPath}"
         val start = TimeSource.Monotonic.markNow()
-        val logPayload = canLogBody(request.url)
+        val isAuthRequest = request.url.isAuthPath()
+        var authRequestValues = emptyList<String>()
         log("--> $call")
-        if (logPayload) {
-            logBody("--> $call body") {
-                val body = request.body ?: return@logBody null
-                if (!body
-                        .contentType()
-                        .isJson() || body.isDuplex() || body.isOneShot()
-                ) {
-                    return@logBody null
+        logBody(
+            label = "--> $call body",
+            sanitize = { json ->
+                if (isAuthRequest) {
+                    val fields = json as? JsonObject ?: return@logBody null
+                    authRequestValues =
+                        fields.values.mapNotNull { field ->
+                            (field as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content
+                        }
+                    JsonObject(fields.mapValues { redacted })
+                } else {
+                    json.redactSecrets()
                 }
-                if (body.contentLength() !in 1..MAX_BODY_BYTES) return@logBody null
-                Buffer().also(body::writeTo).readUtf8()
+            },
+        ) {
+            val body = request.body ?: return@logBody null
+            if (!body.contentType().isJson() || body.isDuplex() || body.isOneShot()) {
+                return@logBody null
             }
+            if (body.contentLength() !in 1..MAX_BODY_BYTES) return@logBody null
+            Buffer().also(body::writeTo).readUtf8()
         }
 
         val response =
@@ -75,8 +89,23 @@ internal class DevHttpLoggingInterceptor(
                 throw error
             }
         log("<-- ${response.code} $call (${start.elapsedNow().inWholeMilliseconds}ms)")
-        if (logPayload && canLogBody(response.request.url)) {
-            logBody("<-- $call body") {
+        if (isBookieApi(response.request.url)) {
+            val isAuthResponse = isAuthRequest || response.request.url.isAuthPath()
+            val isProblemResponse =
+                response.code in 400..599 && response.body.contentType()?.subtype == "problem+json"
+            logBody(
+                label = "<-- $call body",
+                sanitize = { json ->
+                    if (isAuthResponse) {
+                        json.redactAuthResponse(
+                            isProblemResponse,
+                            authRequestValues,
+                        )
+                    } else {
+                        json.redactSecrets()
+                    }
+                },
+            ) {
                 val body = response.body
                 if (!body
                         .contentType()
@@ -98,16 +127,15 @@ internal class DevHttpLoggingInterceptor(
                 "/v1/",
             )
 
-    private fun canLogBody(url: HttpUrl): Boolean = isBookieApi(url) && url.pathSegments.getOrNull(1) != "auth"
-
     private inline fun logBody(
         label: String,
+        sanitize: (JsonElement) -> JsonElement?,
         read: () -> String?,
     ) {
         val formatted =
             try {
                 val body = read() ?: return
-                val json = prettyJson.parseToJsonElement(body).redactSecrets()
+                val json = sanitize(prettyJson.parseToJsonElement(body)) ?: return
                 prettyJson.encodeToString(JsonElement.serializer(), json)
             } catch (_: IOException) {
                 return
@@ -121,15 +149,50 @@ internal class DevHttpLoggingInterceptor(
 
 private fun MediaType?.isJson(): Boolean = this != null && (subtype == "json" || subtype.endsWith("+json"))
 
+private fun HttpUrl.isAuthPath(): Boolean = pathSegments.getOrNull(1) == "auth"
+
+private fun JsonElement.redactAuthResponse(
+    isProblemResponse: Boolean,
+    requestValues: List<String>,
+): JsonObject? {
+    val fields = this as? JsonObject ?: return null
+    return JsonObject(
+        fields.mapValues { (key, value) ->
+            when {
+                key == "status" || key == "expires_in" -> {
+                    if (value is JsonPrimitive && !value.isString && value.intOrNull != null) value else redacted
+                }
+
+                key == "token_type" && value == JsonPrimitive("Bearer") -> {
+                    value
+                }
+
+                isProblemResponse && key == "detail" && value is JsonPrimitive && value.isString -> {
+                    // 오류 문구에 포함된 요청 값도 로그에 남기기 전에 가린다.
+                    val detail =
+                        requestValues
+                            .sortedByDescending(String::length)
+                            .fold(value.content) { message, field ->
+                                message.replace(field, "***")
+                            }
+                    JsonPrimitive(emailPattern.replace(jwtPattern.replace(detail, "***"), "***"))
+                }
+
+                else -> {
+                    redacted
+                }
+            }
+        },
+    )
+}
+
 private fun JsonElement.redactSecrets(): JsonElement =
     when (this) {
         is JsonObject -> {
             JsonObject(
                 mapValues { (key, value) ->
                     if (key.isSensitiveKey()) {
-                        JsonPrimitive(
-                            "***",
-                        )
+                        redacted
                     } else {
                         value.redactSecrets()
                     }
