@@ -62,6 +62,9 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.androidx.credentials.core)
+            implementation(libs.androidx.credentials.playServices)
+            implementation(libs.google.id)
         }
         commonMain.dependencies {
             implementation(project(":designsystem"))

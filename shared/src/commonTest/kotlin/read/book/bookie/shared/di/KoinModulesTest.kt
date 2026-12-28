@@ -13,17 +13,21 @@ import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import read.book.bookie.mocknetwork.BookieMockEngine
+import read.book.bookie.shared.data.auth.AuthSession
 import read.book.bookie.shared.data.auth.BackendDevelopmentSignIn
 import read.book.bookie.shared.data.auth.DevelopmentSignIn
 import read.book.bookie.shared.data.auth.SettingsTokenStore
 import read.book.bookie.shared.data.auth.TokenStore
 import read.book.bookie.shared.data.auth.Tokens
+import read.book.bookie.shared.data.book.DefaultBookRepository
 import read.book.bookie.shared.data.network.engineHttpClientFactory
+import read.book.bookie.shared.data.reader.SettingsReaderPreferences
 import read.book.bookie.shared.domain.book.BookRepository
 import read.book.bookie.shared.domain.common.DataError
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.conversation.ConversationSendEvent
 import read.book.bookie.shared.domain.reader.ReaderPreferences
+import read.book.bookie.shared.domain.reader.SavedPosition
 import read.book.bookie.shared.presentation.conversation.ConversationDetailViewModel
 import read.book.bookie.shared.presentation.conversation.ConversationViewModel
 import read.book.bookie.shared.presentation.reader.ReaderViewModel
@@ -35,6 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -63,11 +68,31 @@ class KoinModulesTest {
             },
         )
         assertSame(koin.get<ConversationRepository>(), koin.get<ConversationRepository>())
-        assertSame(koin.get<BookRepository>(), koin.get<BookRepository>())
-        assertSame(koin.get<ReaderPreferences>(), koin.get<ReaderPreferences>())
+        assertIs<DefaultBookRepository>(koin.get<BookRepository>())
+        assertIs<SettingsReaderPreferences>(koin.get<ReaderPreferences>())
         assertIs<SettingsTokenStore>(koin.get<TokenStore>())
         assertIs<BackendDevelopmentSignIn>(koin.get<DevelopmentSignIn>())
         app.close()
+    }
+
+    @Test
+    fun `리더 ViewModel은 로그인 계정이 저장한 책갈피만 불러온다`() {
+        val app =
+            koinApplication { modules(appModules() + module { single<Settings> { MapSettings() } }) }
+        try {
+            val koin = app.koin
+            val saved = SavedPosition("c1-p003", 2)
+            koin
+                .get<ReaderPreferences> { parametersOf("first-user") }
+                .saveBookmarks("demian", listOf(saved))
+            val first = koin.get<ReaderViewModel> { parametersOf("demian", "first-user") }
+            val second = koin.get<ReaderViewModel> { parametersOf("demian", "second-user") }
+
+            assertEquals(listOf(saved), first.state.value.bookmarks)
+            assertEquals(emptyList(), second.state.value.bookmarks)
+        } finally {
+            app.close()
+        }
     }
 
     @Test
@@ -116,6 +141,39 @@ class KoinModulesTest {
                     logs.single { it.startsWith("<-- GET /v1/conversations?book=demian body\n") }
                 assertContains(response, "\n    \"conversations\": [\n")
                 assertContains(response, "mock-conversation-1")
+            } finally {
+                app.close()
+            }
+        }
+
+    @Test
+    fun `Android Mock에서 Google 로그인과 로그아웃이 인증 API를 거친다`() =
+        runTest {
+            val engine = engineHttpClientFactory(BookieMockEngine())
+            val tokenStore = SettingsTokenStore(MapSettings())
+            val modules =
+                appModules(engine, allowDevelopmentSignIn = false, tokenStore = tokenStore)
+            val app =
+                koinApplication {
+                    modules(modules + module { single<Settings> { MapSettings() } })
+                }
+            try {
+                val session = app.koin.get<AuthSession>()
+                assertNull(session.loadCredentials())
+                session.signInWithGoogle("mock-google-id-token")
+                assertEquals("mock-google-user", tokenStore.load()?.accountId)
+                assertEquals(
+                    2,
+                    app.koin
+                        .get<ConversationRepository>()
+                        .fetchConversations()
+                        .size,
+                )
+                assertNotNull(session.signOut(this)).join()
+                assertNull(tokenStore.load())
+                assertFailsWith<DataError.Http> {
+                    app.koin.get<ConversationRepository>().fetchConversations()
+                }
             } finally {
                 app.close()
             }

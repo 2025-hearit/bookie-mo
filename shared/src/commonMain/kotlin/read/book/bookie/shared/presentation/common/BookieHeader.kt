@@ -43,6 +43,7 @@ internal fun BookieHeader(
     searchIcon: DrawableResource = if (darkTheme) Res.drawable.home_search_dark else Res.drawable.home_search_light,
     searchLabel: String = stringResource(Res.string.home_search),
     onSearch: (() -> Unit)? = null,
+    trailingAction: @Composable (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val searchAction =
@@ -55,13 +56,23 @@ internal fun BookieHeader(
             Modifier.clickable(role = Role.Button, onClick = onSearch)
         }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 18.dp).heightIn(min = 48.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 18.dp)
+                .heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
-                modifier = Modifier.size(28.dp).background(colors.primary, RoundedCornerShape(8.dp)),
+                modifier =
+                    Modifier
+                        .size(28.dp)
+                        .background(colors.primary, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -82,18 +93,21 @@ internal fun BookieHeader(
                 letterSpacing = (-0.72).sp,
             )
         }
-        Box(
-            modifier =
-                Modifier.size(48.dp).then(searchAction).semantics {
-                    contentDescription = searchLabel
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(searchIcon),
-                contentDescription = null,
-                modifier = Modifier.size(36.dp),
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier =
+                    Modifier.size(48.dp).then(searchAction).semantics {
+                        contentDescription = searchLabel
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(searchIcon),
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
+            trailingAction?.invoke()
         }
     }
 }

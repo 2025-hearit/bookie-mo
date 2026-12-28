@@ -17,8 +17,8 @@ import org.jetbrains.compose.resources.stringResource
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.shared.presentation.conversation.ConversationRoute
 import read.book.bookie.shared.presentation.home.HomeScreen
-import read.book.bookie.shared.presentation.reader.ReaderRoute
 import read.book.bookie.shared.presentation.library.LibraryScreen
+import read.book.bookie.shared.presentation.reader.ReaderRoute
 import read.book.bookie.shared.presentation.sentences.SentencesScreen
 import read.book.bookie.shared.presentation.splash.SplashScreen
 
@@ -35,9 +35,17 @@ private enum class AppScreen {
 }
 
 @Composable
-fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
+fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) =
+    BookieApp(systemBackHandler = systemBackHandler)
+
+@Composable
+internal fun BookieApp(
+    systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
+    onLogout: (() -> Unit)? = null,
+    readerAccountId: String? = null,
+) {
     val darkTheme = isSystemInDarkTheme()
-    var screen by rememberSaveable { mutableStateOf(AppScreen.Splash) }
+    var screen by rememberSaveable { mutableStateOf(if (onLogout == null) AppScreen.Splash else AppScreen.Home) }
     var showSignInNotice by rememberSaveable { mutableStateOf(false) }
     val screenStateHolder = rememberSaveableStateHolder()
     val openHome: () -> Unit = { screen = AppScreen.Home }
@@ -67,6 +75,7 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
                         onOpenBook = { screen = AppScreen.Reader },
                         onLibrary = { screen = AppScreen.Library },
                         onSentences = openSentences,
+                        onLogout = onLogout,
                     )
                 }
             }
@@ -102,11 +111,13 @@ fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) ->
                 }
             }
 
-            AppScreen.Reader ->
+            AppScreen.Reader -> {
                 ReaderRoute(
                     bookId = BOOK_ID,
                     onBack = openHome,
+                    accountId = readerAccountId,
                 )
+            }
         }
 
         if (showSignInNotice) {

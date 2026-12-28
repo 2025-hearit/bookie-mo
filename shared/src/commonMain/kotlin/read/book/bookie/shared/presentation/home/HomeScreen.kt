@@ -16,12 +16,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.auth_logout
+import org.jetbrains.compose.resources.stringResource
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.BookieHeader
@@ -33,12 +38,16 @@ internal fun HomeScreen(
     onOpenBook: () -> Unit,
     onLibrary: () -> Unit,
     onSentences: () -> Unit,
+    onLogout: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
 
     BookieTypography { brandFont ->
-        Box(Modifier.fillMaxSize().background(colors.background).clipToBounds(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.fillMaxSize().background(colors.background).clipToBounds(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             HomeHeaderGlow(darkTheme)
             Column(
                 modifier = Modifier.fillMaxSize().safeDrawingPadding(),
@@ -53,7 +62,15 @@ internal fun HomeScreen(
                             .verticalScroll(rememberScrollState())
                             .padding(top = (48.dp - topInset).coerceAtLeast(4.dp), bottom = 24.dp),
                 ) {
-                    BookieHeader(darkTheme, brandFont)
+                    BookieHeader(
+                        darkTheme,
+                        brandFont,
+                        trailingAction = {
+                            if (onLogout != null) {
+                                TextButton(onClick = onLogout) { Text(stringResource(Res.string.auth_logout)) }
+                            }
+                        },
+                    )
                     Spacer(Modifier.height(20.dp))
                     HomeGreeting()
                     Spacer(Modifier.height(20.dp))
@@ -79,7 +96,13 @@ internal fun HomeScreen(
 @Composable
 private fun HomeLightPreview() {
     BookieTheme(darkTheme = false) {
-        HomeScreen(darkTheme = false, onConversations = {}, onOpenBook = {}, onLibrary = {}, onSentences = {})
+        HomeScreen(
+            darkTheme = false,
+            onConversations = {},
+            onOpenBook = {},
+            onLibrary = {},
+            onSentences = {},
+        )
     }
 }
 
@@ -87,6 +110,12 @@ private fun HomeLightPreview() {
 @Composable
 private fun HomeDarkPreview() {
     BookieTheme(darkTheme = true) {
-        HomeScreen(darkTheme = true, onConversations = {}, onOpenBook = {}, onLibrary = {}, onSentences = {})
+        HomeScreen(
+            darkTheme = true,
+            onConversations = {},
+            onOpenBook = {},
+            onLibrary = {},
+            onSentences = {},
+        )
     }
 }

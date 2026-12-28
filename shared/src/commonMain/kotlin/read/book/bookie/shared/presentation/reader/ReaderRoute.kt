@@ -35,8 +35,9 @@ import org.koin.core.parameter.parametersOf
 internal fun ReaderRoute(
     bookId: String,
     onBack: () -> Unit,
+    accountId: String? = null,
 ) {
-    val vm = koinViewModel<ReaderViewModel>(key = bookId) { parametersOf(bookId) }
+    val vm = koinViewModel<ReaderViewModel>(key = bookId) { parametersOf(bookId, accountId) }
     val state by vm.state.collectAsState()
     val onIntent = remember(vm) { vm::onIntent }
     // 위치는 페이지를 넘길 때마다 바뀌므로 화면이 다시 그려지지 않게 필요할 때 꺼내 읽는다.

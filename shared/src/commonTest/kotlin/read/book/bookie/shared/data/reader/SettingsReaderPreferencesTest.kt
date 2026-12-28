@@ -4,6 +4,7 @@ import read.book.bookie.shared.domain.reader.SavedPosition
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SettingsReaderPreferencesTest {
@@ -17,6 +18,32 @@ class SettingsReaderPreferencesTest {
 
         assertEquals(marks, preferences.loadBookmarks("demian"))
         assertTrue(preferences.loadBookmarks("other").isEmpty())
+    }
+
+    @Test
+    fun `같은 책의 읽기 위치와 책갈피를 계정별로 저장한다`() {
+        val legacyPosition = SavedPosition("c1-p001", 0)
+        preferences.savePosition("demian", legacyPosition)
+        preferences.saveBookmarks("demian", listOf(legacyPosition))
+
+        val firstAccount = SettingsReaderPreferences(settings, accountId = "first-user")
+        val secondAccount = SettingsReaderPreferences(settings, accountId = "second-user")
+        assertNull(firstAccount.loadPosition("demian"))
+        assertTrue(firstAccount.loadBookmarks("demian").isEmpty())
+
+        val firstPosition = SavedPosition("c1-p002", 8)
+        val secondPosition = SavedPosition("c2-p010", 4)
+        firstAccount.savePosition("demian", firstPosition)
+        firstAccount.saveBookmarks("demian", listOf(firstPosition))
+        secondAccount.savePosition("demian", secondPosition)
+        secondAccount.saveBookmarks("demian", listOf(secondPosition))
+
+        val firstAccountAgain = SettingsReaderPreferences(settings, accountId = "first-user")
+        assertEquals(firstPosition, firstAccountAgain.loadPosition("demian"))
+        assertEquals(listOf(firstPosition), firstAccountAgain.loadBookmarks("demian"))
+        assertEquals(secondPosition, secondAccount.loadPosition("demian"))
+        assertEquals(listOf(secondPosition), secondAccount.loadBookmarks("demian"))
+        assertEquals(legacyPosition, preferences.loadPosition("demian"))
     }
 
     @Test
