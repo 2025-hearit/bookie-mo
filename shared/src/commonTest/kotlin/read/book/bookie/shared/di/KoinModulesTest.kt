@@ -13,8 +13,8 @@ import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import read.book.bookie.mocknetwork.BookieMockEngine
-import read.book.bookie.shared.data.auth.Authenticator
-import read.book.bookie.shared.data.auth.DevAuthenticator
+import read.book.bookie.shared.data.auth.BackendDevelopmentSignIn
+import read.book.bookie.shared.data.auth.DevelopmentSignIn
 import read.book.bookie.shared.data.auth.SettingsTokenStore
 import read.book.bookie.shared.data.auth.TokenStore
 import read.book.bookie.shared.data.auth.Tokens
@@ -66,7 +66,7 @@ class KoinModulesTest {
         assertSame(koin.get<BookRepository>(), koin.get<BookRepository>())
         assertSame(koin.get<ReaderPreferences>(), koin.get<ReaderPreferences>())
         assertIs<SettingsTokenStore>(koin.get<TokenStore>())
-        assertIs<DevAuthenticator>(koin.get<Authenticator>())
+        assertIs<BackendDevelopmentSignIn>(koin.get<DevelopmentSignIn>())
         app.close()
     }
 

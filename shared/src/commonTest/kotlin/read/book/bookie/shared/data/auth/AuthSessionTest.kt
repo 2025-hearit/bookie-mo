@@ -1,0 +1,190 @@
+package read.book.bookie.shared.data.auth
+
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.respondError
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.request.get
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
+import read.book.bookie.shared.data.network.ApiConfig
+import read.book.bookie.shared.data.network.apiHttpClient
+import read.book.bookie.shared.data.network.plainHttpClient
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+
+class AuthSessionTest {
+    private val config = ApiConfig("https://bookie.test/", "test")
+    private val store = SettingsTokenStore(MapSettings())
+    private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
+
+    @Test
+    fun `Google 로그인 토큰으로 요청하고 갱신된 토큰으로 로그아웃한다`() =
+        runTest {
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/v1/auth/google" -> {
+                            assertEquals(
+                                """{"id_token":"google-token"}""",
+                                request.body.toByteArray().decodeToString(),
+                            )
+                            respond(tokens("initial"), headers = jsonHeaders)
+                        }
+
+                        "/v1/auth/refresh" -> {
+                            assertEquals(
+                                """{"refresh_token":"initial-refresh"}""",
+                                request.body.toByteArray().decodeToString(),
+                            )
+                            respond(tokens("rotated"), headers = jsonHeaders)
+                        }
+
+                        "/v1/auth/logout" -> {
+                            assertEquals(
+                                """{"refresh_token":"rotated-refresh"}""",
+                                request.body.toByteArray().decodeToString(),
+                            )
+                            assertNull(request.headers[HttpHeaders.Authorization])
+                            respond("")
+                        }
+
+                        "/v1/me" -> {
+                            when (request.headers[HttpHeaders.Authorization]) {
+                                "Bearer rotated-access" -> respond("")
+                                else -> respondError(HttpStatusCode.Unauthorized)
+                            }
+                        }
+
+                        else -> {
+                            error("Unexpected path ${request.url.encodedPath}")
+                        }
+                    }
+                }
+            plainHttpClient(config, engine).use { plain ->
+                val session = AuthSession(AuthApi(plain), null, store)
+                apiHttpClient(config, session, engine).use { api ->
+                    assertNull(session.loadCredentials())
+                    session.signInWithGoogle("google-token")
+                    val signedInSession = assertIs<AuthStatus.SignedIn>(session.status.value)
+                    assertEquals("bookie-user", signedInSession.accountId)
+                    assertEquals(HttpStatusCode.OK, api.get("v1/me").status)
+                    assertSame(signedInSession, session.status.value)
+                    assertEquals(Tokens("rotated-access", "rotated-refresh", "bookie-user"), store.load())
+                    val restored = AuthSession(AuthApi(plain), null, store)
+                    assertEquals("bookie-user", restored.loadCredentials()?.signedInSession?.accountId)
+
+                    val revocation = assertNotNull(session.signOut(this))
+                    assertNull(store.load())
+                    assertEquals(AuthStatus.SignedOut, session.status.value)
+                    revocation.join()
+                    assertFailsWith<ClientRequestException> { api.get("v1/me") }
+                    val meHeaders =
+                        engine.requestHistory
+                            .filter { it.url.encodedPath == "/v1/me" }
+                            .map { it.headers[HttpHeaders.Authorization] }
+                    assertEquals(
+                        listOf("Bearer initial-access", "Bearer rotated-access", null),
+                        meHeaders,
+                    )
+                }
+            }
+        }
+
+    @Test
+    fun `서버에 연결할 수 없어도 로컬 세션을 먼저 지우고 앱을 다시 열면 복원하지 않는다`() =
+        runTest {
+            store.save(Tokens("old-access", "old-refresh", "old-user"))
+            val revoking = CompletableDeferred<Unit>()
+            val disconnect = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine { request ->
+                    assertEquals("/v1/auth/logout", request.url.encodedPath)
+                    revoking.complete(Unit)
+                    disconnect.await()
+                    throw IOException("offline")
+                }
+            plainHttpClient(config, engine).use { plain ->
+                val session = AuthSession(AuthApi(plain), null, store)
+                assertNotNull(session.loadCredentials())
+
+                val revocation = assertNotNull(session.signOut(this))
+                revoking.await()
+                assertEquals(AuthStatus.SignedOut, session.status.value)
+                assertNull(store.load())
+                assertNull(AuthSession(AuthApi(plain), null, store).loadCredentials())
+
+                disconnect.complete(Unit)
+                revocation.join()
+                assertFalse(revocation.isCancelled)
+                assertEquals(AuthStatus.SignedOut, session.status.value)
+            }
+        }
+
+    @Test
+    fun `같은 로그인에서 동시 갱신 요청이 발생하면 토큰을 한 번만 교체한다`() =
+        runTest {
+            val refreshing = CompletableDeferred<Unit>()
+            val completeRefresh = CompletableDeferred<Unit>()
+            store.save(Tokens("old-access", "old-refresh"))
+            val engine =
+                MockEngine {
+                    refreshing.complete(Unit)
+                    completeRefresh.await()
+                    respond(tokens("new"), headers = jsonHeaders)
+                }
+            plainHttpClient(config, engine).use { plain ->
+                val session = AuthSession(AuthApi(plain), null, store)
+                val expired = assertNotNull(session.loadCredentials())
+                val first = async { session.refreshCredentials(expired) }
+                refreshing.await()
+                val second = async { session.refreshCredentials(expired) }
+                completeRefresh.complete(Unit)
+
+                assertSame(first.await(), second.await())
+                assertEquals(1, engine.requestHistory.size)
+                assertEquals(Tokens("new-access", "new-refresh"), store.load())
+            }
+        }
+
+    @Test
+    fun `갱신이 거절되면 세션을 비우고 이전 요청으로 새 계정을 갱신하지 않는다`() =
+        runTest {
+            store.save(Tokens("expired-access", "expired-refresh", "old-user"))
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/v1/auth/refresh" -> respondError(HttpStatusCode.Unauthorized)
+                        "/v1/auth/google" -> respond(tokens("next-login"), headers = jsonHeaders)
+                        else -> error("Unexpected path ${request.url.encodedPath}")
+                    }
+                }
+            plainHttpClient(config, engine).use { plain ->
+                val session = AuthSession(AuthApi(plain), null, store)
+                val expired = assertNotNull(session.loadCredentials())
+                assertNull(session.refreshCredentials(expired))
+                assertEquals(AuthStatus.SignedOut, session.status.value)
+                assertNull(store.load())
+                session.signInWithGoogle("new-google-token")
+                assertNull(session.refreshCredentials(expired))
+                assertEquals(2, engine.requestHistory.size)
+                assertEquals(Tokens("next-login-access", "next-login-refresh", "bookie-user"), store.load())
+            }
+        }
+
+    private fun tokens(prefix: String) =
+        """{"access_token":"$prefix-access","refresh_token":"$prefix-refresh","user":{"id":"bookie-user"}}"""
+}

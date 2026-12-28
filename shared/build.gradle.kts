@@ -82,7 +82,6 @@ kotlin {
 
             // HTTP 클라이언트와 JSON 직렬화
             implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.auth)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
             implementation(libs.kotlinx.serialization.json)

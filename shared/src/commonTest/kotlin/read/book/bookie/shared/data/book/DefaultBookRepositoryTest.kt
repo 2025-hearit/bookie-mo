@@ -21,7 +21,7 @@ import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import read.book.bookie.shared.data.auth.AuthApi
 import read.book.bookie.shared.data.auth.AuthSession
-import read.book.bookie.shared.data.auth.DevAuthenticator
+import read.book.bookie.shared.data.auth.BackendDevelopmentSignIn
 import read.book.bookie.shared.data.auth.SettingsTokenStore
 import read.book.bookie.shared.data.network.ApiConfig
 import read.book.bookie.shared.data.network.apiHttpClient
@@ -154,7 +154,7 @@ class DefaultBookRepositoryTest {
         val session =
             AuthSession(
                 authApi,
-                DevAuthenticator(authApi, config),
+                BackendDevelopmentSignIn(authApi, config),
                 SettingsTokenStore(settings),
             )
         return DefaultBookRepository(
