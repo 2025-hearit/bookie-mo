@@ -1,32 +1,30 @@
 package read.book.bookie.shared
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.splash_confirm
-import bookie.shared.generated.resources.splash_sign_in_notice
-import org.jetbrains.compose.resources.stringResource
+import bookie.shared.generated.resources.auth_apple_unavailable
+import bookie.shared.generated.resources.auth_google_unavailable
+import org.jetbrains.compose.resources.StringResource
 import read.book.bookie.designsystem.foundation.BookieTheme
+import read.book.bookie.shared.presentation.auth.LoginScreen
 import read.book.bookie.shared.presentation.conversation.ConversationRoute
 import read.book.bookie.shared.presentation.home.HomeScreen
 import read.book.bookie.shared.presentation.library.LibraryScreen
 import read.book.bookie.shared.presentation.reader.ReaderRoute
 import read.book.bookie.shared.presentation.sentences.SentencesScreen
-import read.book.bookie.shared.presentation.splash.SplashScreen
 
 /** 서재 화면이 생기기 전까지 홈의 책 표지로 여는 책 */
 private const val BOOK_ID = "demian"
 
 private enum class AppScreen {
-    Splash,
+    Login,
     Home,
     Conversations,
     Reader,
@@ -36,20 +34,24 @@ private enum class AppScreen {
 
 @Composable
 fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) =
-    BookieApp(systemBackHandler = systemBackHandler)
+    BookieApp(systemBackHandler = systemBackHandler, startAtLogin = true)
 
 @Composable
 internal fun BookieApp(
     systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
     onLogout: (() -> Unit)? = null,
     readerAccountId: String? = null,
+    onSignInRequired: (() -> Unit)? = null,
+    startAtLogin: Boolean = false,
 ) {
     val darkTheme = isSystemInDarkTheme()
-    var screen by rememberSaveable { mutableStateOf(if (onLogout == null) AppScreen.Splash else AppScreen.Home) }
-    var showSignInNotice by rememberSaveable { mutableStateOf(false) }
+    var screen by rememberSaveable { mutableStateOf(if (startAtLogin) AppScreen.Login else AppScreen.Home) }
+    var loginNotice by remember { mutableStateOf<StringResource?>(null) }
     val screenStateHolder = rememberSaveableStateHolder()
     val openHome: () -> Unit = { screen = AppScreen.Home }
     val openSentences: () -> Unit = { screen = AppScreen.Sentences }
+    val openConversations: () -> Unit = onSignInRequired ?: { screen = AppScreen.Conversations }
+    val openReader: () -> Unit = onSignInRequired ?: { screen = AppScreen.Reader }
 
     BookieTheme(darkTheme) {
         systemBackHandler(
@@ -59,11 +61,13 @@ internal fun BookieApp(
             openHome,
         )
         when (screen) {
-            AppScreen.Splash -> {
-                SplashScreen(
+            AppScreen.Login -> {
+                LoginScreen(
                     darkTheme = darkTheme,
-                    onStartConversation = openHome,
-                    onSignIn = { showSignInNotice = true },
+                    onAppleSignIn = { loginNotice = Res.string.auth_apple_unavailable },
+                    onGoogleSignIn = { loginNotice = Res.string.auth_google_unavailable },
+                    onContinueAsGuest = openHome,
+                    error = loginNotice,
                 )
             }
 
@@ -71,11 +75,12 @@ internal fun BookieApp(
                 screenStateHolder.SaveableStateProvider(AppScreen.Home.name) {
                     HomeScreen(
                         darkTheme = darkTheme,
-                        onConversations = { screen = AppScreen.Conversations },
-                        onOpenBook = { screen = AppScreen.Reader },
+                        onConversations = openConversations,
+                        onOpenBook = openReader,
                         onLibrary = { screen = AppScreen.Library },
                         onSentences = openSentences,
                         onLogout = onLogout,
+                        onSignIn = onSignInRequired,
                     )
                 }
             }
@@ -94,7 +99,7 @@ internal fun BookieApp(
                     LibraryScreen(
                         darkTheme = darkTheme,
                         onHome = openHome,
-                        onConversations = { screen = AppScreen.Conversations },
+                        onConversations = openConversations,
                         onSentences = openSentences,
                     )
                 }
@@ -105,7 +110,7 @@ internal fun BookieApp(
                     SentencesScreen(
                         darkTheme = darkTheme,
                         onHome = openHome,
-                        onConversations = { screen = AppScreen.Conversations },
+                        onConversations = openConversations,
                         onLibrary = { screen = AppScreen.Library },
                     )
                 }
@@ -118,18 +123,6 @@ internal fun BookieApp(
                     accountId = readerAccountId,
                 )
             }
-        }
-
-        if (showSignInNotice) {
-            AlertDialog(
-                onDismissRequest = { showSignInNotice = false },
-                text = { Text(stringResource(Res.string.splash_sign_in_notice)) },
-                confirmButton = {
-                    TextButton(onClick = { showSignInNotice = false }) {
-                        Text(stringResource(Res.string.splash_confirm))
-                    }
-                },
-            )
         }
     }
 }

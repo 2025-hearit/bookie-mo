@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.Bookie" parent="Theme.Bookie.Base">
+        <item name="android:windowBackground">@color/bookie_launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/bookie_launch_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/bookie_launch_icon</item>
+    </style>
+</resources>

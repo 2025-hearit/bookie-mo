@@ -14,7 +14,10 @@ import platform.UIKit.statusBarStyle
  */
 @Suppress("DEPRECATION")
 @Composable
-actual fun SystemBarsAppearance(dark: Boolean) {
+actual fun SystemBarsAppearance(
+    dark: Boolean,
+    navigationBarDark: Boolean,
+) {
     DisposableEffect(dark) {
         val app = UIApplication.sharedApplication
         val previous = app.statusBarStyle

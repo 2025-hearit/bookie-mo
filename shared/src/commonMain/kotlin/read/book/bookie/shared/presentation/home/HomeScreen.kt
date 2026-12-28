@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.auth_logout
+import bookie.shared.generated.resources.auth_sign_in
 import org.jetbrains.compose.resources.stringResource
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.designsystem.foundation.BookieTypography
@@ -39,6 +40,7 @@ internal fun HomeScreen(
     onLibrary: () -> Unit,
     onSentences: () -> Unit,
     onLogout: (() -> Unit)? = null,
+    onSignIn: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
@@ -68,6 +70,8 @@ internal fun HomeScreen(
                         trailingAction = {
                             if (onLogout != null) {
                                 TextButton(onClick = onLogout) { Text(stringResource(Res.string.auth_logout)) }
+                            } else if (onSignIn != null) {
+                                TextButton(onClick = onSignIn) { Text(stringResource(Res.string.auth_sign_in)) }
                             }
                         },
                     )
