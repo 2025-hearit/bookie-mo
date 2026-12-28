@@ -5,7 +5,7 @@ import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngineFactory
 import read.book.bookie.shared.data.auth.AndroidKeystoreTokenStore
 import read.book.bookie.shared.data.auth.SettingsTokenStore
-import read.book.bookie.shared.data.network.debugHttpClient
+import read.book.bookie.shared.data.network.createDebugLoggingHttpClient
 import read.book.bookie.shared.data.network.defaultHttpClientFactory
 import read.book.bookie.shared.data.network.engineHttpClientFactory
 
@@ -13,7 +13,7 @@ fun initKoin(
     context: Context,
     debuggable: Boolean,
 ) = initKoin(
-    httpClientFactory = if (debuggable) ::debugHttpClient else defaultHttpClientFactory,
+    httpClientFactory = if (debuggable) ::createDebugLoggingHttpClient else defaultHttpClientFactory,
     allowDevelopmentSignIn = false,
     tokenStore = AndroidKeystoreTokenStore(context),
 )

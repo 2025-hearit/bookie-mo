@@ -6,7 +6,6 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -22,12 +21,13 @@ import kotlin.time.TimeSource
 
 private const val LOG_TAG = "BookieHttp"
 private const val MAX_BODY_BYTES = 8_192L
+private val authDiagnosticPaths = setOf("/v1/auth/google", "/v1/auth/refresh", "/v1/auth/logout")
 private val prettyJson = Json { prettyPrint = true }
 private val redacted = JsonPrimitive("***")
 private val jwtPattern = Regex("\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\b")
 private val emailPattern = Regex("[\\w.%+-]+@[\\w.-]+\\.[A-Za-z]{2,}")
 
-internal fun debugHttpClient(
+internal fun createDebugLoggingHttpClient(
     config: ApiConfig,
     configure: HttpClientConfig<*>.() -> Unit,
 ): HttpClient =
@@ -55,30 +55,29 @@ internal class DebugHttpLoggingInterceptor(
 
         val call = "${request.method} ${request.url.encodedPath}"
         val start = TimeSource.Monotonic.markNow()
-        val isAuthRequest = request.url.isAuthPath()
-        var authRequestValues = emptyList<String>()
+        val logAuthBody = request.method == "POST" && request.url.encodedPath in authDiagnosticPaths
+        var authRequestValues: List<String>? = null
         log("--> $call")
-        logBody(
-            label = "--> $call body",
-            sanitize = { json ->
-                if (isAuthRequest) {
+        // 대화 등 일반 API는 본문을 읽지 않고 메서드, 경로, 상태만 기록한다.
+        if (logAuthBody) {
+            logBody(
+                label = "--> $call body",
+                sanitize = { json ->
                     val fields = json as? JsonObject ?: return@logBody null
                     authRequestValues =
                         fields.values.mapNotNull { field ->
                             (field as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content
                         }
                     JsonObject(fields.mapValues { redacted })
-                } else {
-                    json.redactSecrets()
+                },
+            ) {
+                val body = request.body ?: return@logBody null
+                if (!body.contentType().isJson() || body.isDuplex() || body.isOneShot()) {
+                    return@logBody null
                 }
-            },
-        ) {
-            val body = request.body ?: return@logBody null
-            if (!body.contentType().isJson() || body.isDuplex() || body.isOneShot()) {
-                return@logBody null
+                if (body.contentLength() !in 1..MAX_BODY_BYTES) return@logBody null
+                Buffer().also(body::writeTo).readUtf8()
             }
-            if (body.contentLength() !in 1..MAX_BODY_BYTES) return@logBody null
-            Buffer().also(body::writeTo).readUtf8()
         }
 
         val response =
@@ -89,21 +88,13 @@ internal class DebugHttpLoggingInterceptor(
                 throw error
             }
         log("<-- ${response.code} $call (${start.elapsedNow().inWholeMilliseconds}ms)")
-        if (isBookieApi(response.request.url)) {
-            val isAuthResponse = isAuthRequest || response.request.url.isAuthPath()
+        if (logAuthBody && isBookieApi(response.request.url) && response.request.url.encodedPath == request.url.encodedPath) {
             val isProblemResponse =
                 response.code in 400..599 && response.body.contentType()?.subtype == "problem+json"
             logBody(
                 label = "<-- $call body",
                 sanitize = { json ->
-                    if (isAuthResponse) {
-                        json.redactAuthResponse(
-                            isProblemResponse,
-                            authRequestValues,
-                        )
-                    } else {
-                        json.redactSecrets()
-                    }
+                    json.redactAuthResponse(isProblemResponse, authRequestValues)
                 },
             ) {
                 val body = response.body
@@ -149,11 +140,9 @@ internal class DebugHttpLoggingInterceptor(
 
 private fun MediaType?.isJson(): Boolean = this != null && (subtype == "json" || subtype.endsWith("+json"))
 
-private fun HttpUrl.isAuthPath(): Boolean = pathSegments.getOrNull(1) == "auth"
-
 private fun JsonElement.redactAuthResponse(
     isProblemResponse: Boolean,
-    requestValues: List<String>,
+    requestValues: List<String>?,
 ): JsonObject? {
     val fields = this as? JsonObject ?: return null
     return JsonObject(
@@ -167,7 +156,7 @@ private fun JsonElement.redactAuthResponse(
                     value
                 }
 
-                isProblemResponse && key == "detail" && value is JsonPrimitive && value.isString -> {
+                isProblemResponse && requestValues != null && key == "detail" && value is JsonPrimitive && value.isString -> {
                     // 오류 문구에 포함된 요청 값도 로그에 남기기 전에 가린다.
                     val detail =
                         requestValues
@@ -184,37 +173,4 @@ private fun JsonElement.redactAuthResponse(
             }
         },
     )
-}
-
-private fun JsonElement.redactSecrets(): JsonElement =
-    when (this) {
-        is JsonObject -> {
-            JsonObject(
-                mapValues { (key, value) ->
-                    if (key.isSensitiveKey()) {
-                        redacted
-                    } else {
-                        value.redactSecrets()
-                    }
-                },
-            )
-        }
-
-        is JsonArray -> {
-            JsonArray(map { it.redactSecrets() })
-        }
-
-        is JsonPrimitive -> {
-            this
-        }
-    }
-
-private fun String.isSensitiveKey(): Boolean {
-    val key = lowercase().replace("_", "").replace("-", "")
-    return key.endsWith("url") ||
-        key.contains("token") ||
-        key.contains("password") ||
-        key.contains("secret") ||
-        key.contains("credential") ||
-        key in setOf("authorization", "cookie", "setcookie")
 }

@@ -17,25 +17,23 @@ import kotlin.test.assertTrue
 
 class DebugHttpLoggingTest {
     @Test
-    fun `API JSON 본문을 읽기 쉽게 기록하고 인증 정보와 서명 URL은 가린다`() {
+    fun `대화 요청과 응답의 본문은 기록하지 않는다`() {
         val body =
-            """{"conversations":[{"id":"test-id","avatar_url":"https://files.test/cover?signature=hidden"}]}"""
+            """{"messages":[{"text":"private-response-text"}]}"""
         val request =
             Request
                 .Builder()
-                .url("https://api.test/v1/conversations?token=hidden-query")
+                .url("https://api.test/v1/conversations/test-id/messages?token=hidden-query")
                 .header("Authorization", "Bearer hidden-header")
-                .post("""{"book":"demian","access_token":"hidden-body"}""".toRequestBody(jsonType))
+                .post("""{"text":"private-request-text"}""".toRequestBody(jsonType))
                 .build()
 
         val log = call(request, body)
 
-        assertContains(log, "--> POST /v1/conversations")
-        assertContains(log, "<-- 200 POST /v1/conversations")
-        assertContains(log, "\n    \"book\": \"demian\"")
-        assertContains(log, "\"id\": \"test-id\"")
-        assertContains(log, "\"avatar_url\": \"***\"")
-        assertContains(log, "\"access_token\": \"***\"")
+        assertContains(log, "--> POST /v1/conversations/test-id/messages")
+        assertContains(log, "<-- 200 POST /v1/conversations/test-id/messages")
+        assertEquals(2, log.lineSequence().count())
+        assertFalse(log.contains("private-"))
         assertFalse(log.contains("hidden"))
     }
 
