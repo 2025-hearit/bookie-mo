@@ -14,10 +14,12 @@ val iosMockNetwork =
     if (xcodeConfiguration == null) {
         providers.gradleProperty("bookie.iosMockNetwork").orNull == "true"
     } else {
-        val swiftConditions = providers.environmentVariable("SWIFT_ACTIVE_COMPILATION_CONDITIONS").orNull.orEmpty()
+        val swiftConditions =
+            providers.environmentVariable("SWIFT_ACTIVE_COMPILATION_CONDITIONS").orNull.orEmpty()
         xcodeConfiguration == "Debug" && "BOOKIE_MOCK_NETWORK" in swiftConditions.split(Regex("\\s+"))
     }
-val iosFrameworkBuildTypes = if (iosMockNetwork) listOf(NativeBuildType.DEBUG) else NativeBuildType.entries
+val iosFrameworkBuildTypes =
+    if (iosMockNetwork) listOf(NativeBuildType.DEBUG) else NativeBuildType.entries
 
 kotlin {
     listOf(
