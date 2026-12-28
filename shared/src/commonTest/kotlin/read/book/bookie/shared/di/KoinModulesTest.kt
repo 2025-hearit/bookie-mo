@@ -159,7 +159,7 @@ class KoinModulesTest {
                 }
             try {
                 val session = app.koin.get<AuthSession>()
-                assertNull(session.loadCredentials())
+                assertNull(session.getOrRestoreCredentials())
                 session.signInWithGoogle("mock-google-id-token")
                 assertEquals("mock-google-user", tokenStore.load()?.accountId)
                 assertEquals(
@@ -169,7 +169,7 @@ class KoinModulesTest {
                         .fetchConversations()
                         .size,
                 )
-                assertNotNull(session.signOut(this)).join()
+                assertNotNull(session.signOut()).join()
                 assertNull(tokenStore.load())
                 assertFailsWith<DataError.Http> {
                     app.koin.get<ConversationRepository>().fetchConversations()

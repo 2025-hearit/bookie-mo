@@ -52,7 +52,7 @@ internal fun AndroidAuthRoute(
     var busy by remember { mutableStateOf(false) }
     var error by remember(authStatus) { mutableStateOf<StringResource?>(null) }
 
-    LaunchedEffect(session) { session.loadCredentials() }
+    LaunchedEffect(session) { session.getOrRestoreCredentials() }
 
     fun launchAuthAction(
         failure: StringResource,
@@ -143,7 +143,7 @@ internal fun AndroidAuthRoute(
                     TextButton(
                         onClick = {
                             launchAuthAction(Res.string.auth_logout_error) {
-                                session.signOut(scope)
+                                session.signOut()
                                 clearCredentialState()
                             }
                         },

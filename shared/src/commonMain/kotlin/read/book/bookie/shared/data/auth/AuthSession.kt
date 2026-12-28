@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -25,7 +26,9 @@ internal sealed interface AuthStatus {
     data object SignedOut : AuthStatus
 
     @Immutable
-    class SignedIn(val accountId: String?) : AuthStatus
+    class SignedIn(
+        val accountId: String?,
+    ) : AuthStatus
 }
 
 /** 토큰 갱신은 [signedInSession]을 유지하고, 새 로그인은 같은 계정이어도 새 인스턴스를 사용한다. */
@@ -38,14 +41,16 @@ internal class AuthSession(
     private val authApi: AuthApi,
     private val developmentSignIn: DevelopmentSignIn?,
     private val tokenStore: TokenStore,
+    // DI에서 앱마다 한 세션을 공유하므로 토큰 폐기는 Activity의 수명과 독립적이다.
+    private val revocationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
     private val mutex = Mutex()
     private var credentials: SessionCredentials? = null
     private val _status = MutableStateFlow<AuthStatus>(AuthStatus.Restoring)
     val status = _status.asStateFlow()
 
-    /** 저장된 토큰은 첫 호출에서 복원한다. 개발용 로그인 환경에서는 필요할 때 새 토큰을 발급받는다. */
-    suspend fun loadCredentials(): SessionCredentials? =
+    /** 첫 호출에서 저장된 세션을 복원한다. 개발용 로그인 환경이면 저장된 세션이 없을 때 토큰을 발급받는다. */
+    suspend fun getOrRestoreCredentials(): SessionCredentials? =
         mutex.withLock {
             if (_status.value == AuthStatus.Restoring) {
                 credentials =
@@ -63,8 +68,8 @@ internal class AuthSession(
         }
     }
 
-    /** 서버가 refresh token을 교체하면 원래 요청이 취소돼도 새 토큰까지 저장한다. */
-    suspend fun refreshCredentials(rejectedCredentials: SessionCredentials): SessionCredentials? =
+    /** 401을 받은 요청의 세션만 갱신한다. 요청이 취소되어도 서버가 교체한 refresh token은 저장해야 한다. */
+    suspend fun refreshAfterUnauthorized(rejectedCredentials: SessionCredentials): SessionCredentials? =
         withContext(NonCancellable) {
             mutex.withLock {
                 val current = credentials ?: return@withLock null
@@ -73,7 +78,8 @@ internal class AuthSession(
                 if (current !== rejectedCredentials) return@withLock current
 
                 try {
-                    val refreshedTokens = authApi.refreshTokens(current.tokens.refreshToken).toTokens()
+                    val refreshedTokens =
+                        authApi.refreshTokens(current.tokens.refreshToken).toTokens()
                     val accountId = current.tokens.accountId
                     if (accountId != null && refreshedTokens.accountId != null && accountId != refreshedTokens.accountId) {
                         clearCredentials()
@@ -93,27 +99,27 @@ internal class AuthSession(
             }
         }
 
-    /** 기기의 로그인 세션을 먼저 끝내고, 서버 토큰 폐기 작업을 반환한다. */
-    suspend fun signOut(revocationScope: CoroutineScope): Job? {
-        val refreshToken =
-            withContext(NonCancellable) {
+    /** 기기의 세션을 먼저 지우고, 앱 수명의 스코프에 서버 토큰 폐기를 맡긴다. */
+    suspend fun signOut(): Job? =
+        withContext(NonCancellable) {
+            // 화면이 사라져도 로컬 삭제와 원격 폐기 예약 사이에서 취소되지 않도록 함께 처리한다.
+            val refreshToken =
                 mutex.withLock {
                     val token = credentials?.tokens?.refreshToken ?: return@withLock null
                     clearCredentials()
                     token
-                }
-            } ?: return null
+                } ?: return@withContext null
 
-        return revocationScope.launch {
-            try {
-                authApi.revokeRefreshToken(refreshToken)
-            } catch (_: ResponseException) {
-                // 서버가 폐기를 확인하지 않아도 로컬 세션은 복원하지 않는다.
-            } catch (_: IOException) {
-                // 오프라인에서도 로컬 로그아웃은 완료된다.
+            revocationScope.launch {
+                try {
+                    authApi.revokeRefreshToken(refreshToken)
+                } catch (_: ResponseException) {
+                    // 서버가 폐기를 확인하지 않아도 로컬 세션은 복원하지 않는다.
+                } catch (_: IOException) {
+                    // 오프라인에서도 로컬 로그아웃은 완료된다.
+                }
             }
         }
-    }
 
     private suspend fun signInForDevelopment(): SessionCredentials? =
         developmentSignIn?.signIn()?.let { saveCredentials(SessionCredentials(it)) }

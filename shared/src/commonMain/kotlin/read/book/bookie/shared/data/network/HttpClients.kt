@@ -47,13 +47,13 @@ internal fun apiHttpClient(
 ): HttpClient =
     httpClient(config, engine, factory) {
         common(config)
-        install(bookieAuthentication(session))
+        install(bookieBearerAuthentication(session))
     }
 
-private fun bookieAuthentication(session: AuthSession) =
+private fun bookieBearerAuthentication(session: AuthSession) =
     createClientPlugin("BookieAuthentication") {
         on(Send) { request ->
-            val credentials = session.loadCredentials() ?: return@on proceed(request)
+            val credentials = session.getOrRestoreCredentials() ?: return@on proceed(request)
             request.headers[HttpHeaders.Authorization] = "Bearer ${credentials.tokens.accessToken}"
             val call = proceed(request)
             val responseUrl = call.request.url
@@ -65,7 +65,7 @@ private fun bookieAuthentication(session: AuthSession) =
             }
 
             // 원래 요청을 보낸 로그인에서 갱신된 토큰으로만 재시도한다.
-            val refreshed = session.refreshCredentials(credentials) ?: return@on call
+            val refreshed = session.refreshAfterUnauthorized(credentials) ?: return@on call
             request.headers[HttpHeaders.Authorization] = "Bearer ${refreshed.tokens.accessToken}"
             proceed(request)
         }

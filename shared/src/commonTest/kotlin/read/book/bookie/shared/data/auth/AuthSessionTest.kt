@@ -11,7 +11,11 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import read.book.bookie.shared.data.network.ApiConfig
@@ -75,19 +79,27 @@ class AuthSessionTest {
                     }
                 }
             plainHttpClient(config, engine).use { plain ->
-                val session = AuthSession(AuthApi(plain), null, store)
+                val session =
+                    AuthSession(AuthApi(plain), null, store, revocationScope = backgroundScope)
                 apiHttpClient(config, session, engine).use { api ->
-                    assertNull(session.loadCredentials())
+                    assertNull(session.getOrRestoreCredentials())
                     session.signInWithGoogle("google-token")
                     val signedInSession = assertIs<AuthStatus.SignedIn>(session.status.value)
                     assertEquals("bookie-user", signedInSession.accountId)
                     assertEquals(HttpStatusCode.OK, api.get("v1/me").status)
                     assertSame(signedInSession, session.status.value)
-                    assertEquals(Tokens("rotated-access", "rotated-refresh", "bookie-user"), store.load())
-                    val restored = AuthSession(AuthApi(plain), null, store)
-                    assertEquals("bookie-user", restored.loadCredentials()?.signedInSession?.accountId)
+                    assertEquals(
+                        Tokens("rotated-access", "rotated-refresh", "bookie-user"),
+                        store.load(),
+                    )
+                    val restored =
+                        AuthSession(AuthApi(plain), null, store, revocationScope = backgroundScope)
+                    assertEquals(
+                        "bookie-user",
+                        restored.getOrRestoreCredentials()?.signedInSession?.accountId,
+                    )
 
-                    val revocation = assertNotNull(session.signOut(this))
+                    val revocation = assertNotNull(session.signOut())
                     assertNull(store.load())
                     assertEquals(AuthStatus.SignedOut, session.status.value)
                     revocation.join()
@@ -118,19 +130,62 @@ class AuthSessionTest {
                     throw IOException("offline")
                 }
             plainHttpClient(config, engine).use { plain ->
-                val session = AuthSession(AuthApi(plain), null, store)
-                assertNotNull(session.loadCredentials())
+                val session =
+                    AuthSession(AuthApi(plain), null, store, revocationScope = backgroundScope)
+                assertNotNull(session.getOrRestoreCredentials())
 
-                val revocation = assertNotNull(session.signOut(this))
+                val revocation = assertNotNull(session.signOut())
                 revoking.await()
                 assertEquals(AuthStatus.SignedOut, session.status.value)
                 assertNull(store.load())
-                assertNull(AuthSession(AuthApi(plain), null, store).loadCredentials())
+                assertNull(
+                    AuthSession(
+                        AuthApi(plain),
+                        null,
+                        store,
+                        revocationScope = backgroundScope,
+                    ).getOrRestoreCredentials(),
+                )
 
                 disconnect.complete(Unit)
                 revocation.join()
                 assertFalse(revocation.isCancelled)
                 assertEquals(AuthStatus.SignedOut, session.status.value)
+            }
+        }
+
+    @Test
+    fun `로그아웃 중 화면 스코프가 취소되어도 서버 토큰 폐기를 마친다`() =
+        runTest {
+            store.save(Tokens("old-access", "old-refresh", "old-user"))
+            val revoking = CompletableDeferred<Unit>()
+            val finishRevocation = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine { request ->
+                    assertEquals("/v1/auth/logout", request.url.encodedPath)
+                    revoking.complete(Unit)
+                    finishRevocation.await()
+                    respond("", HttpStatusCode.NoContent)
+                }
+            plainHttpClient(config, engine).use { plain ->
+                val session =
+                    AuthSession(AuthApi(plain), null, store, revocationScope = backgroundScope)
+                assertNotNull(session.getOrRestoreCredentials())
+                val revocation = CompletableDeferred<Job>()
+                val screen =
+                    launch {
+                        revocation.complete(checkNotNull(session.signOut()))
+                        awaitCancellation()
+                    }
+
+                revoking.await()
+                screen.cancelAndJoin()
+                assertNull(store.load())
+
+                finishRevocation.complete(Unit)
+                val request = revocation.await()
+                request.join()
+                assertFalse(request.isCancelled)
             }
         }
 
@@ -147,11 +202,12 @@ class AuthSessionTest {
                     respond(tokens("new"), headers = jsonHeaders)
                 }
             plainHttpClient(config, engine).use { plain ->
-                val session = AuthSession(AuthApi(plain), null, store)
-                val expired = assertNotNull(session.loadCredentials())
-                val first = async { session.refreshCredentials(expired) }
+                val session =
+                    AuthSession(AuthApi(plain), null, store, revocationScope = backgroundScope)
+                val expired = assertNotNull(session.getOrRestoreCredentials())
+                val first = async { session.refreshAfterUnauthorized(expired) }
                 refreshing.await()
-                val second = async { session.refreshCredentials(expired) }
+                val second = async { session.refreshAfterUnauthorized(expired) }
                 completeRefresh.complete(Unit)
 
                 assertSame(first.await(), second.await())
@@ -173,15 +229,19 @@ class AuthSessionTest {
                     }
                 }
             plainHttpClient(config, engine).use { plain ->
-                val session = AuthSession(AuthApi(plain), null, store)
-                val expired = assertNotNull(session.loadCredentials())
-                assertNull(session.refreshCredentials(expired))
+                val session =
+                    AuthSession(AuthApi(plain), null, store, revocationScope = backgroundScope)
+                val expired = assertNotNull(session.getOrRestoreCredentials())
+                assertNull(session.refreshAfterUnauthorized(expired))
                 assertEquals(AuthStatus.SignedOut, session.status.value)
                 assertNull(store.load())
                 session.signInWithGoogle("new-google-token")
-                assertNull(session.refreshCredentials(expired))
+                assertNull(session.refreshAfterUnauthorized(expired))
                 assertEquals(2, engine.requestHistory.size)
-                assertEquals(Tokens("next-login-access", "next-login-refresh", "bookie-user"), store.load())
+                assertEquals(
+                    Tokens("next-login-access", "next-login-refresh", "bookie-user"),
+                    store.load(),
+                )
             }
         }
 
