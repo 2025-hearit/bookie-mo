@@ -3,7 +3,6 @@ package read.book.bookie.shared.presentation.auth
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -36,6 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
@@ -43,6 +45,7 @@ import bookie.shared.generated.resources.auth_apple_logo
 import bookie.shared.generated.resources.auth_apple_sign_in
 import bookie.shared.generated.resources.auth_continue_as_guest
 import bookie.shared.generated.resources.auth_google_logo
+import bookie.shared.generated.resources.auth_google_not_configured
 import bookie.shared.generated.resources.auth_google_sign_in
 import bookie.shared.generated.resources.auth_intro_description
 import bookie.shared.generated.resources.auth_intro_title
@@ -59,7 +62,6 @@ import read.book.bookie.shared.presentation.common.SystemBarsAppearance
 
 private val LoginArtworkReferenceWidth = 430.dp
 private val LoginHeadlineTop = 578.dp
-private val LoginContentMinHeight = 354.dp
 
 @Composable
 internal fun LoginScreen(
@@ -84,31 +86,25 @@ internal fun LoginScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val widthScale = (maxWidth / LoginArtworkReferenceWidth).coerceAtMost(1f)
-        // 짧은 화면에서는 일러스트를 줄여 로그인 버튼 공간을 확보한다. 더 큰 글꼴은 스크롤로 수용한다.
-        val scale =
-            ((maxHeight - LoginContentMinHeight) / LoginHeadlineTop).coerceIn(
-                widthScale * 0.75f,
-                widthScale,
-            )
         val density = LocalDensity.current
         val topInset = WindowInsets.safeDrawing.getTop(density)
-        Box(
-            Modifier.fillMaxSize().verticalScroll(scrollState),
-            contentAlignment = Alignment.TopCenter,
+        LoginContentLayout(
+            viewportHeight = maxHeight,
+            modifier = Modifier.fillMaxSize().verticalScroll(scrollState),
+            artwork = { scale ->
+                LoginArtwork(
+                    darkTheme = darkTheme,
+                    background = colors.background,
+                    sky = sky,
+                    width = LoginArtworkReferenceWidth * scale,
+                    scale = scale,
+                )
+            },
         ) {
-            LoginArtwork(
-                darkTheme = darkTheme,
-                background = colors.background,
-                sky = sky,
-                width = LoginArtworkReferenceWidth * scale,
-                scale = scale,
-            )
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(LoginHeadlineTop * scale))
                 Text(
                     text = stringResource(Res.string.auth_intro_title),
                     color = colors.text,
@@ -145,6 +141,39 @@ internal fun LoginScreen(
             val insetHeight = with(density) { topInset.toDp() }
             // 콘텐츠가 상태바 뒤로 스크롤될 때도 밝은 시스템 아이콘이 파란 배경 위에 놓이게 한다.
             Spacer(Modifier.fillMaxWidth().height(insetHeight).background(sky))
+        }
+    }
+}
+
+@Composable
+private fun LoginContentLayout(
+    viewportHeight: Dp,
+    modifier: Modifier,
+    artwork: @Composable (scale: Float) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        val childConstraints = constraints.copy(minHeight = 0)
+        val loginContent = subcompose("content", content).single().measure(childConstraints)
+        val widthScale = (constraints.maxWidth.toDp() / LoginArtworkReferenceWidth).coerceAtMost(1f)
+        // 안내 문구와 글꼴 크기를 반영한 높이를 먼저 재고, 남는 공간에 일러스트를 맞춘다.
+        // 최소 크기까지 줄여도 공간이 부족하면 화면 전체를 스크롤할 수 있다.
+        val artworkSpace = viewportHeight - loginContent.height.toDp()
+        val scale = (artworkSpace / LoginHeadlineTop).coerceIn(widthScale * 0.75f, widthScale)
+        val headlineTop = (LoginHeadlineTop * scale).roundToPx()
+        val loginArtwork =
+            subcompose("artwork") { artwork(scale) }.single().measure(childConstraints)
+
+        val height =
+            constraints.constrainHeight(
+                maxOf(
+                    loginArtwork.height,
+                    headlineTop + loginContent.height,
+                ),
+            )
+        layout(constraints.maxWidth, height) {
+            loginArtwork.placeRelative(0, 0)
+            loginContent.placeRelative(0, headlineTop)
         }
     }
 }
@@ -236,5 +265,19 @@ private fun LightLoginScreenPreview() {
 private fun DarkLoginScreenPreview() {
     BookieTheme(darkTheme = true) {
         LoginScreen(true, onAppleSignIn = {}, onGoogleSignIn = {}, onContinueAsGuest = {})
+    }
+}
+
+@Preview(widthDp = 402, heightDp = 840)
+@Composable
+private fun LoginScreenWithNoticePreview() {
+    BookieTheme(darkTheme = false) {
+        LoginScreen(
+            darkTheme = false,
+            onAppleSignIn = {},
+            onGoogleSignIn = {},
+            onContinueAsGuest = {},
+            error = Res.string.auth_google_not_configured,
+        )
     }
 }
