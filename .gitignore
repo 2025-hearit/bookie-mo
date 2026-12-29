@@ -24,4 +24,5 @@ keystore.properties
 !*.xcodeproj/project.xcworkspace/
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
+/iosApp/Configuration/GoogleSignIn.local.xcconfig
 node_modules/

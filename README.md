@@ -62,6 +62,26 @@ bookie.googleWebClientId=<Web Client ID>
 
 Client ID가 비어 있으면 Release 빌드의 설정 검증이 실패합니다.
 
+### iOS Google 로그인
+
+1. Xcode에서 `iosApp` 타깃의 **Build Settings → Product Bundle Identifier** 값을 확인합니다.
+2. Android와 같은 Google Cloud 프로젝트에서 **iOS 유형 OAuth 클라이언트**를 만들고 위 Bundle ID를 등록합니다.
+3. [Configuration](./iosApp/Configuration)에 로컬 전용 `GoogleSignIn.local.xcconfig`를 만들고 값을 설정합니다.
+
+```xcconfig
+BOOKIE_GOOGLE_IOS_CLIENT_ID = <iOS OAuth Client ID>
+BOOKIE_GOOGLE_IOS_REVERSED_CLIENT_ID = <iOS Client ID의 REVERSED_CLIENT_ID>
+BOOKIE_GOOGLE_WEB_CLIENT_ID = <Android와 백엔드에서 이미 사용하는 Web OAuth Client ID>
+```
+
+`REVERSED_CLIENT_ID`는 iOS Client ID가 `123-example.apps.googleusercontent.com`이면
+`com.googleusercontent.apps.123-example`입니다. Xcode가 이 값을 앱의 로그인 콜백 URL Scheme으로 등록합니다.
+OAuth Client Secret은 앱에 설정할 필요가 없습니다.
+
+iOS 배포 빌드에는 같은 세 값을 Xcode 빌드 설정으로 전달합니다. 로컬 설정 파일은 Git에서 제외됩니다.
+Xcode는 첫 빌드 때 Swift Package Manager로 GoogleSignIn SDK를 받습니다. iOS Debug Mock에서는 OAuth 설정 없이
+Google 로그인과 로그아웃을 검증할 수 있습니다.
+
 ### Mock 네트워크
 
 - Android Mock: Android Studio의 **Build Variants**에서 `mock`을 선택하거나

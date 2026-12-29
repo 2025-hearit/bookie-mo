@@ -11,7 +11,7 @@ import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import read.book.bookie.shared.presentation.auth.AndroidAuthRoute
+import read.book.bookie.shared.presentation.auth.GoogleAuthRoute
 
 @Composable
 fun BookieAndroidApp(
@@ -21,7 +21,7 @@ fun BookieAndroidApp(
     systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
 ) {
     val credentialManager = remember(activity) { CredentialManager.create(activity) }
-    AndroidAuthRoute(
+    GoogleAuthRoute(
         requestGoogleIdToken =
             when {
                 useMockGoogleSignIn -> {

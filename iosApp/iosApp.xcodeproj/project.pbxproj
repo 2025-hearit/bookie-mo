@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A57C7F10956A4E6AA0C10A01 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A57C7F10956A4E6AA0C10A03 /* GoogleSignIn */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		C50CFC44A6CDCDDFB87BDAD9 /* Bookie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bookie.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -41,6 +45,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A57C7F10956A4E6AA0C10A01 /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -85,6 +90,7 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
+				A57C7F10956A4E6AA0C10A03 /* GoogleSignIn */,
 			);
 			productName = iosApp;
 			productReference = C50CFC44A6CDCDDFB87BDAD9 /* Bookie.app */;
@@ -114,6 +120,9 @@
 			);
 			mainGroup = B7EC3F77D9F8F94EAF1B9415;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A57C7F10956A4E6AA0C10A02 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 234C3C066AE4E0370A095960 /* Products */;
 			projectDirPath = "";
@@ -368,6 +377,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A57C7F10956A4E6AA0C10A02 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A57C7F10956A4E6AA0C10A03 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A57C7F10956A4E6AA0C10A02 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 8F83E9F0670A3B749596A7E3 /* Project object */;
 }

@@ -4,16 +4,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.auth_apple_unavailable
-import bookie.shared.generated.resources.auth_google_unavailable
-import org.jetbrains.compose.resources.StringResource
 import read.book.bookie.designsystem.foundation.BookieTheme
-import read.book.bookie.shared.presentation.auth.LoginScreen
 import read.book.bookie.shared.presentation.conversation.ConversationRoute
 import read.book.bookie.shared.presentation.home.HomeScreen
 import read.book.bookie.shared.presentation.library.LibraryScreen
@@ -24,7 +18,6 @@ import read.book.bookie.shared.presentation.sentences.SentencesScreen
 private const val BOOK_ID = "demian"
 
 private enum class AppScreen {
-    Login,
     Home,
     Conversations,
     Reader,
@@ -33,20 +26,14 @@ private enum class AppScreen {
 }
 
 @Composable
-fun App(systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) =
-    BookieApp(systemBackHandler = systemBackHandler, startAtLogin = true)
-
-@Composable
 internal fun BookieApp(
     systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
     onLogout: (() -> Unit)? = null,
     readerAccountId: String? = null,
     onSignInRequired: (() -> Unit)? = null,
-    startAtLogin: Boolean = false,
 ) {
     val darkTheme = isSystemInDarkTheme()
-    var screen by rememberSaveable { mutableStateOf(if (startAtLogin) AppScreen.Login else AppScreen.Home) }
-    var loginNotice by remember { mutableStateOf<StringResource?>(null) }
+    var screen by rememberSaveable { mutableStateOf(AppScreen.Home) }
     val screenStateHolder = rememberSaveableStateHolder()
     val openHome: () -> Unit = { screen = AppScreen.Home }
     val openSentences: () -> Unit = { screen = AppScreen.Sentences }
@@ -61,16 +48,6 @@ internal fun BookieApp(
             openHome,
         )
         when (screen) {
-            AppScreen.Login -> {
-                LoginScreen(
-                    darkTheme = darkTheme,
-                    onAppleSignIn = { loginNotice = Res.string.auth_apple_unavailable },
-                    onGoogleSignIn = { loginNotice = Res.string.auth_google_unavailable },
-                    onContinueAsGuest = openHome,
-                    error = loginNotice,
-                )
-            }
-
             AppScreen.Home -> {
                 screenStateHolder.SaveableStateProvider(AppScreen.Home.name) {
                     HomeScreen(

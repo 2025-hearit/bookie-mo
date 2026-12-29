@@ -38,7 +38,7 @@ import read.book.bookie.shared.data.auth.AuthStatus
 import read.book.bookie.shared.presentation.splash.SessionRestoreSplashScreen
 
 @Composable
-internal fun AndroidAuthRoute(
+internal fun GoogleAuthRoute(
     requestGoogleIdToken: (suspend () -> String?)?,
     clearCredentialState: suspend () -> Unit,
     systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
