@@ -7,8 +7,10 @@ struct iOSApp: App {
     init() {
         #if DEBUG && BOOKIE_MOCK_NETWORK
         MockKoinKt.doInitKoinWithMockNetwork()
+        #elseif DEBUG
+        IosKoinKt.doInitIosKoin(tokenStorage: KeychainTokenStorage(), debugLogging: true)
         #else
-        IosKoinKt.doInitIosKoin(tokenStorage: KeychainTokenStorage())
+        IosKoinKt.doInitIosKoin(tokenStorage: KeychainTokenStorage(), debugLogging: false)
         #endif
     }
 
