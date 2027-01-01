@@ -2,6 +2,7 @@ package read.book.bookie.shared.presentation.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -72,6 +74,7 @@ internal fun LibraryScreen(
     onHome: () -> Unit,
     onConversations: () -> Unit,
     onSentences: () -> Unit,
+    onOpenDemian: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -121,6 +124,7 @@ internal fun LibraryScreen(
                     darkTheme = darkTheme,
                     brandFont = brandFont,
                     query = query,
+                    onOpenDemian = onOpenDemian,
                 )
             }
             BookieTabBar(
@@ -139,6 +143,7 @@ private fun LibraryGrid(
     darkTheme: Boolean,
     brandFont: FontFamily,
     query: String,
+    onOpenDemian: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val searchTerm = query.trim()
@@ -186,7 +191,13 @@ private fun LibraryGrid(
             }
         }
         items(visibleBooks, key = { it.name }) { book ->
-            LibraryBookCard(book, darkTheme, brandFont)
+            val modifier =
+                if (book == LibraryBook.Demian && onOpenDemian != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onOpenDemian)
+                } else {
+                    Modifier
+                }
+            LibraryBookCard(book, darkTheme, brandFont, modifier)
         }
     }
 }

@@ -7,6 +7,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 fun interface IosGoogleSignInCallback {
+    // GoogleSignInProvider.swift에서 호출한다.
+    @Suppress("unused")
     fun complete(
         idToken: String?,
         failed: Boolean,
@@ -21,7 +23,9 @@ interface IosGoogleSignIn {
     fun clearCredentialState()
 }
 
-fun MainViewController(
+// ContentView.swift에서 호출한다.
+@Suppress("unused")
+fun createMainViewController(
     googleSignIn: IosGoogleSignIn?,
     useMockGoogleSignIn: Boolean,
 ) = ComposeUIViewController {
@@ -41,7 +45,6 @@ fun MainViewController(
                 }
             },
         clearCredentialState = { googleSignIn?.clearCredentialState() },
-        systemBackHandler = { _, _ -> },
     )
 }
 

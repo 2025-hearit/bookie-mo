@@ -1,24 +1,39 @@
 package read.book.bookie.shared.presentation.conversation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.ui.NavDisplay
+import androidx.savedstate.compose.serialization.serializers.SnapshotStateListSerializer
+import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 import read.book.bookie.shared.presentation.conversation.contract.ConversationEffect
 import read.book.bookie.shared.presentation.conversation.contract.ConversationUiState
 
+@Serializable
+private sealed interface ConversationDestination : NavKey {
+    @Serializable
+    data object List : ConversationDestination
+
+    @Serializable
+    data class Detail(
+        val id: String,
+    ) : ConversationDestination
+}
+
 @Composable
 internal fun ConversationRoute(
-    systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
     onHome: () -> Unit,
     onLibrary: () -> Unit,
     onSentences: () -> Unit,
@@ -27,40 +42,60 @@ internal fun ConversationRoute(
     val storeOwner = rememberViewModelStoreOwner(parent = LocalViewModelStoreOwner.current)
     val viewModel = koinViewModel<ConversationViewModel>(viewModelStoreOwner = storeOwner)
     val uiState by viewModel.state.collectAsState()
-    var selectedConversationId by rememberSaveable { mutableStateOf<String?>(null) }
-    val closeConversation: () -> Unit = { selectedConversationId = null }
-    val listStateHolder = rememberSaveableStateHolder()
-    val conversation =
-        (uiState as? ConversationUiState.Success)?.conversations?.firstOrNull { it.id == selectedConversationId }
+    val backStack =
+        rememberSerializable(serializer = SnapshotStateListSerializer<ConversationDestination>()) {
+            mutableStateListOf<ConversationDestination>(ConversationDestination.List)
+        }
+    val closeConversation: () -> Unit = { if (backStack.size > 1) backStack.removeLast() }
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is ConversationEffect.OpenConversation -> selectedConversationId = effect.id
+                is ConversationEffect.OpenConversation -> {
+                    if (backStack.last() == ConversationDestination.List) {
+                        backStack.add(ConversationDestination.Detail(effect.id))
+                    }
+                }
             }
         }
     }
 
-    systemBackHandler(true, if (conversation == null) onHome else closeConversation)
-    if (conversation != null) {
-        key(conversation.id) {
-            CompositionLocalProvider(LocalViewModelStoreOwner provides storeOwner) {
-                ConversationDetailRoute(
-                    conversation = conversation,
-                    onBack = closeConversation,
-                    onConversationChanged = viewModel::refreshConversations,
-                )
+    NavDisplay(
+        backStack = backStack,
+        onBack = closeConversation,
+        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        entryProvider = { destination ->
+            NavEntry(destination) {
+                val state = uiState
+                val conversation =
+                    if (destination is ConversationDestination.Detail && state is ConversationUiState.Success) {
+                        state.conversations.firstOrNull { it.id == destination.id }
+                    } else {
+                        null
+                    }
+                if (conversation != null) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides storeOwner) {
+                        ConversationDetailRoute(
+                            conversation = conversation,
+                            onBack = closeConversation,
+                            onConversationChanged = viewModel::refreshConversations,
+                        )
+                    }
+                } else {
+                    if (destination is ConversationDestination.Detail && state is ConversationUiState.Success) {
+                        LaunchedEffect(destination) { closeConversation() }
+                    }
+                    ConversationScreen(
+                        uiState = state,
+                        onHome = onHome,
+                        onLibrary = onLibrary,
+                        onSentences = onSentences,
+                        onIntent = viewModel::onIntent,
+                    )
+                }
             }
-        }
-    } else {
-        listStateHolder.SaveableStateProvider("conversations") {
-            ConversationScreen(
-                uiState = uiState,
-                onHome = onHome,
-                onLibrary = onLibrary,
-                onSentences = onSentences,
-                onIntent = viewModel::onIntent,
-            )
-        }
-    }
+        },
+    )
 }

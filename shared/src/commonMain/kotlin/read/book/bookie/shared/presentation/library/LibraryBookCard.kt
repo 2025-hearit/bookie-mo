@@ -57,6 +57,7 @@ internal fun LibraryBookCard(
     book: LibraryBook,
     darkTheme: Boolean,
     brandFont: FontFamily,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val title = stringResource(book.title)
@@ -69,7 +70,7 @@ internal fun LibraryBookCard(
             val titleAndAuthor = stringResource(Res.string.library_book_title_and_author, title, author)
             Modifier.clearAndSetSemantics { text = AnnotatedString(titleAndAuthor) }
         }
-    Column {
+    Column(modifier) {
         LibraryBookCover(book, darkTheme, brandFont)
         Spacer(Modifier.height(12.dp))
         Row(

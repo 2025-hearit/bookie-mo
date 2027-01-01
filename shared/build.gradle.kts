@@ -76,6 +76,7 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.uiToolingPreview)
+            implementation(libs.compose.navigation3.ui)
 
             // 화면 상태와 의존성 주입
             implementation(libs.androidx.lifecycle.viewmodel)
