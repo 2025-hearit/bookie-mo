@@ -72,7 +72,7 @@ import bookie.shared.generated.resources.conversation_delete_cancel
 import bookie.shared.generated.resources.conversation_delete_description
 import bookie.shared.generated.resources.conversation_delete_title
 import bookie.shared.generated.resources.conversation_description
-import bookie.shared.generated.resources.conversation_empty
+import bookie.shared.generated.resources.conversation_empty_description
 import bookie.shared.generated.resources.conversation_filter_all
 import bookie.shared.generated.resources.conversation_hours_ago
 import bookie.shared.generated.resources.conversation_just_now
@@ -180,7 +180,7 @@ internal fun ConversationScreen(
                         .safeDrawingPadding(),
             ) {
                 ConversationHeader(darkTheme)
-                ConversationListHeading()
+                ConversationListHeading(empty = uiState is ConversationUiState.Success && uiState.conversations.isEmpty())
                 when (uiState) {
                     ConversationUiState.Loading -> {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -189,12 +189,16 @@ internal fun ConversationScreen(
                     }
 
                     is ConversationUiState.Success -> {
-                        ConversationList(
-                            state = uiState,
-                            darkTheme = darkTheme,
-                            onIntent = onIntent,
-                            modifier = Modifier.weight(1f),
-                        )
+                        if (uiState.conversations.isEmpty()) {
+                            ConversationEmptyContent(uiState, onIntent, Modifier.weight(1f))
+                        } else {
+                            ConversationList(
+                                state = uiState,
+                                darkTheme = darkTheme,
+                                onIntent = onIntent,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
 
                     ConversationUiState.Error -> {
@@ -269,7 +273,7 @@ private fun ConversationListErrorPreview() {
 }
 
 @Composable
-private fun ConversationListHeading() {
+private fun ConversationListHeading(empty: Boolean) {
     Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 9.dp)) {
         Text(
             text = stringResource(Res.string.conversation_title),
@@ -282,7 +286,7 @@ private fun ConversationListHeading() {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = stringResource(Res.string.conversation_description),
+            text = stringResource(if (empty) Res.string.conversation_empty_description else Res.string.conversation_description),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp,
             lineHeight = 20.sp,
@@ -380,15 +384,6 @@ private fun ConversationList(
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            if (visibleConversations.isEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(Res.string.conversation_empty),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                    )
-                }
-            }
             itemsIndexed(visibleConversations, key = { _, conversation -> conversation.id }) { index, conversation ->
                 ConversationRow(
                     conversation = conversation,

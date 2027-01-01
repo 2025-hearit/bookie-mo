@@ -10,6 +10,13 @@
     <string name="conversation_description">인물들과 나눈 이야기가 여기 남아요.</string>
     <string name="conversation_filter_all">전체</string>
     <string name="conversation_empty">아직 나눈 대화가 없어요.</string>
+    <string name="conversation_empty_description">아직 나눈 대화가 없어요. 먼저 말을 걸어 보세요.</string>
+    <string name="conversation_empty_reading_book">지금 읽는 책</string>
+    <string name="conversation_empty_start">%1$s%2$s 대화하기</string>
+    <string name="conversation_empty_other_characters">다른 인물도 기다려요</string>
+    <string name="conversation_empty_all_characters">모두 보기</string>
+    <string name="conversation_empty_less_characters">접기</string>
+    <string name="conversation_empty_reading_hint">책을 읽기 시작하면 더 많은 인물과 대화할 수 있어요.</string>
     <string name="conversation_load_error">대화 목록을 불러오지 못했어요</string>
     <string name="conversation_load_error_description">인터넷 연결을 확인한 뒤 다시 시도해 주세요.</string>
     <string name="conversation_create_error">대화를 시작하지 못했어요. 다시 시도해 주세요.</string>

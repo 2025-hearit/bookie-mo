@@ -17,6 +17,7 @@ import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationMessage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePage
 import read.book.bookie.shared.domain.conversation.ConversationPhase
+import read.book.bookie.shared.domain.conversation.ConversationReadingBook
 import read.book.bookie.shared.domain.conversation.ConversationRecommendation
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.conversation.ConversationSendEvent
@@ -393,6 +394,8 @@ class ConversationDetailViewModelTest {
         private val onSend: (String, String) -> Flow<ConversationSendEvent> = { _, _ -> error("Unexpected send request") },
         private val onRead: suspend () -> Unit = { error("Unexpected read request") },
     ) : ConversationRepository {
+        override suspend fun fetchCurrentReadingBook(): ConversationReadingBook? = null
+
         private val pages = results.iterator()
         val cursors = mutableListOf<String?>()
 

@@ -40,6 +40,14 @@ internal data class ConversationRecommendation(
     val bookTitle: String,
     val portraitUrl: String?,
     val color: String?,
+    val tagline: String? = null,
+    val owned: Boolean = true,
+)
+
+@Immutable
+internal data class ConversationReadingBook(
+    val id: String,
+    val author: String?,
 )
 
 internal enum class ConversationCharacter(

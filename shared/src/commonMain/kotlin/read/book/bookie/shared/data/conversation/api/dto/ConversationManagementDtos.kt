@@ -16,6 +16,7 @@ internal data class DiscoverableCharacterResponse(
     @SerialName("portrait_url") val portraitUrl: String? = null,
     val color: String? = null,
     val owned: Boolean,
+    val tagline: String? = null,
 )
 
 @Serializable

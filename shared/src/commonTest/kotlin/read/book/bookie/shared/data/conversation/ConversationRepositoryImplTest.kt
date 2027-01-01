@@ -19,6 +19,7 @@ import read.book.bookie.shared.data.auth.AuthApi
 import read.book.bookie.shared.data.auth.AuthSession
 import read.book.bookie.shared.data.auth.SettingsTokenStore
 import read.book.bookie.shared.data.auth.Tokens
+import read.book.bookie.shared.data.book.BookApi
 import read.book.bookie.shared.data.conversation.api.ConversationApi
 import read.book.bookie.shared.data.network.ApiConfig
 import read.book.bookie.shared.data.network.apiHttpClient
@@ -28,6 +29,7 @@ import read.book.bookie.shared.domain.conversation.ConversationChapter
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
 import read.book.bookie.shared.domain.conversation.ConversationPhase
+import read.book.bookie.shared.domain.conversation.ConversationReadingBook
 import read.book.bookie.shared.domain.conversation.ConversationSendEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,6 +40,25 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class ConversationRepositoryImplTest {
+    @Test
+    fun `서재에서 읽는 중인 책 중 마지막으로 읽은 책을 가져온다`() =
+        runTest {
+            withRepository(
+                expectedPath = "/v1/books",
+                response =
+                    """
+                    [
+                      {"book":"pride","status":"reading","progress":{"read_at":"2026-12-22T00:00:00Z"}},
+                      {"book":"demian","author":"헤르만 헤세","status":"reading","progress":{"read_at":"2026-12-24T00:00:00Z"}},
+                      {"book":"finished","status":"finished","progress":{"read_at":"2026-12-25T00:00:00Z"}},
+                      {"book":"new","status":"not_started","progress":null}
+                    ]
+                    """.trimIndent(),
+            ) { repository ->
+                assertEquals(ConversationReadingBook("demian", "헤르만 헤세"), repository.fetchCurrentReadingBook())
+            }
+        }
+
     @Test
     fun `액세스 토큰을 붙여 전체 대화를 불러오고 응답 순서를 유지한다`() =
         runTest {
@@ -354,7 +375,7 @@ class ConversationRepositoryImplTest {
                 val session =
                     AuthSession(AuthApi(plain), { error("A test token is already stored") }, store)
                 apiHttpClient(config, session, engine).use { authenticated ->
-                    test(ConversationRepositoryImpl(ConversationApi(authenticated)))
+                    test(ConversationRepositoryImpl(ConversationApi(authenticated), BookApi(authenticated, plain)))
                 }
             }
         } finally {

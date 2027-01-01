@@ -4,6 +4,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import read.book.bookie.shared.data.book.BookApi
 import read.book.bookie.shared.data.conversation.api.ConversationApi
 import read.book.bookie.shared.data.conversation.api.dto.ConversationMessageResponse
 import read.book.bookie.shared.data.conversation.api.dto.ConversationResponse
@@ -19,6 +20,7 @@ import read.book.bookie.shared.domain.conversation.ConversationMessage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
 import read.book.bookie.shared.domain.conversation.ConversationPhase
+import read.book.bookie.shared.domain.conversation.ConversationReadingBook
 import read.book.bookie.shared.domain.conversation.ConversationRecommendation
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.conversation.ConversationSceneCard
@@ -26,6 +28,7 @@ import read.book.bookie.shared.domain.conversation.ConversationSendEvent
 
 internal class ConversationRepositoryImpl(
     private val api: ConversationApi,
+    private val bookApi: BookApi,
 ) : ConversationRepository {
     override suspend fun fetchConversations(book: String?): ImmutableList<Conversation> =
         mapDataErrors {
@@ -41,10 +44,18 @@ internal class ConversationRepositoryImpl(
             api
                 .getCharacters()
                 .characters
-                .filter { it.owned }
                 .map {
-                    ConversationRecommendation(it.id, it.name, it.book.id, it.book.title, it.portraitUrl, it.color)
+                    ConversationRecommendation(it.id, it.name, it.book.id, it.book.title, it.portraitUrl, it.color, it.tagline, it.owned)
                 }.toImmutableList()
+        }
+
+    override suspend fun fetchCurrentReadingBook(): ConversationReadingBook? =
+        mapDataErrors {
+            bookApi
+                .libraryBooks()
+                .filter { it.status == "reading" && it.progress?.readAt != null }
+                .maxByOrNull { requireNotNull(it.progress?.readAt) }
+                ?.let { ConversationReadingBook(it.book, it.author) }
         }
 
     override suspend fun createConversation(

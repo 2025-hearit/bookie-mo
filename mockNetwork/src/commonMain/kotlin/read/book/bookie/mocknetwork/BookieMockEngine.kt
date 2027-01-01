@@ -123,9 +123,10 @@ class BookieMockEngine(
                         } else {
                             null
                         }
-                    val isConversationRequest =
-                        path == "/v1/characters" || path == "/v1/conversations" || path.startsWith("/v1/conversations/")
-                    if (isConversationRequest) {
+                    val requiresAuth =
+                        path == "/v1/books" || path == "/v1/characters" || path == "/v1/conversations" ||
+                            path.startsWith("/v1/conversations/")
+                    if (requiresAuth) {
                         val authorization = request.headers[HttpHeaders.Authorization]
                         if (authorization != "Bearer mock-access" && authorization != "Bearer mock-refreshed-access") {
                             return@addHandler respondError(HttpStatusCode.Unauthorized)
@@ -211,6 +212,10 @@ class BookieMockEngine(
                                 buildJsonObject { put("characters", mockCharacters) }
                             }
 
+                            path == "/v1/books" -> {
+                                mockLibraryBooks
+                            }
+
                             path == "/v1/conversations" -> {
                                 val book = request.url.parameters["book"]
                                 val snapshot = lock.withLock { conversations.values.toList() }
@@ -269,6 +274,19 @@ private data class MockConversation(
     val history: MockConversationHistory,
 )
 
+private val mockLibraryBooks =
+    Json
+        .parseToJsonElement(
+            """
+            [
+                {"book":"pride-and-prejudice","author":"제인 오스틴","status":"reading","progress":{"read_at":"2026-12-24T09:00:00Z"}},
+                {"book":"demian","author":"헤르만 헤세","status":"reading","progress":{"read_at":"2026-12-25T12:30:00Z"}},
+                {"book":"frankenstein","author":"메리 셸리","status":"finished","progress":{"read_at":"2026-12-26T09:00:00Z"}},
+                {"book":"metamorphosis","author":"프란츠 카프카","status":"not_started","progress":null}
+            ]
+            """.trimIndent(),
+        ).jsonArray
+
 private val mockCharacters =
     Json
         .parseToJsonElement(
@@ -276,10 +294,12 @@ private val mockCharacters =
             [
                 {"id":"kromer","name":"크로머","book":{"id":"demian","title":"데미안"},"owned":true},
                 {"id":"elizabeth","name":"엘리자베스","book":{"id":"pride-and-prejudice","title":"오만과 편견"},"owned":true},
+                {"id":"demian","name":"데미안","book":{"id":"demian","title":"데미안"},"owned":true,
+                 "tagline":"새는 알을 깨고 나온다. 너는 어떤 알 속에 있니?"},
+                {"id":"gregor","name":"그레고르","book":{"id":"metamorphosis","title":"변신"},"owned":false},
+                {"id":"ishmael","name":"이슈메일","book":{"id":"moby-dick","title":"모비 딕"},"owned":false},
                 {"id":"creature","name":"피조물","book":{"id":"frankenstein","title":"프랑켄슈타인"},
-                 "portrait_url":null,"color":"#6251b4","owned":true},
-                {"id":"demian","name":"데미안","book":{"id":"demian","title":"데미안"},"owned":true},
-                {"id":"gregor","name":"그레고르","book":{"id":"metamorphosis","title":"변신"},"owned":false}
+                 "portrait_url":null,"color":"#6251b4","owned":true}
             ]
             """.trimIndent(),
         ).jsonArray

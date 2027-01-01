@@ -5,6 +5,11 @@ internal sealed interface ConversationIntent {
 
     data object StartRecommendedConversation : ConversationIntent
 
+    data class StartConversationWith(
+        val bookId: String,
+        val characterId: String,
+    ) : ConversationIntent
+
     data class DeleteConversation(
         val id: String,
     ) : ConversationIntent

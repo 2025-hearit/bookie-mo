@@ -16,6 +16,7 @@ import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationMessagePage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
+import read.book.bookie.shared.domain.conversation.ConversationReadingBook
 import read.book.bookie.shared.domain.conversation.ConversationRecommendation
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.conversation.ConversationSendEvent
@@ -182,8 +183,53 @@ class ConversationViewModelTest {
             assertEquals(candidate, list().recommendation)
         }
 
+    @Test
+    fun `대화가 없으면 읽는 책 대표 인물을 찾고 선택한 다른 인물과 대화를 시작한다`() =
+        runTest(dispatcher) {
+            val other = ConversationRecommendation("elizabeth", "엘리자베스", "pride", "오만과 편견", null, null)
+            val supporting = ConversationRecommendation("kromer", "크로머", "demian", "데미안", null, null)
+            val hero = supporting.copy(characterId = "demian", name = "데미안")
+            val created =
+                Conversation(
+                    id = "new",
+                    character = ConversationCharacter.ELIZABETH,
+                    name = other.name,
+                    bookId = other.bookId,
+                    bookTitle = other.bookTitle,
+                    lastMessage = null,
+                    updatedAt = Instant.fromEpochSeconds(0),
+                )
+            val repository =
+                object : ListRepository() {
+                    override suspend fun fetchConversations(book: String?): ImmutableList<Conversation> = persistentListOf()
+
+                    override suspend fun fetchRecommendedCharacters(): ImmutableList<ConversationRecommendation> =
+                        persistentListOf(other, supporting, hero)
+
+                    override suspend fun fetchCurrentReadingBook(): ConversationReadingBook = ConversationReadingBook("demian", "헤르만 헤세")
+
+                    override suspend fun createConversation(
+                        bookId: String,
+                        characterId: String,
+                    ): Conversation {
+                        assertEquals(other.bookId, bookId)
+                        assertEquals(other.characterId, characterId)
+                        return created
+                    }
+                }
+            val viewModel = ConversationViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(hero, (viewModel.state.value as ConversationUiState.Success).readingCharacter)
+            viewModel.onIntent(ConversationIntent.StartConversationWith(other.bookId, other.characterId))
+            advanceUntilIdle()
+            assertEquals(ConversationEffect.OpenConversation(created.id), viewModel.effects.first())
+        }
+
     private abstract class ListRepository : ConversationRepository {
         override suspend fun fetchRecommendedCharacters(): ImmutableList<ConversationRecommendation> = persistentListOf()
+
+        override suspend fun fetchCurrentReadingBook(): ConversationReadingBook? = null
 
         override suspend fun createConversation(
             bookId: String,

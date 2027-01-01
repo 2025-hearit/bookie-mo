@@ -8,6 +8,8 @@ internal interface ConversationRepository {
 
     suspend fun fetchRecommendedCharacters(): ImmutableList<ConversationRecommendation>
 
+    suspend fun fetchCurrentReadingBook(): ConversationReadingBook?
+
     suspend fun createConversation(
         bookId: String,
         characterId: String,

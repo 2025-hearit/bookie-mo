@@ -7,6 +7,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import read.book.bookie.shared.domain.common.DataError
+import read.book.bookie.shared.domain.conversation.ConversationRecommendation
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.presentation.common.mvi.MviViewModel
 import read.book.bookie.shared.presentation.conversation.contract.ConversationEffect
@@ -37,17 +38,15 @@ internal class ConversationViewModel(
             }
 
             ConversationIntent.StartRecommendedConversation -> {
-                val candidate = list?.recommendation ?: return
-                mutateList(ConversationEffect.CreateFailed) {
-                    val created =
-                        repository.createConversation(candidate.bookId, candidate.characterId)
-                    updateList {
-                        val updated =
-                            listOf(created) + conversations.filterNot { it.id == created.id }
-                        copy(conversations = updated.toImmutableList())
-                    }
-                    sendEffect(ConversationEffect.OpenConversation(created.id))
-                }
+                list?.recommendation?.let(::startConversation)
+            }
+
+            is ConversationIntent.StartConversationWith -> {
+                if (list == null || list.conversations.isNotEmpty()) return
+                list.candidates
+                    .firstOrNull {
+                        it.owned && it.bookId == intent.bookId && it.characterId == intent.characterId
+                    }?.let(::startConversation)
             }
 
             is ConversationIntent.DeleteConversation -> {
@@ -62,6 +61,7 @@ internal class ConversationViewModel(
                                     .toImmutableList(),
                         )
                     }
+                    if (list.conversations.size == 1) refreshPending = true
                 }
             }
         }
@@ -96,14 +96,39 @@ internal class ConversationViewModel(
                         if (currentState !is ConversationUiState.Success) setState { ConversationUiState.Error }
                         return@launch
                     }
-                setState {
-                    (this as? ConversationUiState.Success)?.copy(conversations = conversations)
-                        ?: ConversationUiState.Success(conversations)
+                if (conversations.isNotEmpty()) {
+                    setState {
+                        (this as? ConversationUiState.Success)?.copy(conversations = conversations)
+                            ?: ConversationUiState.Success(conversations)
+                    }
                 }
-                recommendations
-                    .await()
-                    ?.let { candidates -> updateList { copy(candidates = candidates) } }
+                val readingBook =
+                    if (conversations.isEmpty()) {
+                        try {
+                            repository.fetchCurrentReadingBook()
+                        } catch (_: DataError) {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+                val candidates = recommendations.await()
+                setState {
+                    val previous = this as? ConversationUiState.Success ?: ConversationUiState.Success(conversations)
+                    previous.copy(conversations = conversations, candidates = candidates ?: previous.candidates, readingBook = readingBook)
+                }
             }
+    }
+
+    private fun startConversation(candidate: ConversationRecommendation) {
+        mutateList(ConversationEffect.CreateFailed) {
+            val created = repository.createConversation(candidate.bookId, candidate.characterId)
+            updateList {
+                val updated = listOf(created) + conversations.filterNot { it.id == created.id }
+                copy(conversations = updated.toImmutableList())
+            }
+            sendEffect(ConversationEffect.OpenConversation(created.id))
+        }
     }
 
     private fun mutateList(
