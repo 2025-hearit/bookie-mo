@@ -1,5 +1,7 @@
 package read.book.bookie.shared.presentation.reader.share
 
+import read.book.bookie.designsystem.foundation.BookieAccentColors
+import read.book.bookie.designsystem.foundation.BookieColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,8 +83,6 @@ import read.book.bookie.shared.presentation.reader.ShareCardStyle
 import read.book.bookie.shared.presentation.reader.ShareResult
 import read.book.bookie.shared.presentation.reader.ShareState
 import read.book.bookie.shared.presentation.reader.ui.ReaderIcons
-
-private val SelectedOrange = Color(0xFFF05A28)
 
 /** 시트가 차지하는 화면 높이의 비율. 위로 리더의 상단 바가 보인다. (Figma 826 / 932) */
 private const val SHEET_HEIGHT_RATIO = 826f / 932f
@@ -287,7 +287,7 @@ private fun StyleOption(
     ) {
         Box(
             Modifier
-                .border(2.dp, if (selected) SelectedOrange else Color.Transparent, RoundedCornerShape(13.dp))
+                .border(2.dp, if (selected) BookieAccentColors.Orange else Color.Transparent, RoundedCornerShape(13.dp))
                 .padding(5.dp),
         ) { ShareCardThumbnail(bookId, style) }
         Spacer(Modifier.height(7.dp))
@@ -342,7 +342,7 @@ private fun ShareToast(
     val shape = RoundedCornerShape(12.dp)
     Text(
         message,
-        color = if (dark) Color(0xFF292E36) else Color.White,
+        color = if (dark) BookieColors.Light.text else Color.White,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.sp,
@@ -351,7 +351,7 @@ private fun ShareToast(
             modifier
                 .fillMaxWidth()
                 .dropShadow(shape, Shadow(26.dp, color = Color.Black.copy(alpha = 0.35f), offset = DpOffset(0.dp, 10.dp)))
-                .background(if (dark) Color(0xFFFFF6EC) else Color(0xFF292E36), shape)
+                .background(if (dark) BookieAccentColors.Cream else BookieColors.Light.text, shape)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .padding(horizontal = 18.dp, vertical = 15.dp),
     )
