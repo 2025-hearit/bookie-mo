@@ -34,7 +34,7 @@ internal class ConversationViewModel(
         }
     }
 
-    fun refreshAfterSend() {
+    fun refreshConversations() {
         fetchData(keepCurrentList = true)
     }
 

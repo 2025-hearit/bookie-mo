@@ -223,6 +223,36 @@ class ConversationDetailViewModelTest {
         }
 
     @Test
+    fun `읽음 요청이 성공한 뒤에만 목록 갱신을 요청한다`() =
+        runTest(dispatcher) {
+            val finishRead = CompletableDeferred<Unit>()
+            var reads = 0
+            var refreshes = 0
+            val repository =
+                MessagesRepository(
+                    { ConversationMessagePage(persistentListOf(), hasMore = false) },
+                    onRead = {
+                        reads++
+                        if (reads == 1) throw DataError.Network()
+                        finishRead.await()
+                    },
+                )
+            val viewModel = ConversationDetailViewModel("selected", repository) { refreshes++ }
+            advanceUntilIdle()
+            viewModel.markRead()
+            advanceUntilIdle()
+            assertEquals(0, refreshes)
+            viewModel.markRead()
+            viewModel.markRead()
+            advanceUntilIdle()
+            assertEquals(2, reads)
+            assertEquals(0, refreshes)
+            finishRead.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, refreshes)
+        }
+
+    @Test
     fun `이전 페이지 응답이 전송 완료 뒤에 와도 새 메시지를 유지한다`() =
         runTest(dispatcher) {
             val older = CompletableDeferred<ConversationMessagePage>()
@@ -284,11 +314,17 @@ class ConversationDetailViewModelTest {
     private class MessagesRepository(
         vararg results: suspend () -> ConversationMessagePage,
         private val onSend: (String, String) -> Flow<ConversationSendEvent> = { _, _ -> error("Unexpected send request") },
+        private val onRead: suspend () -> Unit = { error("Unexpected read request") },
     ) : ConversationRepository {
         private val pages = results.iterator()
         val cursors = mutableListOf<String?>()
 
         override suspend fun fetchConversations(book: String?): ImmutableList<Conversation> = error("Unexpected conversation list request")
+
+        override suspend fun markRead(conversationId: String) {
+            assertEquals("selected", conversationId)
+            onRead()
+        }
 
         override suspend fun fetchMessages(
             conversationId: String,

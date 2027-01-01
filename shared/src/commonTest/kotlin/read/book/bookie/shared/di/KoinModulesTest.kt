@@ -106,6 +106,22 @@ class KoinModulesTest {
                 )
                 assertEquals(false, older.hasMore)
                 assertEquals(
+                    2,
+                    repository
+                        .fetchConversations()
+                        .first { it.id == "mock-conversation-1" }
+                        .unreadCount,
+                )
+                repository.markRead("mock-conversation-1")
+                assertEquals(
+                    0,
+                    repository
+                        .fetchConversations()
+                        .first { it.id == "mock-conversation-1" }
+                        .unreadCount,
+                )
+                assertContains(logs, "--> POST /v1/conversations/mock-conversation-1/read")
+                assertEquals(
                     Tokens("mock-access", "mock-refresh"),
                     app.koin.get<TokenStore>().load(),
                 )

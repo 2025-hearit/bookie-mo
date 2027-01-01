@@ -35,6 +35,7 @@ internal fun parseMockSend(body: String): MockSend? {
 internal class MockConversationHistory(
     private val bookId: String,
     initialMessages: JsonArray,
+    private var unreadCount: Int,
 ) {
     private val mutex = Mutex()
     private val messages = initialMessages.map { it.jsonObject }.toMutableList()
@@ -42,11 +43,19 @@ internal class MockConversationHistory(
     private val failedIds = mutableSetOf<String>()
     private var turnsUsed = messages.count { it["role"] == JsonPrimitive("user") }
 
-    suspend fun summary(conversation: JsonObject): JsonObject =
+    suspend fun summary(conversation: JsonObject): JsonObject = mutex.withLock { buildSummary(conversation) }
+
+    suspend fun markRead(conversation: JsonObject): JsonObject =
         mutex.withLock {
-            val lastMessage = messages.firstOrNull() ?: return@withLock conversation
-            buildJsonObject {
-                conversation.forEach { (key, value) -> put(key, value) }
+            unreadCount = 0
+            buildSummary(conversation)
+        }
+
+    private fun buildSummary(conversation: JsonObject): JsonObject =
+        buildJsonObject {
+            conversation.forEach { (key, value) -> put(key, value) }
+            put("unread_count", unreadCount)
+            messages.firstOrNull()?.let { lastMessage ->
                 put(
                     "last_message",
                     buildJsonObject {
@@ -113,6 +122,7 @@ internal class MockConversationHistory(
                     }
                 }
             messages.addAll(0, listOf(reply, user))
+            unreadCount = 1
             replies[id] = reply
             phases + finish(reply)
         }

@@ -7,6 +7,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
 import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
@@ -31,6 +32,12 @@ internal class ConversationApi(
             .get("v1/conversations") {
                 if (book != null) parameter("book", book)
             }.body()
+
+    suspend fun markRead(conversationId: String) {
+        client.post("v1/conversations") {
+            url { appendPathSegments(conversationId, "read", encodeSlash = true) }
+        }
+    }
 
     suspend fun getMessages(
         conversationId: String,

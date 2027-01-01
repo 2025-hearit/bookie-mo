@@ -46,6 +46,8 @@ internal class ConversationRepositoryImpl(
             )
         }
 
+    override suspend fun markRead(conversationId: String) = mapDataErrors { api.markRead(conversationId) }
+
     override fun sendMessage(
         conversationId: String,
         clientMessageId: String,

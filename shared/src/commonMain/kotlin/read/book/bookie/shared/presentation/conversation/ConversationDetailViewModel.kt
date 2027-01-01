@@ -3,6 +3,7 @@ package read.book.bookie.shared.presentation.conversation
 import androidx.lifecycle.viewModelScope
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import read.book.bookie.shared.domain.common.DataError
 import read.book.bookie.shared.domain.conversation.ConversationMessage
@@ -23,11 +24,12 @@ private const val MAX_MESSAGE_LENGTH = 400
 internal class ConversationDetailViewModel(
     private val conversationId: String,
     private val repository: ConversationRepository,
-    private val onMessageSent: () -> Unit,
+    private val onConversationChanged: () -> Unit,
 ) : MviViewModel<ConversationDetailUiState, ConversationDetailIntent, ConversationDetailEffect>(
         ConversationDetailUiState.Loading,
     ) {
     private var editableSend: PendingMessageUiState? = null
+    private var markReadJob: Job? = null
 
     init {
         loadMessages()
@@ -59,6 +61,20 @@ internal class ConversationDetailViewModel(
                 clearFailedSend()
             }
         }
+    }
+
+    fun markRead() {
+        if (currentState !is ConversationDetailUiState.Success || markReadJob?.isActive == true) return
+        markReadJob =
+            viewModelScope.launch {
+                try {
+                    repository.markRead(conversationId)
+                } catch (_: DataError) {
+                    // 읽음 처리에 실패하면 배지를 유지하고 상세를 다시 열 때 재시도한다.
+                    return@launch
+                }
+                onConversationChanged()
+            }
     }
 
     private fun loadMessages() {
@@ -181,7 +197,7 @@ internal class ConversationDetailViewModel(
                 pendingSend = null,
             )
         }
-        onMessageSent()
+        onConversationChanged()
     }
 
     private fun updatePending(reduce: PendingMessageUiState.() -> PendingMessageUiState) =
