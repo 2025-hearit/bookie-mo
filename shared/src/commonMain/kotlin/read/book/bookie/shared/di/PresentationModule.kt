@@ -6,6 +6,7 @@ import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import read.book.bookie.shared.presentation.conversation.ConversationDetailViewModel
 import read.book.bookie.shared.presentation.conversation.ConversationViewModel
 import read.book.bookie.shared.presentation.reader.ReaderViewModel
 
@@ -16,5 +17,16 @@ internal val presentationModule =
     module {
         single(AppScope) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
         viewModel { ConversationViewModel(get()) }
-        viewModel { [bookId: String] -> ReaderViewModel(bookId, get(), get(), get(), get(AppScope)) }
+        viewModel { [conversationId: String, onConversationChanged: () -> Unit] ->
+            ConversationDetailViewModel(conversationId, get(), onConversationChanged)
+        }
+        viewModel { [bookId: String] ->
+            ReaderViewModel(
+                bookId,
+                get(),
+                get(),
+                get(),
+                get(AppScope),
+            )
+        }
     }
