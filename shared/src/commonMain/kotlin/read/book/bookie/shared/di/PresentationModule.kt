@@ -17,5 +17,8 @@ internal val presentationModule =
     module {
         single(AppScope) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
         viewModel { ConversationViewModel(get()) }
+        viewModel { [conversationId: String, onConversationChanged: () -> Unit] ->
+            ConversationDetailViewModel(conversationId, get(), onConversationChanged)
+        }
         viewModel { [bookId: String] -> ReaderViewModel(bookId, get(), get(), get(), get(AppScope)) }
     }
