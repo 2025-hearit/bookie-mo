@@ -67,7 +67,9 @@ internal class ConversationApi(
                         socketTimeoutMillis = 120_000
                     }
                 }.execute { response ->
-                    check(response.contentType()?.withoutParameters() == ContentType.Text.EventStream)
+                    check(
+                        response.contentType()?.withoutParameters() == ContentType.Text.EventStream,
+                    )
                     val channel = response.bodyAsChannel()
                     while (true) {
                         val event = channel.readConversationEvent() ?: break

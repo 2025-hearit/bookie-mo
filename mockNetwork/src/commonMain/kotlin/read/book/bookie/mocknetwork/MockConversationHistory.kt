@@ -25,8 +25,10 @@ internal data class MockConversationEvent(
 )
 
 internal fun parseMockSend(body: String): MockSend? {
-    val fields = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
-    val clientMessageId = (fields["client_message_id"] as? JsonPrimitive)?.contentOrNull ?: return null
+    val fields =
+        runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
+    val clientMessageId =
+        (fields["client_message_id"] as? JsonPrimitive)?.contentOrNull ?: return null
     val text = (fields["text"] as? JsonPrimitive)?.contentOrNull ?: return null
     if (!clientMessageId.matches(clientMessageIdPattern) || text.isBlank() || text.length > 400) return null
     return MockSend(clientMessageId, text)
@@ -72,7 +74,15 @@ internal class MockConversationHistory(
         limit: Int,
     ): JsonObject =
         mutex.withLock {
-            val older = if (before == null) messages else messages.dropWhile { it["id"] != JsonPrimitive(before) }.drop(1)
+            val older =
+                if (before == null) {
+                    messages
+                } else {
+                    messages
+                        .dropWhile {
+                            it["id"] != JsonPrimitive(before)
+                        }.drop(1)
+                }
             buildJsonObject {
                 put("messages", JsonArray(older.take(limit)))
                 put("has_more", older.size > limit)
@@ -83,7 +93,11 @@ internal class MockConversationHistory(
         mutex.withLock {
             replies[send.clientMessageId]?.let { return@withLock finish(it) }
 
-            val phases = listOf(event("phase") { put("phase", "thinking") }, event("phase") { put("phase", "checking") })
+            val phases =
+                listOf(
+                    event("phase") { put("phase", "thinking") },
+                    event("phase") { put("phase", "checking") },
+                )
             if (send.text == "재시도 테스트" && failedIds.add(send.clientMessageId)) {
                 return@withLock phases +
                     event("error") {

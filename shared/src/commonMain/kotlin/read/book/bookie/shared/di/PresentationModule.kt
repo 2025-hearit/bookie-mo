@@ -20,5 +20,13 @@ internal val presentationModule =
         viewModel { [conversationId: String, onConversationChanged: () -> Unit] ->
             ConversationDetailViewModel(conversationId, get(), onConversationChanged)
         }
-        viewModel { [bookId: String] -> ReaderViewModel(bookId, get(), get(), get(), get(AppScope)) }
+        viewModel { [bookId: String] ->
+            ReaderViewModel(
+                bookId,
+                get(),
+                get(),
+                get(),
+                get(AppScope),
+            )
+        }
     }
