@@ -12,11 +12,12 @@ import androidx.compose.runtime.DisposableEffect
 actual fun SystemBarsAppearance(dark: Boolean) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     DisposableEffect(activity, dark) {
-        val style = if (dark) {
-            SystemBarStyle.dark(Color.TRANSPARENT)
-        } else {
-            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        }
+        val style =
+            if (dark) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            }
         activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         // 화면을 떠나면 MainActivity 가 처음 켠 기본 스타일(시스템 테마를 따름)로 돌려 놓는다.
         onDispose { activity.enableEdgeToEdge() }

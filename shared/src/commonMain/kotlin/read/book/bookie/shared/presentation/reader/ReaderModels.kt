@@ -72,3 +72,9 @@ data class ReaderPalette(
         fun of(dark: Boolean) = if (dark) Dark else Light
     }
 }
+
+/** [start] 부터 [end] 전까지(마지막 페이지면 [end] 가 null) 안에 있는 위치인지 */
+fun ReadingPosition.isWithin(
+    start: ReadingPosition,
+    end: ReadingPosition?,
+): Boolean = this >= start && (end == null || this < end)
