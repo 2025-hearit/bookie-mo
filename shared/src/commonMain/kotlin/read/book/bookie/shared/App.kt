@@ -47,7 +47,7 @@ internal class AppNavigation(
 ) {
     fun selectTab(tab: Tab) {
         if (backStack.last() == tab) return
-        while (backStack.size > 1) backStack.removeLast()
+        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
         if (tab != Tab.Home) backStack.add(tab)
     }
 
@@ -56,7 +56,7 @@ internal class AppNavigation(
     }
 
     fun goBack() {
-        if (backStack.size > 1) backStack.removeLast()
+        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
     }
 }
 
@@ -71,6 +71,7 @@ internal fun BookieApp(
         rememberSerializable(serializer = SnapshotStateListSerializer<AppDestination>()) {
             mutableStateListOf<AppDestination>(Tab.Home)
         }
+    // 탭 전환으로 백스택에서 제거된 화면도 검색어와 스크롤 위치를 복원한다.
     val screenStateHolder = rememberSaveableStateHolder()
     val navigation = AppNavigation(backStack)
 

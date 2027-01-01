@@ -46,7 +46,7 @@ internal fun ConversationRoute(
         rememberSerializable(serializer = SnapshotStateListSerializer<ConversationDestination>()) {
             mutableStateListOf<ConversationDestination>(ConversationDestination.List)
         }
-    val closeConversation: () -> Unit = { if (backStack.size > 1) backStack.removeLast() }
+    val closeConversation: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
