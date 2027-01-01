@@ -32,31 +32,9 @@ import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.home_search
 import bookie.shared.generated.resources.home_search_dark
 import bookie.shared.generated.resources.home_search_light
-import bookie.shared.generated.resources.pretendard_bold
-import bookie.shared.generated.resources.pretendard_extra_bold
-import bookie.shared.generated.resources.pretendard_medium
-import bookie.shared.generated.resources.pretendard_regular
-import bookie.shared.generated.resources.unbounded_bold
 import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-
-@Composable
-internal fun BookieTypography(content: @Composable (brandFont: FontFamily) -> Unit) {
-    val bodyFont =
-        FontFamily(
-            Font(Res.font.pretendard_regular, FontWeight.Normal),
-            Font(Res.font.pretendard_medium, FontWeight.Medium),
-            Font(Res.font.pretendard_bold, FontWeight.Bold),
-            Font(Res.font.pretendard_extra_bold, FontWeight.ExtraBold),
-        )
-    val brandFont = FontFamily(Font(Res.font.unbounded_bold, FontWeight.Bold))
-
-    ProvideTextStyle(TextStyle(fontFamily = bodyFont)) {
-        content(brandFont)
-    }
-}
 
 @Composable
 internal fun BookieHeader(
