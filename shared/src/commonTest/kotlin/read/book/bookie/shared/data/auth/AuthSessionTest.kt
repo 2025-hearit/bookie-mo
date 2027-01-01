@@ -6,6 +6,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -52,6 +53,10 @@ class AuthSessionTest {
                         }
 
                         "/v1/auth/refresh" -> {
+                            assertEquals(
+                                30_000L,
+                                request.getCapabilityOrNull(HttpTimeoutCapability)?.socketTimeoutMillis,
+                            )
                             assertEquals(
                                 """{"refresh_token":"initial-refresh"}""",
                                 request.body.toByteArray().decodeToString(),

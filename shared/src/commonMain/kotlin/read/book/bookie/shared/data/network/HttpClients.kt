@@ -74,10 +74,10 @@ private fun bookieBearerAuthentication(session: AuthSession) =
 private fun HttpClientConfig<*>.common(config: ApiConfig) {
     expectSuccess = true
     install(ContentNegotiation) { json(BookieJson) }
-    // 개발 서버는 요청이 없으면 꺼져 있어 첫 응답이 늦다.
     install(HttpTimeout) {
         connectTimeoutMillis = 10_000
         requestTimeoutMillis = 30_000
+        socketTimeoutMillis = 30_000
     }
     defaultRequest { url(config.baseUrl) }
 }
