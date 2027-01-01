@@ -24,6 +24,7 @@ import read.book.bookie.shared.data.network.ApiConfig
 import read.book.bookie.shared.data.network.apiHttpClient
 import read.book.bookie.shared.data.network.plainHttpClient
 import read.book.bookie.shared.domain.common.DataError
+import read.book.bookie.shared.domain.conversation.ConversationChapter
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
 import read.book.bookie.shared.domain.conversation.ConversationPhase
@@ -46,7 +47,8 @@ class ConversationRepositoryImplTest {
                     {"conversations":[
                       {"id":"c2","book":{"id":"demian","title":"데미안"},
                        "character":{"id":"dEmian","name":"크로머","avatar_url":"https://files.test/avatar"},
-                       "last_message":{"role":"user","text":"안녕","at":"2026-12-25T09:40:00+09:00"},
+                       "last_message":{"role":"reader","text":"안녕","at":"2026-12-25T09:40:00+09:00"},
+                       "knows_until":{"chapter":1,"title":"다리 밑"},"origin":{"quote":"인용 문장"},
                        "unread_count":2,"created_at":"2026-12-24T09:41:00+09:00","updated_at":"2026-12-25T09:41:00+09:00","turns_left":12},
                       {"id":"c1","book":{"id":"story","title":"이야기"},
                        "character":{"id":"mina","name":"크로머"},
@@ -63,6 +65,8 @@ class ConversationRepositoryImplTest {
                 assertEquals(ConversationCharacter.DEMIAN, first.character)
                 assertEquals("dEmian", first.characterId)
                 assertEquals("https://files.test/avatar", first.avatarUrl)
+                assertEquals(ConversationChapter(1, "다리 밑"), first.knowsUntil)
+                assertEquals("인용 문장", first.originQuote)
                 assertEquals(
                     ConversationMessagePreview("안녕", fromUser = true, at = Instant.parse("2026-12-25T00:40:00Z")),
                     first.lastMessage,
@@ -71,6 +75,8 @@ class ConversationRepositoryImplTest {
                 assertEquals(Instant.parse("2026-12-25T00:41:00Z"), first.updatedAt)
                 assertEquals(ConversationCharacter.UNKNOWN, conversations[1].character)
                 assertNull(conversations[1].lastMessage)
+                assertNull(conversations[1].knowsUntil)
+                assertNull(conversations[1].originQuote)
             }
         }
 

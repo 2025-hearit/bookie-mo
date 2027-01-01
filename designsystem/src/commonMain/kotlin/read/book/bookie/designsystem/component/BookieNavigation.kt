@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -32,6 +33,8 @@ fun BookieIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    containerColor: Color = componentColors.surface,
+    contentColor: Color = componentColors.text,
 ) {
     Box(
         modifier
@@ -41,14 +44,14 @@ fun BookieIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(40.dp).background(componentColors.surface, CircleShape),
+            Modifier.size(40.dp).background(containerColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             BookieIcon(
                 icon,
                 label,
                 Modifier.size(20.dp),
-                if (enabled) componentColors.text else componentColors.textMuted,
+                if (enabled) contentColor else componentColors.textMuted,
             )
         }
     }

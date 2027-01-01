@@ -15,6 +15,14 @@ internal data class Conversation(
     val unreadCount: Int = 0,
     val characterId: String = character.name.lowercase(),
     val avatarUrl: String? = null,
+    val knowsUntil: ConversationChapter? = null,
+    val originQuote: String? = null,
+)
+
+@Immutable
+internal data class ConversationChapter(
+    val number: Int,
+    val title: String?,
 )
 
 @Immutable

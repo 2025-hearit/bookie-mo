@@ -38,8 +38,8 @@ internal fun ConversationRoute(
     val closeConversation: () -> Unit = { selectedConversationId = null }
     val listStateHolder = rememberSaveableStateHolder()
     val snackbarHostState = remember { SnackbarHostState() }
-    val conversation =
-        (uiState as? ConversationUiState.Success)?.conversations?.firstOrNull { it.id == selectedConversationId }
+    val list = uiState as? ConversationUiState.Success
+    val conversation = list?.conversations?.firstOrNull { it.id == selectedConversationId }
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -73,6 +73,10 @@ internal fun ConversationRoute(
             CompositionLocalProvider(LocalViewModelStoreOwner provides storeOwner) {
                 ConversationDetailRoute(
                     conversation = conversation,
+                    characterArtwork =
+                        list.candidates.firstOrNull {
+                            it.bookId == conversation.bookId && it.characterId == conversation.characterId
+                        },
                     onBack = closeConversation,
                     onConversationChanged = viewModel::refreshConversations,
                 )

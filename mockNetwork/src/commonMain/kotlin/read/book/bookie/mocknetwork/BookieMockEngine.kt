@@ -181,25 +181,18 @@ class BookieMockEngine(
                             lock.withLock {
                                 val id = "mock-conversation-${nextConversationId++}"
                                 val now = Clock.System.now().toString()
-                                val greeting =
-                                    buildJsonObject {
-                                        put("id", "$id-greeting")
-                                        put("role", "character")
-                                        put("text", "나를 만나러 왔구나.")
-                                        put("created_at", now)
-                                    }
                                 val details =
                                     buildJsonObject {
                                         put("id", id)
                                         put("book", character.getValue("book"))
                                         put("character", character)
                                         put("updated_at", now)
+                                        if (characterId == "kromer") put("knows_until", mockKromerChapter)
                                     }
-                                val history = MockConversationHistory(bookId, JsonArray(listOf(greeting)), unreadCount = 0)
+                                val history = MockConversationHistory(bookId, JsonArray(emptyList()), unreadCount = 0)
                                 conversations[details.messagesPath()] = MockConversation(details, history)
                                 buildJsonObject {
                                     put("conversation", history.summary(details))
-                                    put("greeting", greeting)
                                 }
                             }
                         return@addHandler respond(content = body.toString(), status = HttpStatusCode.Created, headers = jsonHeaders)
@@ -291,6 +284,12 @@ private val mockCharacters =
             """.trimIndent(),
         ).jsonArray
 
+private val mockKromerChapter =
+    buildJsonObject {
+        put("chapter", 1)
+        put("title", "다리 밑")
+    }
+
 private val mockConversations =
     Json
         .parseToJsonElement(
@@ -300,6 +299,8 @@ private val mockConversations =
                     "id": "mock-conversation-1",
                     "book": {"id": "demian", "title": "데미안"},
                     "character": {"id": "kromer", "name": "크로머"},
+                    "knows_until": $mockKromerChapter,
+                    "origin": {"quote": "크로머가 내 쪽으로 몸을 기울였다. “그거 정말이야?”"},
                     "last_message": {"role": "character", "text": "그 얘기는 내일 이어서 하자."},
                     "unread_count": 2,
                     "updated_at": "2026-12-25T12:30:00Z"
@@ -323,11 +324,12 @@ private val mockMessages =
             {
                 "/v1/conversations/mock-conversation-1/messages": [
                     {"id": "mock-message-3", "role": "character", "text": "그 얘기는 내일 이어서 하자.",
-                     "created_at": "2026-12-25T12:30:00Z", "suggestions": ["내일 어디서 볼까?"]},
+                     "created_at": "2026-12-25T12:30:00Z",
+                     "suggestions": ["사실 거짓말이었어", "왜 날 시험해?", "싱클레어라면 뭐라고 할까?"]},
                     {"id": "mock-message-2", "role": "user", "text": "나중에 나머지 이야기도 해줄게.",
                      "created_at": "2026-12-25T12:29:00Z"},
                     {"id": "mock-message-1", "role": "character", "text": "사과밭에서 무슨 일이 있었어?",
-                     "created_at": "2026-12-25T12:28:00Z", "passage": {"quote": "크로머가 내 쪽으로 몸을 기울였다."}}
+                     "created_at": "2026-12-25T12:28:00Z"}
                 ],
                 "/v1/conversations/mock-conversation-2/messages": [
                     {"id": "mock-message-5", "role": "user", "text": "첫인상이 달라진 계기가 있었나요?",

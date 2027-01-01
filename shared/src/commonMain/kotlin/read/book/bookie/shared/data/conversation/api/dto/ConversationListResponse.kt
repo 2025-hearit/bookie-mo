@@ -17,6 +17,19 @@ internal data class ConversationResponse(
     @SerialName("last_message") val lastMessage: LastMessageResponse? = null,
     @SerialName("unread_count") val unreadCount: Int = 0,
     @SerialName("updated_at") val updatedAt: Instant,
+    @SerialName("knows_until") val knowsUntil: ConversationChapterResponse? = null,
+    val origin: ConversationOriginResponse? = null,
+)
+
+@Serializable
+internal data class ConversationChapterResponse(
+    val chapter: Int? = null,
+    val title: String? = null,
+)
+
+@Serializable
+internal data class ConversationOriginResponse(
+    val quote: String? = null,
 )
 
 @Serializable

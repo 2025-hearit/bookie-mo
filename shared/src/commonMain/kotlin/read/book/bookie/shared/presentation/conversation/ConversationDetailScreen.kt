@@ -7,22 +7,23 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,37 +42,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.conversation_book_title_format
 import bookie.shared.generated.resources.conversation_card_title
 import bookie.shared.generated.resources.conversation_checking_reply
 import bookie.shared.generated.resources.conversation_crisis_help
-import bookie.shared.generated.resources.conversation_detail_glow_dark
-import bookie.shared.generated.resources.conversation_detail_glow_light
-import bookie.shared.generated.resources.conversation_empty
+import bookie.shared.generated.resources.conversation_detail_send
+import bookie.shared.generated.resources.conversation_first_chat_prompt
+import bookie.shared.generated.resources.conversation_first_chat_spoiler
+import bookie.shared.generated.resources.conversation_first_chat_suggestion_name
+import bookie.shared.generated.resources.conversation_first_chat_suggestion_place
+import bookie.shared.generated.resources.conversation_first_chat_suggestion_reason
+import bookie.shared.generated.resources.conversation_first_chat_suggestions
+import bookie.shared.generated.resources.conversation_first_chat_title
 import bookie.shared.generated.resources.conversation_kromer_first_message
 import bookie.shared.generated.resources.conversation_kromer_last_message
 import bookie.shared.generated.resources.conversation_kromer_quote
-import bookie.shared.generated.resources.conversation_kromer_scene
-import bookie.shared.generated.resources.conversation_kromer_spoiler_limit
 import bookie.shared.generated.resources.conversation_kromer_suggestion_sinclair
 import bookie.shared.generated.resources.conversation_kromer_suggestion_test
 import bookie.shared.generated.resources.conversation_kromer_suggestion_truth
@@ -91,21 +92,25 @@ import bookie.shared.generated.resources.conversation_send_not_found
 import bookie.shared.generated.resources.conversation_send_purchase_required
 import bookie.shared.generated.resources.conversation_send_still_processing
 import bookie.shared.generated.resources.conversation_sending
-import bookie.shared.generated.resources.conversation_spoiler_dot
 import bookie.shared.generated.resources.conversation_starting_sentence
 import bookie.shared.generated.resources.conversation_turns_exhausted
 import bookie.shared.generated.resources.conversation_turns_left
 import bookie.shared.generated.resources.conversation_typing
-import bookie.shared.generated.resources.gothic_a1_bold
-import bookie.shared.generated.resources.reader_back
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import org.jetbrains.compose.resources.Font
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.component.BookieAvatar
+import read.book.bookie.designsystem.foundation.BookieAccentColors
+import read.book.bookie.designsystem.foundation.BookieRadius
+import read.book.bookie.designsystem.foundation.BookieSpacing
+import read.book.bookie.designsystem.foundation.bookieTextStyles
 import read.book.bookie.shared.domain.conversation.Conversation
+import read.book.bookie.shared.domain.conversation.ConversationChapter
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationMessage
 import read.book.bookie.shared.domain.conversation.ConversationPhase
+import read.book.bookie.shared.domain.conversation.ConversationRecommendation
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailIntent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailUiState
 import read.book.bookie.shared.presentation.conversation.contract.ConversationSendFailure
@@ -114,52 +119,57 @@ import read.book.bookie.shared.presentation.conversation.contract.OlderMessagesU
 import read.book.bookie.shared.presentation.conversation.contract.PendingMessageUiState
 import kotlin.time.Clock
 
-private val MessageAccent = Color(0xFFF05A28)
-
 @Composable
 internal fun ConversationDetailScreen(
     conversation: Conversation,
     uiState: ConversationDetailUiState,
     onBack: () -> Unit,
     onIntent: (ConversationDetailIntent) -> Unit,
-    showKromerSample: Boolean = false,
+    characterArtwork: ConversationRecommendation? = null,
 ) {
     val darkTheme = isSystemInDarkTheme()
     val chat = uiState as? ConversationDetailUiState.Success
 
     ConversationTheme(darkTheme) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            ConversationArtwork(
-                resource = if (darkTheme) Res.drawable.conversation_detail_glow_dark else Res.drawable.conversation_detail_glow_light,
-                modifier =
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 120.dp, y = (-180).dp)
-                        .wrapContentSize(Alignment.TopEnd, unbounded = true)
-                        .size(500.dp, 440.dp),
-            )
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.union(
-                            WindowInsets(
-                                top = 50.dp,
-                                bottom = 30.dp,
-                            ),
-                        ),
-                    ),
-            ) {
-                ConversationDetailHeader(conversation, showKromerSample, darkTheme, onBack)
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing
+                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                        .union(WindowInsets(bottom = 36.dp)),
+                ),
+        ) {
+            val availableHeight = maxHeight
+            Column(Modifier.fillMaxSize()) {
+                ConversationDetailHeader(conversation, characterArtwork, compact = availableHeight < 420.dp, onBack = onBack)
                 ConversationDetailMessages(
                     conversation = conversation,
                     uiState = uiState,
                     darkTheme = darkTheme,
-                    showKromerSample = showKromerSample,
                     onIntent = onIntent,
-                    onSuggestion = { onIntent(ConversationDetailIntent.UpdateMessageDraft(it)) },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
+                if (availableHeight >= 300.dp &&
+                    chat != null &&
+                    chat.messages.isEmpty() &&
+                    chat.pendingSend == null &&
+                    chat.turnsLeft != 0
+                ) {
+                    ConversationReplySuggestions(
+                        label = Res.string.conversation_first_chat_suggestions,
+                        suggestions =
+                            persistentListOf(
+                                stringResource(Res.string.conversation_first_chat_suggestion_name),
+                                stringResource(Res.string.conversation_first_chat_suggestion_place),
+                                stringResource(Res.string.conversation_first_chat_suggestion_reason),
+                            ),
+                        canSelect = chat::canSendMessage,
+                        onSelect = { onIntent(ConversationDetailIntent.SendSuggestion(it)) },
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                    )
+                }
                 chat?.turnsLeft?.let { turnsLeft ->
                     Text(
                         text =
@@ -204,9 +214,7 @@ private fun ConversationDetailMessages(
     conversation: Conversation,
     uiState: ConversationDetailUiState,
     darkTheme: Boolean,
-    showKromerSample: Boolean,
     onIntent: (ConversationDetailIntent) -> Unit,
-    onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
@@ -232,18 +240,14 @@ private fun ConversationDetailMessages(
         }
 
         is ConversationDetailUiState.Success -> {
-            val latestMessage = uiState.messages.firstOrNull()
             val pending = uiState.pendingSend
-            if (latestMessage == null && pending == null) {
-                Box(modifier, contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(Res.string.conversation_empty),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            if (uiState.messages.isEmpty() && pending == null) {
+                ConversationFirstChat(conversation, modifier)
                 return
             }
 
+            val latestReply = uiState.messages.firstOrNull { !it.fromUser }
+            val avatarImage = rememberConversationImage(conversation.avatarUrl)
             val listState = rememberLazyListState()
             LaunchedEffect(pending?.clientMessageId) {
                 if (pending != null) listState.scrollToItem(0)
@@ -253,27 +257,18 @@ private fun ConversationDetailMessages(
                 modifier = modifier,
                 state = listState,
                 reverseLayout = true,
-                verticalArrangement = if (showKromerSample) Arrangement.Top else Arrangement.Bottom,
-                contentPadding =
-                    PaddingValues(
-                        start = 20.dp,
-                        top = 18.dp,
-                        end = 20.dp,
-                        bottom = 16.dp,
-                    ),
+                verticalArrangement = Arrangement.Top,
+                contentPadding = PaddingValues(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 16.dp),
             ) {
-                if (pending == null && latestMessage != null && !latestMessage.fromUser && latestMessage.suggestions.isNotEmpty()) {
+                if (latestReply != null && latestReply.suggestions.isNotEmpty()) {
                     item(key = "suggestions") {
                         ConversationReplySuggestions(
-                            latestMessage.suggestions,
-                            darkTheme,
-                            onSuggestion,
+                            label = Res.string.conversation_reply_suggestions,
+                            suggestions = latestReply.suggestions,
+                            canSelect = uiState::canSendMessage,
+                            onSelect = { onIntent(ConversationDetailIntent.SendSuggestion(it)) },
+                            modifier = Modifier.widthIn(max = 280.dp).padding(top = 8.dp),
                         )
-                    }
-                }
-                if (showKromerSample) {
-                    item {
-                        ConversationTypingIndicator(Modifier.padding(start = 40.dp))
                     }
                 }
                 if (pending != null) {
@@ -282,6 +277,7 @@ private fun ConversationDetailMessages(
                             pending,
                             conversation,
                             darkTheme,
+                            avatarImage,
                             onRetry = { onIntent(ConversationDetailIntent.RetrySend) },
                             onClearFailure = { onIntent(ConversationDetailIntent.ClearFailedSend) },
                         )
@@ -292,19 +288,66 @@ private fun ConversationDetailMessages(
                         message,
                         conversation,
                         darkTheme,
-                        rounded =
-                            pending == null && message.id == latestMessage?.id,
+                        avatarImage,
                     )
                 }
                 if (uiState.olderMessages != OlderMessagesUiState.EXHAUSTED) {
                     item(key = "older-messages") {
-                        ConversationOlderMessages(uiState.olderMessages) {
-                            onIntent(
-                                ConversationDetailIntent.LoadOlderMessages,
-                            )
-                        }
+                        ConversationOlderMessages(uiState.olderMessages) { onIntent(ConversationDetailIntent.LoadOlderMessages) }
+                    }
+                } else if (conversation.originQuote != null) {
+                    item(key = "origin-quote") {
+                        ConversationQuote(conversation.originQuote, Modifier.padding(bottom = 12.dp))
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConversationFirstChat(
+    conversation: Conversation,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val lastLetter = conversation.name.lastOrNull()
+    val hasFinalConsonant = lastLetter != null && lastLetter in '가'..'힣' && (lastLetter - '가') % 28 != 0
+    Column(modifier.padding(horizontal = 20.dp)) {
+        conversation.originQuote?.let { ConversationQuote(it, Modifier.padding(top = 18.dp)) }
+        Box(
+            Modifier.fillMaxWidth().weight(1f).padding(bottom = 36.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.conversation_first_chat_title, conversation.name, if (hasFinalConsonant) "과" else "와"),
+                    color = colors.onBackground,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = 28.sp,
+                    textAlign = TextAlign.Center,
+                )
+                val prompt = stringResource(Res.string.conversation_first_chat_prompt)
+                val spoiler =
+                    conversation.knowsUntil?.let {
+                        stringResource(
+                            Res.string.conversation_first_chat_spoiler,
+                            conversation.name,
+                            if (hasFinalConsonant) "은" else "는",
+                            it.number,
+                        )
+                    }
+                Text(
+                    text = listOfNotNull(spoiler, prompt).joinToString("\n"),
+                    color = colors.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }
@@ -315,13 +358,13 @@ private fun ConversationHistoryMessage(
     message: ConversationMessage,
     conversation: Conversation,
     darkTheme: Boolean,
-    rounded: Boolean,
+    avatarImage: ImageBitmap?,
 ) {
     Column {
-        message.quote?.let { quote ->
-            ConversationQuote(quote, darkTheme, Modifier.padding(bottom = 24.dp))
+        message.quote?.takeUnless { it == conversation.originQuote }?.let { quote ->
+            ConversationQuote(quote, Modifier.padding(bottom = 12.dp))
         }
-        ConversationMessageBubble(message.text, conversation, message.fromUser, darkTheme, rounded)
+        ConversationMessageBubble(message.text, conversation, message.fromUser, darkTheme, avatarImage)
         message.card?.let { card ->
             Column(
                 Modifier
@@ -353,6 +396,7 @@ private fun ConversationPendingMessage(
     pending: PendingMessageUiState,
     conversation: Conversation,
     darkTheme: Boolean,
+    avatarImage: ImageBitmap?,
     onRetry: () -> Unit,
     onClearFailure: () -> Unit,
 ) {
@@ -361,14 +405,14 @@ private fun ConversationPendingMessage(
             pending.userMessage,
             conversation,
             darkTheme,
-            rounded = pending.reply == null,
+            avatarImage,
         )
         pending.reply?.let {
             ConversationHistoryMessage(
                 it,
                 conversation,
                 darkTheme,
-                rounded = true,
+                avatarImage,
             )
         }
         val failure = pending.failure
@@ -400,18 +444,7 @@ private fun ConversationPendingMessage(
                     ConversationPhase.CHECKING -> Res.string.conversation_checking_reply
                     null -> Res.string.conversation_sending
                 }
-            Row(
-                Modifier.padding(start = 40.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ConversationTypingIndicator()
-                Text(
-                    stringResource(label),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+            ConversationTypingIndicator(conversation, darkTheme, avatarImage, stringResource(label))
         }
     }
 }
@@ -452,116 +485,32 @@ private fun ConversationOlderMessages(
 }
 
 @Composable
-private fun ConversationDetailHeader(
-    conversation: Conversation,
-    showKromerSample: Boolean,
-    darkTheme: Boolean,
-    onBack: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val backLabel = stringResource(Res.string.reader_back)
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(colors.surface)
-                    .clickable(role = Role.Button, onClick = onBack)
-                    .semantics { contentDescription = backLabel },
-            contentAlignment = Alignment.Center,
-        ) {
-            ConversationArrow("←", colors.onBackground)
-        }
-        ConversationAvatar(conversation.character, size = 44.dp, name = conversation.name)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = conversation.name,
-                color = colors.onBackground,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 22.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text =
-                    stringResource(
-                        if (showKromerSample) Res.string.conversation_kromer_scene else Res.string.conversation_book_title_format,
-                        conversation.bookTitle,
-                    ),
-                color = colors.outline,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 16.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (showKromerSample) {
-            Row(
-                modifier =
-                    Modifier
-                        .background(Color(0x264FB07F), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ConversationArtwork(Res.drawable.conversation_spoiler_dot, Modifier.size(8.dp))
-                Text(
-                    text = stringResource(Res.string.conversation_kromer_spoiler_limit),
-                    color = if (darkTheme) Color(0xFF7FD3A6) else Color(0xFF2E8A5C),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 16.sp,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun ConversationQuote(
     quote: String,
-    darkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(BookieRadius.Medium)
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 96.dp)
-                .then(
-                    if (darkTheme) {
-                        Modifier
-                    } else {
-                        Modifier.shadow(
-                            4.dp,
-                            shape,
-                            spotColor = Color.Black.copy(alpha = 0.2f),
-                        )
-                    },
-                ).background(colors.surface, shape)
+                .background(colors.surface, shape)
                 .border(1.dp, colors.outlineVariant, shape)
                 .drawBehind {
+                    val verticalInset = 16.dp.toPx()
                     drawRoundRect(
-                        color = MessageAccent,
-                        topLeft = Offset(18.dp.toPx(), 20.dp.toPx()),
-                        size = Size(3.dp.toPx(), 56.dp.toPx()),
-                        cornerRadius = CornerRadius(2.dp.toPx()),
+                        color = BookieAccentColors.Orange,
+                        topLeft = Offset(16.dp.toPx(), verticalInset),
+                        size = Size(2.dp.toPx(), (size.height - 2 * verticalInset).coerceAtLeast(0f)),
+                        cornerRadius = CornerRadius(1.dp.toPx()),
                     )
-                }.padding(start = 34.dp, top = 16.dp, end = 20.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+                }.padding(start = 32.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text(
             text = stringResource(Res.string.conversation_starting_sentence),
-            color = MessageAccent,
+            color = BookieAccentColors.Orange,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 16.sp,
@@ -570,8 +519,7 @@ private fun ConversationQuote(
             text = quote,
             color = colors.onBackground,
             fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            lineHeight = 22.sp,
+            lineHeight = 21.sp,
         )
     }
 }
@@ -582,29 +530,17 @@ private fun ConversationMessageBubble(
     conversation: Conversation,
     fromUser: Boolean,
     darkTheme: Boolean,
-    rounded: Boolean,
+    avatarImage: ImageBitmap?,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape =
-        if (rounded) {
-            RoundedCornerShape(
-                topStart = 6.dp,
-                topEnd = 12.dp,
-                bottomEnd = 12.dp,
-                bottomStart = 12.dp,
-            )
-        } else {
-            RoundedCornerShape(4.dp)
-        }
+    val shape = RoundedCornerShape(14.dp)
     Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(start = if (fromUser) 40.dp else 0.dp, bottom = 10.dp),
-        horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = if (fromUser) 48.dp else 0.dp, bottom = 12.dp),
+        horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Bottom,
     ) {
         if (!fromUser) {
-            ConversationAvatar(conversation.character, size = 32.dp, name = conversation.name)
+            ConversationDetailAvatar(conversation, darkTheme, avatarImage)
         }
         Text(
             text = text,
@@ -612,58 +548,84 @@ private fun ConversationMessageBubble(
                 Modifier
                     .widthIn(max = 276.dp)
                     .background(if (fromUser) colors.inverseSurface else colors.surface, shape)
-                    .then(
-                        if (fromUser || darkTheme) {
-                            Modifier
-                        } else {
-                            Modifier.border(
-                                1.dp,
-                                colors.outlineVariant,
-                                shape,
-                            )
-                        },
-                    ).padding(start = 18.dp, top = 14.dp, end = 14.dp, bottom = 14.dp),
+                    .then(if (fromUser) Modifier else Modifier.border(1.dp, colors.outlineVariant, shape))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
             color = if (fromUser) colors.inverseOnSurface else colors.onBackground,
-            fontSize = 15.sp,
-            lineHeight = 23.sp,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
         )
     }
 }
 
 @Composable
-private fun ConversationTypingIndicator(modifier: Modifier = Modifier) {
+private fun ConversationDetailAvatar(
+    conversation: Conversation,
+    darkTheme: Boolean,
+    avatarImage: ImageBitmap?,
+) {
+    val illustration = conversation.bookieIllustration()
+    if (avatarImage == null && illustration != null) {
+        BookieAvatar(illustration, null, Modifier.size(38.dp))
+    } else {
+        ConversationAvatar(
+            character = conversation.character,
+            size = 38.dp,
+            name = conversation.name,
+            avatarImage = avatarImage,
+            darkTheme = darkTheme,
+        )
+    }
+}
+
+@Composable
+private fun ConversationTypingIndicator(
+    conversation: Conversation,
+    darkTheme: Boolean,
+    avatarImage: ImageBitmap?,
+    label: String,
+) {
     val colors = MaterialTheme.colorScheme
-    Canvas(
-        modifier
-            .size(64.dp, 36.dp)
-            .background(colors.surface, RoundedCornerShape(10.dp)),
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Bottom,
     ) {
-        repeat(3) { index ->
-            drawCircle(
-                color = colors.outline,
-                radius = 3.dp.toPx(),
-                center = Offset((19 + index * 12).dp.toPx(), center.y),
-            )
+        ConversationDetailAvatar(conversation, darkTheme, avatarImage)
+        Canvas(
+            Modifier
+                .size(62.dp, 40.dp)
+                .background(colors.surface, shape)
+                .border(1.dp, colors.outlineVariant, shape)
+                .semantics { contentDescription = label },
+        ) {
+            repeat(3) { index ->
+                drawCircle(
+                    color = colors.outline,
+                    radius = 2.5.dp.toPx(),
+                    center = Offset(center.x + ((index - 1) * 12).dp.toPx(), center.y),
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun ConversationReplySuggestions(
+    label: StringResource,
     suggestions: ImmutableList<String>,
-    darkTheme: Boolean,
+    canSelect: (String) -> Boolean,
     onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val background = if (isSystemInDarkTheme()) colors.background else colors.surface
     val shape = RoundedCornerShape(10.dp)
-    Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val styles = bookieTextStyles()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            text = stringResource(Res.string.conversation_reply_suggestions),
-            modifier = Modifier.padding(start = 4.dp),
-            color = colors.outline,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            lineHeight = 18.sp,
+            text = stringResource(label),
+            color = colors.onSurfaceVariant,
+            style = styles.caption.copy(lineHeight = 14.sp),
         )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -675,24 +637,12 @@ private fun ConversationReplySuggestions(
                     modifier =
                         Modifier
                             .clip(shape)
-                            .background(colors.surface)
-                            .then(
-                                if (darkTheme) {
-                                    Modifier
-                                } else {
-                                    Modifier.border(
-                                        1.dp,
-                                        colors.outlineVariant,
-                                        shape,
-                                    )
-                                },
-                            ).clickable(role = Role.Button) { onSelect(suggestion) }
-                            .heightIn(min = 38.dp)
-                            .padding(horizontal = 15.dp, vertical = 10.dp),
+                            .background(background)
+                            .border(1.dp, colors.outlineVariant, shape)
+                            .clickable(enabled = canSelect(suggestion), role = Role.Button) { onSelect(suggestion) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     color = colors.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 18.sp,
+                    style = styles.supportingText.copy(fontWeight = FontWeight.Medium, lineHeight = 18.sp),
                 )
             }
         }
@@ -710,23 +660,22 @@ private fun ConversationComposer(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(BookieRadius.Medium)
     val hint = stringResource(Res.string.conversation_message_hint, name)
     val sendLabel = stringResource(Res.string.conversation_send)
     val inputStyle =
-        MaterialTheme.typography.bodyLarge.copy(
+        bookieTextStyles().bodyValue.copy(
             color = colors.onBackground,
-            fontSize = 15.sp,
-            lineHeight = 22.sp,
+            lineHeight = 16.sp,
         )
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = BookieSpacing.ButtonHeight)
                 .background(colors.surface, shape)
                 .border(1.dp, colors.outlineVariant, shape)
-                .padding(start = 21.dp, top = 8.dp, end = 12.dp, bottom = 8.dp),
+                .padding(start = 18.dp, top = 8.dp, end = 9.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -757,32 +706,16 @@ private fun ConversationComposer(
         Box(
             modifier =
                 Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .background(if (canSend) MessageAccent else colors.outlineVariant)
+                    .background(BookieAccentColors.Orange.copy(alpha = if (enabled) 1f else 0.4f))
                     .clickable(enabled = canSend, role = Role.Button, onClick = onSend)
                     .semantics { contentDescription = sendLabel },
             contentAlignment = Alignment.Center,
         ) {
-            ConversationArrow("↑", Color(0xFFFFF6EC))
+            ConversationArtwork(Res.drawable.conversation_detail_send, Modifier.size(18.dp))
         }
     }
-}
-
-@Composable
-private fun ConversationArrow(
-    arrow: String,
-    color: Color,
-) {
-    Text(
-        text = arrow,
-        modifier = Modifier.clearAndSetSemantics {},
-        color = color,
-        fontFamily = FontFamily(Font(Res.font.gothic_a1_bold, FontWeight.Bold)),
-        fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-    )
 }
 
 @Preview(name = "Light", widthDp = 430, heightDp = 932, uiMode = 16)
@@ -790,16 +723,7 @@ private fun ConversationArrow(
 @Composable
 private fun ConversationDetailPreview() {
     ConversationDetailScreen(
-        conversation =
-            Conversation(
-                id = "preview-kromer",
-                character = ConversationCharacter.KROMER,
-                name = "크로머",
-                bookId = "demian",
-                bookTitle = "데미안",
-                lastMessage = null,
-                updatedAt = Clock.System.now(),
-            ),
+        conversation = previewConversation().copy(originQuote = stringResource(Res.string.conversation_kromer_quote)),
         onBack = {},
         uiState =
             ConversationDetailUiState.Success(
@@ -825,12 +749,34 @@ private fun ConversationDetailPreview() {
                             id = "1",
                             text = stringResource(Res.string.conversation_kromer_first_message),
                             fromUser = false,
-                            quote = stringResource(Res.string.conversation_kromer_quote),
                         ),
                     ),
                 olderMessages = OlderMessagesUiState.EXHAUSTED,
             ),
         onIntent = {},
-        showKromerSample = true,
     )
 }
+
+@Preview(name = "First chat · Light", widthDp = 430, heightDp = 932, uiMode = 16)
+@Preview(name = "First chat · Dark", widthDp = 430, heightDp = 932, uiMode = 32)
+@Composable
+private fun ConversationFirstChatPreview() {
+    ConversationDetailScreen(
+        conversation = previewConversation(),
+        uiState = ConversationDetailUiState.Success(persistentListOf(), OlderMessagesUiState.EXHAUSTED),
+        onBack = {},
+        onIntent = {},
+    )
+}
+
+private fun previewConversation(): Conversation =
+    Conversation(
+        id = "preview-kromer",
+        character = ConversationCharacter.KROMER,
+        name = "크로머",
+        bookId = "demian",
+        bookTitle = "데미안",
+        lastMessage = null,
+        updatedAt = Clock.System.now(),
+        knowsUntil = ConversationChapter(1, "다리 밑"),
+    )

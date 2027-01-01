@@ -11,6 +11,10 @@ internal sealed interface ConversationDetailIntent {
 
     data object SendMessage : ConversationDetailIntent
 
+    data class SendSuggestion(
+        val text: String,
+    ) : ConversationDetailIntent
+
     data object RetrySend : ConversationDetailIntent
 
     data object ClearFailedSend : ConversationDetailIntent

@@ -13,6 +13,7 @@ import read.book.bookie.shared.data.conversation.api.sse.ConversationSseEvent
 import read.book.bookie.shared.data.network.mapDataErrors
 import read.book.bookie.shared.domain.common.DataError
 import read.book.bookie.shared.domain.conversation.Conversation
+import read.book.bookie.shared.domain.conversation.ConversationChapter
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationMessage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePage
@@ -118,7 +119,7 @@ internal class ConversationRepositoryImpl(
         ConversationMessage(
             id = id,
             text = text,
-            fromUser = role == "user",
+            fromUser = role.isReaderRole,
             quote = passage?.quote,
             suggestions = suggestions.orEmpty().toImmutableList(),
             clientMessageId = clientMessageId,
@@ -141,7 +142,7 @@ internal class ConversationRepositoryImpl(
                 lastMessage?.let {
                     ConversationMessagePreview(
                         it.text,
-                        fromUser = it.role == "user",
+                        fromUser = it.role.isReaderRole,
                         at = it.at,
                     )
                 },
@@ -149,5 +150,10 @@ internal class ConversationRepositoryImpl(
             unreadCount = unreadCount,
             characterId = character.id,
             avatarUrl = character.avatarUrl,
+            knowsUntil = knowsUntil?.chapter?.let { ConversationChapter(it, knowsUntil.title) },
+            originQuote = origin?.quote?.takeIf { it.isNotBlank() },
         )
+
+    private val String.isReaderRole: Boolean
+        get() = this == "user" || this == "reader"
 }

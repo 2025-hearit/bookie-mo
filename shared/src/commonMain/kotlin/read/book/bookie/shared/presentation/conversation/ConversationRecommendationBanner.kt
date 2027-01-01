@@ -47,7 +47,7 @@ internal fun ConversationRecommendationBanner(
 ) {
     val portrait = rememberConversationImage(character.portraitUrl)
     val localCreature = character.bookId == "frankenstein" && character.characterId == "creature"
-    val accent = character.color?.let(::recommendationColor)
+    val accent = character.color?.let(::conversationAccentColor)
     val startColor = accent ?: Color(0xFF6251B4)
     val endColor = accent?.let { lerp(it, Color.Black, 0.24f) } ?: Color(0xFF43378A)
     val brush =
@@ -136,7 +136,7 @@ internal fun ConversationRecommendationBanner(
     }
 }
 
-private fun recommendationColor(value: String): Color? {
+internal fun conversationAccentColor(value: String): Color? {
     if (value.length != 7 || !value.startsWith('#')) return null
     return value.drop(1).toLongOrNull(16)?.let { Color(0xFF000000 or it) }
 }

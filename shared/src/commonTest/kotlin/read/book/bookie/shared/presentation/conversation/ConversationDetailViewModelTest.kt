@@ -44,6 +44,40 @@ class ConversationDetailViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
+    fun `추천 문구를 바로 전송하면서 작성 중인 초안을 유지한다`() =
+        runTest(dispatcher) {
+            val finishSend = CompletableDeferred<Unit>()
+            val sentMessages = mutableListOf<String>()
+            val repository =
+                MessagesRepository(
+                    { ConversationMessagePage(persistentListOf(), hasMore = false) },
+                    onSend = { id, text ->
+                        flow {
+                            sentMessages += text
+                            finishSend.await()
+                            emit(ConversationSendEvent.Reply(ConversationMessage("reply", "안녕", false, replyTo = id)))
+                        }
+                    },
+                )
+            val viewModel = ConversationDetailViewModel("selected", repository) {}
+            advanceUntilIdle()
+
+            viewModel.onIntent(ConversationDetailIntent.UpdateMessageDraft("쓰던 메시지"))
+            viewModel.onIntent(ConversationDetailIntent.SendSuggestion("안녕, 넌 누구야?"))
+            viewModel.onIntent(ConversationDetailIntent.SendSuggestion("여기서 뭐 하고 있어?"))
+            advanceUntilIdle()
+
+            assertEquals(listOf("안녕, 넌 누구야?"), sentMessages)
+            assertEquals("안녕, 넌 누구야?", viewModel.success().pendingSend?.text)
+            assertEquals("쓰던 메시지", viewModel.success().draft)
+
+            finishSend.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf("안녕", "안녕, 넌 누구야?"), viewModel.success().messages.map { it.text })
+            assertEquals("쓰던 메시지", viewModel.success().draft)
+        }
+
+    @Test
     fun `선택한 대화의 첫 페이지를 요청하고 실패 시 다시 시도한다`() =
         runTest(dispatcher) {
             val repository =

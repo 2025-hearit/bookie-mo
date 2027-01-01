@@ -21,7 +21,10 @@ internal sealed interface ConversationDetailUiState {
         val turnsLeft: Int? = null,
     ) : ConversationDetailUiState {
         val canSend: Boolean
-            get() = draft.isNotBlank() && draft.length <= MAX_MESSAGE_LENGTH && pendingSend == null && turnsLeft != 0
+            get() = canSendMessage(draft)
+
+        fun canSendMessage(text: String): Boolean =
+            text.isNotBlank() && text.length <= MAX_MESSAGE_LENGTH && pendingSend == null && turnsLeft != 0
     }
 
     data object Error : ConversationDetailUiState

@@ -64,6 +64,10 @@ internal class ConversationDetailViewModel(
                 sendMessage()
             }
 
+            is ConversationDetailIntent.SendSuggestion -> {
+                sendMessage(intent.text)
+            }
+
             ConversationDetailIntent.RetrySend -> {
                 retrySend()
             }
@@ -123,16 +127,17 @@ internal class ConversationDetailViewModel(
         }
     }
 
-    private fun sendMessage() {
+    private fun sendMessage(suggestion: String? = null) {
         val state = currentState as? ConversationDetailUiState.Success ?: return
-        if (!state.canSend) return
+        val message = suggestion ?: state.draft
+        if (!state.canSendMessage(message)) return
 
-        val text = state.draft.trim()
-        val clientMessageId =
-            editableSend?.takeIf { it.text == text }?.clientMessageId ?: Uuid.random().toString()
-        editableSend = null
+        val text = message.trim()
+        val previousSend = editableSend?.takeIf { it.text == text }
+        val clientMessageId = previousSend?.clientMessageId ?: Uuid.random().toString()
+        if (suggestion == null || previousSend != null) editableSend = null
         val pending = PendingMessageUiState(clientMessageId, text)
-        updateSuccess { copy(draft = "", pendingSend = pending) }
+        updateSuccess { copy(draft = if (suggestion == null) "" else draft, pendingSend = pending) }
         send(pending)
     }
 
