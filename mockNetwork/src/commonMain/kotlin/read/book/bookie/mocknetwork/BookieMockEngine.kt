@@ -15,9 +15,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.writeStringUtf8
 import io.ktor.utils.io.writer
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Instant
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -29,12 +28,14 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 
 private val prettyJson = Json { prettyPrint = true }
 private val jsonHeaders =
     headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
 
-private suspend fun HttpRequestData.readAuthRequestField(name: String): String? =
+private suspend fun HttpRequestData.readStringField(name: String): String? =
     try {
         val payload = Json.parseToJsonElement(body.toByteArray().decodeToString()) as? JsonObject
         (payload?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -46,6 +47,7 @@ class BookieMockEngine(
     private val log: ((String) -> Unit)? = null,
 ) : HttpClientEngineFactory<HttpClientEngineConfig> {
     override fun create(block: HttpClientEngineConfig.() -> Unit): HttpClientEngine {
+        val readingPosition = MutableStateFlow<String?>(null)
         val chats =
             mockConversations.associate { conversation ->
                 val path = conversation.messagesPath()
@@ -74,7 +76,7 @@ class BookieMockEngine(
                             }
 
                             "/v1/auth/google" -> {
-                                if (request.readAuthRequestField("id_token") != "mock-google-id-token") {
+                                if (request.readStringField("id_token") != "mock-google-id-token") {
                                     return@addHandler respondError(HttpStatusCode.Unauthorized)
                                 }
                                 return@addHandler respond(
@@ -93,7 +95,7 @@ class BookieMockEngine(
                             }
 
                             "/v1/auth/logout" -> {
-                                if (request.readAuthRequestField("refresh_token") !in
+                                if (request.readStringField("refresh_token") !in
                                     setOf(
                                         "mock-refresh",
                                         "mock-refreshed-refresh",
@@ -116,11 +118,20 @@ class BookieMockEngine(
                     val isConversationRequest =
                         (request.method == HttpMethod.Get && (path == "/v1/conversations" || chat != null)) ||
                             (request.method == HttpMethod.Post && chat != null) || readConversation != null
-                    if (isConversationRequest) {
+                    val isReaderRequest = path in mockDemianApiPaths
+                    if (isConversationRequest || isReaderRequest) {
                         val authorization = request.headers[HttpHeaders.Authorization]
                         if (authorization != "Bearer mock-access" && authorization != "Bearer mock-refreshed-access") {
                             return@addHandler respondError(HttpStatusCode.Unauthorized)
                         }
+                    }
+                    if (request.method == HttpMethod.Put && path == DEMIAN_PROGRESS_PATH) {
+                        val paragraphId = request.readStringField("paragraph_id")
+                        if (paragraphId == null || paragraphId !in mockDemianParagraphIds) {
+                            return@addHandler respondError(HttpStatusCode.BadRequest)
+                        }
+                        readingPosition.value = paragraphId
+                        return@addHandler respond("", status = HttpStatusCode.NoContent)
                     }
                     if (request.method == HttpMethod.Post && chat != null) {
                         val send =
@@ -159,6 +170,24 @@ class BookieMockEngine(
 
                             request.method != HttpMethod.Get -> {
                                 null
+                            }
+
+                            path == DEMIAN_BOOK_PATH -> {
+                                mockDemianBook
+                            }
+
+                            path == DEMIAN_CHAPTER_PATH -> {
+                                mockDemianChapter
+                            }
+
+                            path == DEMIAN_PROGRESS_PATH -> {
+                                readingPosition.value?.let { paragraphId ->
+                                    buildJsonObject { put("current", JsonPrimitive(paragraphId)) }
+                                }
+                            }
+
+                            path == DEMIAN_ANNOTATIONS_PATH -> {
+                                buildJsonObject { put("annotations", JsonArray(emptyList())) }
                             }
 
                             path == "/v1/conversations" -> {

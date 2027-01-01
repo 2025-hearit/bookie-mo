@@ -9,6 +9,8 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -19,6 +21,7 @@ import read.book.bookie.shared.data.auth.DevelopmentSignIn
 import read.book.bookie.shared.data.auth.SettingsTokenStore
 import read.book.bookie.shared.data.auth.TokenStore
 import read.book.bookie.shared.data.auth.Tokens
+import read.book.bookie.shared.data.book.BookCache
 import read.book.bookie.shared.data.book.DefaultBookRepository
 import read.book.bookie.shared.data.network.engineHttpClientFactory
 import read.book.bookie.shared.data.reader.SettingsReaderPreferences
@@ -26,6 +29,7 @@ import read.book.bookie.shared.domain.book.BookRepository
 import read.book.bookie.shared.domain.common.DataError
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.conversation.ConversationSendEvent
+import read.book.bookie.shared.domain.reader.AnnotationRepository
 import read.book.bookie.shared.domain.reader.ReaderPreferences
 import read.book.bookie.shared.domain.reader.SavedPosition
 import read.book.bookie.shared.presentation.conversation.ConversationDetailViewModel
@@ -94,6 +98,36 @@ class KoinModulesTest {
             app.close()
         }
     }
+
+    @Test
+    fun `모의 서버에서 데미안 본문을 열고 읽기 위치를 저장해 다시 불러온다`() =
+        runTest {
+            val mockModules = appModules(engineHttpClientFactory(BookieMockEngine()), tokenSettings = MapSettings())
+            val app =
+                koinApplication {
+                    modules(mockModules + module { factory { BookCache(FakeFileSystem(), "/cache".toPath()) } })
+                }
+            try {
+                val koin = app.koin
+                koin.get<AuthSession>().signInWithGoogle("mock-google-id-token")
+                val repository = koin.get<BookRepository>()
+                val book = repository.openBook("demian")
+                val paragraphs = book.chapters.single().paragraphs
+                val firstSentence = paragraphs.first().sentences.first()
+                val lastParagraph = paragraphs.last().id
+
+                assertEquals("데미안", book.title)
+                assertEquals("도서관 창가에 앉아 노트를 펼쳤다.", firstSentence.text)
+                assertNull(repository.currentParagraph(book.id))
+                assertEquals(emptyList(), koin.get<AnnotationRepository>().annotations(book.id))
+
+                repository.saveProgress(book.id, current = lastParagraph, furthest = lastParagraph)
+
+                assertEquals(lastParagraph, repository.currentParagraph(book.id))
+            } finally {
+                app.close()
+            }
+        }
 
     @Test
     fun `Mock 로그인 후 대화 목록을 조회하고 토큰은 메모리에만 저장한다`() =
