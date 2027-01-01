@@ -3,6 +3,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- 문장 카드를 인스타그램으로 보낼 때 이미지 읽기 권한을 주려면 패키지가 보여야 한다. -->
+    <queries>
+        <package android:name="com.instagram.android" />
+    </queries>
+
     <application
         android:name="${bookieApplication}"
         android:allowBackup="true"
