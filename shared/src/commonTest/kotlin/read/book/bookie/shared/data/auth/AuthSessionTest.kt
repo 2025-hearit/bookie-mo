@@ -222,6 +222,60 @@ class AuthSessionTest {
         }
 
     @Test
+    fun `갱신 토큰을 저장하지 못해도 요청은 새 토큰으로 재시도하고 다음 요청에서 다시 저장한다`() =
+        runTest {
+            store.save(Tokens("old-access", "old-refresh", "bookie-user"))
+            var storageUnavailable = true
+            val flakyStore =
+                object : TokenStore by store {
+                    override fun save(tokens: Tokens) {
+                        if (storageUnavailable) throw IOException("Token storage unavailable")
+                        store.save(tokens)
+                    }
+                }
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/v1/auth/refresh" -> {
+                            respond(tokens("new"), headers = jsonHeaders)
+                        }
+
+                        "/v1/me" -> {
+                            if (request.headers[HttpHeaders.Authorization] == "Bearer new-access") {
+                                respond("")
+                            } else {
+                                respondError(HttpStatusCode.Unauthorized)
+                            }
+                        }
+
+                        else -> {
+                            error("Unexpected path ${request.url.encodedPath}")
+                        }
+                    }
+                }
+            plainHttpClient(config, engine).use { plain ->
+                val session =
+                    AuthSession(AuthApi(plain), null, flakyStore, revocationScope = backgroundScope)
+                val originalSession =
+                    assertNotNull(session.getOrRestoreCredentials()).signedInSession
+                apiHttpClient(config, session, engine).use { api ->
+                    assertEquals(HttpStatusCode.OK, api.get("v1/me").status)
+                    assertSame(originalSession, session.status.value)
+                    assertNull(store.load())
+                    assertEquals(HttpStatusCode.OK, api.get("v1/me").status)
+
+                    storageUnavailable = false
+                    assertEquals(HttpStatusCode.OK, api.get("v1/me").status)
+                    assertEquals(Tokens("new-access", "new-refresh", "bookie-user"), store.load())
+                    assertEquals(
+                        1,
+                        engine.requestHistory.count { it.url.encodedPath == "/v1/auth/refresh" },
+                    )
+                }
+            }
+        }
+
+    @Test
     fun `갱신이 거절되면 세션을 비우고 이전 요청으로 새 계정을 갱신하지 않는다`() =
         runTest {
             store.save(Tokens("expired-access", "expired-refresh", "old-user"))

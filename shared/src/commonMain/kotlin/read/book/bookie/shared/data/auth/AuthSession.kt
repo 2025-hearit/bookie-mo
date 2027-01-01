@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -54,6 +55,7 @@ internal class AuthSession(
 ) {
     private val mutex = Mutex()
     private var credentials: SessionCredentials? = null
+    private var refreshedTokensNeedSaving = false
     private val _status = MutableStateFlow<AuthStatus>(AuthStatus.Restoring)
     val status = _status.asStateFlow()
 
@@ -65,7 +67,9 @@ internal class AuthSession(
                     withContext(Dispatchers.IO) { tokenStore.load() }?.let { SessionCredentials(it) }
                 _status.value = credentials?.signedInSession ?: AuthStatus.SignedOut
             }
-            credentials ?: signInForDevelopment()
+            val current = credentials ?: return@withLock signInForDevelopment()
+            if (refreshedTokensNeedSaving) persistRefreshedTokens(current.tokens)
+            current
         }
 
     suspend fun signInWithGoogle(idToken: String) {
@@ -93,12 +97,15 @@ internal class AuthSession(
                         clearCredentials()
                         return@withLock null
                     }
-                    saveCredentials(
+                    val refreshed =
                         SessionCredentials(
                             refreshedTokens.copy(accountId = accountId),
                             current.signedInSession,
-                        ),
-                    )
+                        )
+                    // 서버가 이전 토큰을 이미 폐기했으므로 기기 저장 결과와 관계없이 새 토큰부터 사용한다.
+                    credentials = refreshed
+                    persistRefreshedTokens(refreshed.tokens)
+                    refreshed
                 } catch (error: ClientRequestException) {
                     if (error.response.status != HttpStatusCode.Unauthorized) throw error
                     clearCredentials()
@@ -132,11 +139,37 @@ internal class AuthSession(
     private suspend fun signInForDevelopment(): SessionCredentials? =
         developmentSignIn?.signIn()?.let { saveCredentials(SessionCredentials(it)) }
 
+    private suspend fun persistRefreshedTokens(tokens: Tokens) {
+        refreshedTokensNeedSaving =
+            withContext(NonCancellable + Dispatchers.IO) {
+                try {
+                    tokenStore.save(tokens)
+                    false
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    try {
+                        // 앱 재시작 시 이미 교체된 refresh token을 다시 쓰지 않도록 이전 저장본을 제거한다.
+                        tokenStore.clear()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        // 삭제도 실패했으면 메모리 세션을 유지하고 다음 요청에서 다시 저장한다.
+                    }
+                    true
+                }
+            }
+    }
+
     private suspend fun saveCredentials(newCredentials: SessionCredentials): SessionCredentials =
         withContext(NonCancellable) {
             withContext(Dispatchers.IO) { tokenStore.save(newCredentials.tokens) }
-            credentials?.signedInSession?.takeIf { it !== newCredentials.signedInSession }?.cancelReaderWork()
+            credentials
+                ?.signedInSession
+                ?.takeIf { it !== newCredentials.signedInSession }
+                ?.cancelReaderWork()
             credentials = newCredentials
+            refreshedTokensNeedSaving = false
             _status.value = newCredentials.signedInSession
             newCredentials
         }
@@ -145,6 +178,7 @@ internal class AuthSession(
         withContext(Dispatchers.IO) { tokenStore.clear() }
         credentials?.signedInSession?.cancelReaderWork()
         credentials = null
+        refreshedTokensNeedSaving = false
         _status.value = AuthStatus.SignedOut
     }
 }
