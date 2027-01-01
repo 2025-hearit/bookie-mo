@@ -1,5 +1,11 @@
 package read.book.bookie.shared.presentation.reader.ui
 
+import bookie.shared.generated.resources.reader_progress_bar
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.reader_bookmark_add
 import bookie.shared.generated.resources.reader_bookmark_remove
@@ -220,11 +226,21 @@ private fun ProgressScrubber(
     // pointerInput(Unit) 은 다시 시작하지 않으므로 최신 콜백을 꺼내 쓴다.
     val currentScrub by rememberUpdatedState(onScrub)
     val currentSeek by rememberUpdatedState(onSeek)
+    val label = stringResource(Res.string.reader_progress_bar)
     Box(
         Modifier
             .fillMaxWidth()
             .height(20.dp)
             .onSizeChanged { width = it.width.coerceAtLeast(1) }
+            // 끌기 대신 TalkBack·VoiceOver 의 값 조절로도 옮길 수 있게 한다.
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                setProgress { target ->
+                    currentSeek(target.coerceIn(0f, 1f))
+                    true
+                }
+            }
             .pointerInput(Unit) {
                 fun at(x: Float) = (x / width).coerceIn(0f, 1f).also { last = it }
                 detectHorizontalDragGestures(

@@ -61,6 +61,7 @@
     <string name="reader_filter_all">전체</string>
     <string name="reader_annotations_filter_empty">이 조건에 맞는 문장이 없어요</string>
 
+    <string name="reader_progress_bar">읽은 위치</string>
     <string name="reader_return">읽던 곳으로</string>
 
     <string name="reader_share_saved">사진에 저장했어요</string>

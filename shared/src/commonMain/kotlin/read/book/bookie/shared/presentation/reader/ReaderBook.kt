@@ -11,6 +11,11 @@ data class ReaderBook(
     val author: String,
     val chapters: List<ReaderChapter>,
 ) {
+    /** 내 문장 목록처럼 문단을 여러 번 찾을 때 책 전체를 다시 훑지 않게 한 번만 만든다. */
+    private val paragraphs: Map<String, ReaderBlock.Paragraph> by lazy {
+        chapters.flatMap { it.blocks }.filterIsInstance<ReaderBlock.Paragraph>().associateBy { it.paragraphId }
+    }
+
     /** 문단 id → 화면 위치. 다른 판에서 없어진 문단이면 같은 장에서 그 앞의 가장 가까운 문단, 장도 없으면 책 처음. */
     fun positionOf(paragraphId: String, offset: Int = 0): ReadingPosition {
         val number = chapterNumberOf(paragraphId) ?: return ReadingPosition()
@@ -37,8 +42,7 @@ data class ReaderBook(
         return positionOf(paragraphId, start)
     }
 
-    fun paragraph(paragraphId: String): ReaderBlock.Paragraph? =
-        chapters.asSequence().flatMap { it.blocks }.filterIsInstance<ReaderBlock.Paragraph>().firstOrNull { it.paragraphId == paragraphId }
+    fun paragraph(paragraphId: String): ReaderBlock.Paragraph? = paragraphs[paragraphId]
 
     /** 화면 위치 → 문단 id. 장 제목·구분선이면 바로 뒤 문단. */
     fun paragraphIdAt(position: ReadingPosition): String? =
