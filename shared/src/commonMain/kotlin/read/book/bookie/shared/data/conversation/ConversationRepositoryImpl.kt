@@ -46,6 +46,8 @@ internal class ConversationRepositoryImpl(
             )
         }
 
+    override suspend fun markRead(conversationId: String) = mapDataErrors { api.markRead(conversationId) }
+
     override fun sendMessage(
         conversationId: String,
         clientMessageId: String,
@@ -55,36 +57,38 @@ internal class ConversationRepositoryImpl(
             mapDataErrors {
                 var hasReply = false
                 var completed = false
-                api.postMessage(conversationId, ConversationSendBody(clientMessageId, text)).collect { event ->
-                    when (event) {
-                        ConversationSseEvent.Thinking -> {
-                            emit(ConversationSendEvent.Phase(ConversationPhase.THINKING))
-                        }
+                api
+                    .postMessage(conversationId, ConversationSendBody(clientMessageId, text))
+                    .collect { event ->
+                        when (event) {
+                            ConversationSseEvent.Thinking -> {
+                                emit(ConversationSendEvent.Phase(ConversationPhase.THINKING))
+                            }
 
-                        ConversationSseEvent.Checking -> {
-                            emit(ConversationSendEvent.Phase(ConversationPhase.CHECKING))
-                        }
+                            ConversationSseEvent.Checking -> {
+                                emit(ConversationSendEvent.Phase(ConversationPhase.CHECKING))
+                            }
 
-                        is ConversationSseEvent.Message -> {
-                            val reply = event.message.toDomain()
-                            check(!reply.fromUser && reply.replyTo == clientMessageId)
-                            hasReply = true
-                            emit(ConversationSendEvent.Reply(reply))
-                        }
+                            is ConversationSseEvent.Message -> {
+                                val reply = event.message.toDomain()
+                                check(!reply.fromUser && reply.replyTo == clientMessageId)
+                                hasReply = true
+                                emit(ConversationSendEvent.Reply(reply))
+                            }
 
-                        is ConversationSseEvent.Quota -> {
-                            emit(ConversationSendEvent.Quota(event.turnsLeft))
-                        }
+                            is ConversationSseEvent.Quota -> {
+                                emit(ConversationSendEvent.Quota(event.turnsLeft))
+                            }
 
-                        is ConversationSseEvent.Error -> {
-                            throw DataError.Http(event.status)
-                        }
+                            is ConversationSseEvent.Error -> {
+                                throw DataError.Http(event.status)
+                            }
 
-                        ConversationSseEvent.Done -> {
-                            completed = true
+                            ConversationSseEvent.Done -> {
+                                completed = true
+                            }
                         }
                     }
-                }
                 if (!completed) throw DataError.Network()
                 check(hasReply)
             }

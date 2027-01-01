@@ -12,6 +12,8 @@ internal interface ConversationRepository {
         limit: Int = 30,
     ): ConversationMessagePage
 
+    suspend fun markRead(conversationId: String)
+
     fun sendMessage(
         conversationId: String,
         clientMessageId: String,

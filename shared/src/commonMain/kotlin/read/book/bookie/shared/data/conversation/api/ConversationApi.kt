@@ -7,6 +7,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
 import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
@@ -32,6 +33,12 @@ internal class ConversationApi(
                 if (book != null) parameter("book", book)
             }.body()
 
+    suspend fun markRead(conversationId: String) {
+        client.post("v1/conversations") {
+            url { appendPathSegments(conversationId, "read", encodeSlash = true) }
+        }
+    }
+
     suspend fun getMessages(
         conversationId: String,
         before: String?,
@@ -55,9 +62,14 @@ internal class ConversationApi(
                     contentType(ContentType.Application.Json)
                     accept(ContentType.Text.EventStream)
                     setBody(body)
-                    timeout { requestTimeoutMillis = 120_000 }
+                    timeout {
+                        requestTimeoutMillis = 120_000
+                        socketTimeoutMillis = 120_000
+                    }
                 }.execute { response ->
-                    check(response.contentType()?.withoutParameters() == ContentType.Text.EventStream)
+                    check(
+                        response.contentType()?.withoutParameters() == ContentType.Text.EventStream,
+                    )
                     val channel = response.bodyAsChannel()
                     while (true) {
                         val event = channel.readConversationEvent() ?: break

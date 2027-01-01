@@ -11,6 +11,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -28,7 +29,14 @@ internal sealed interface AuthStatus {
     @Immutable
     class SignedIn(
         val accountId: String?,
-    ) : AuthStatus
+    ) : AuthStatus {
+        // 화면을 닫아도 읽기 위치와 메모 업로드는 이어가되, 로그인 세션을 넘기지 않는다.
+        private val readerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+        fun readerWorkScope(): CoroutineScope = readerScope
+
+        fun cancelReaderWork() = readerScope.cancel()
+    }
 }
 
 /** 토큰 갱신은 [signedInSession]을 유지하고, 새 로그인은 같은 계정이어도 새 인스턴스를 사용한다. */
@@ -127,6 +135,7 @@ internal class AuthSession(
     private suspend fun saveCredentials(newCredentials: SessionCredentials): SessionCredentials =
         withContext(NonCancellable) {
             withContext(Dispatchers.IO) { tokenStore.save(newCredentials.tokens) }
+            credentials?.signedInSession?.takeIf { it !== newCredentials.signedInSession }?.cancelReaderWork()
             credentials = newCredentials
             _status.value = newCredentials.signedInSession
             newCredentials
@@ -134,6 +143,7 @@ internal class AuthSession(
 
     private suspend fun clearCredentials() {
         withContext(Dispatchers.IO) { tokenStore.clear() }
+        credentials?.signedInSession?.cancelReaderWork()
         credentials = null
         _status.value = AuthStatus.SignedOut
     }

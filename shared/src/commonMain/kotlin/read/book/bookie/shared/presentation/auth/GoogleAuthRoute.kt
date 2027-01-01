@@ -124,7 +124,7 @@ internal fun GoogleAuthRoute(
                         BookieApp(
                             systemBackHandler,
                             onLogout = openLogoutDialog,
-                            readerAccountId = status.accountId,
+                            readerSession = status,
                         )
                     }
                 }

@@ -78,6 +78,7 @@ import bookie.shared.generated.resources.conversation_kromer_suggestion_truth
 import bookie.shared.generated.resources.conversation_kromer_user_reply
 import bookie.shared.generated.resources.conversation_load_older_messages
 import bookie.shared.generated.resources.conversation_message_hint
+import bookie.shared.generated.resources.conversation_message_too_long
 import bookie.shared.generated.resources.conversation_messages_load_error
 import bookie.shared.generated.resources.conversation_older_messages_load_error
 import bookie.shared.generated.resources.conversation_reply_suggestions
@@ -108,6 +109,7 @@ import read.book.bookie.shared.domain.conversation.ConversationPhase
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailIntent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailUiState
 import read.book.bookie.shared.presentation.conversation.contract.ConversationSendFailure
+import read.book.bookie.shared.presentation.conversation.contract.MAX_MESSAGE_LENGTH
 import read.book.bookie.shared.presentation.conversation.contract.OlderMessagesUiState
 import read.book.bookie.shared.presentation.conversation.contract.PendingMessageUiState
 import kotlin.time.Clock
@@ -168,6 +170,18 @@ internal fun ConversationDetailScreen(
                             },
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if ((chat?.draft?.length ?: 0) > MAX_MESSAGE_LENGTH) {
+                    Text(
+                        text =
+                            stringResource(
+                                Res.string.conversation_message_too_long,
+                                MAX_MESSAGE_LENGTH,
+                            ),
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                        color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -596,7 +610,7 @@ private fun ConversationMessageBubble(
             text = text,
             modifier =
                 Modifier
-                    .widthIn(276.dp)
+                    .widthIn(max = 276.dp)
                     .background(if (fromUser) colors.inverseSurface else colors.surface, shape)
                     .then(
                         if (fromUser || darkTheme) {

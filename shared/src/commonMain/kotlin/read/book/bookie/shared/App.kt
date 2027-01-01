@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import read.book.bookie.designsystem.foundation.BookieTheme
+import read.book.bookie.shared.data.auth.AuthStatus
 import read.book.bookie.shared.presentation.conversation.ConversationRoute
 import read.book.bookie.shared.presentation.home.HomeScreen
 import read.book.bookie.shared.presentation.library.LibraryScreen
@@ -29,7 +30,7 @@ private enum class AppScreen {
 internal fun BookieApp(
     systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
     onLogout: (() -> Unit)? = null,
-    readerAccountId: String? = null,
+    readerSession: AuthStatus.SignedIn? = null,
     onSignInRequired: (() -> Unit)? = null,
 ) {
     val darkTheme = isSystemInDarkTheme()
@@ -97,7 +98,7 @@ internal fun BookieApp(
                 ReaderRoute(
                     bookId = BOOK_ID,
                     onBack = openHome,
-                    accountId = readerAccountId,
+                    session = readerSession,
                 )
             }
         }

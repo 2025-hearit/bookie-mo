@@ -56,6 +56,8 @@ class ConversationViewModelTest {
                         limit: Int,
                     ): ConversationMessagePage = error("Unexpected message request")
 
+                    override suspend fun markRead(conversationId: String): Unit = error("Unexpected read request")
+
                     override fun sendMessage(
                         conversationId: String,
                         clientMessageId: String,
@@ -100,6 +102,8 @@ class ConversationViewModelTest {
                         limit: Int,
                     ): ConversationMessagePage = error("Unexpected message request")
 
+                    override suspend fun markRead(conversationId: String): Unit = error("Unexpected read request")
+
                     override fun sendMessage(
                         conversationId: String,
                         clientMessageId: String,
@@ -122,7 +126,7 @@ class ConversationViewModelTest {
                         updatedAt = Instant.fromEpochSeconds(1),
                     ),
                 )
-            viewModel.refreshAfterSend()
+            viewModel.refreshConversations()
             assertEquals(ConversationUiState.Success(conversations), viewModel.state.value)
             advanceUntilIdle()
             assertEquals(ConversationUiState.Success(nextConversations), viewModel.state.value)

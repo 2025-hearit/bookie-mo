@@ -1,5 +1,11 @@
 package read.book.bookie.shared.presentation.reader.ui
 
+import bookie.shared.generated.resources.reader_progress_bar
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.reader_bookmark_add
 import bookie.shared.generated.resources.reader_bookmark_remove
@@ -9,12 +15,15 @@ import bookie.shared.generated.resources.reader_chapter_almost_done
 import bookie.shared.generated.resources.reader_chapter_minutes_left
 import bookie.shared.generated.resources.reader_progress
 import bookie.shared.generated.resources.reader_back
+import bookie.shared.generated.resources.reader_close
 import bookie.shared.generated.resources.reader_next
 import bookie.shared.generated.resources.reader_previous
+import bookie.shared.generated.resources.reader_return
 import bookie.shared.generated.resources.reader_switch_to_dark
 import bookie.shared.generated.resources.reader_switch_to_light
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,16 +36,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import read.book.bookie.shared.presentation.reader.positionAtFraction
+import read.book.bookie.shared.presentation.reader.progressAt
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -183,14 +207,69 @@ private fun ProgressInfo(
     }
 }
 
+/**
+ * 하단 바 위 진행 바. 좌우로 끌면 [onScrub] 으로 끄는 곳(0~1)을 알리고, 손을 떼면 [onSeek] 으로 그곳으로 간다.
+ * 짧게 누르는 것만으로는 옮기지 않는다. 바로 아래 이전/다음 버튼을 누르려다 잘못 옮기지 않게.
+ */
 @Composable
-private fun ProgressLine(
+private fun ProgressScrubber(
     progress: () -> ReadingProgress?,
+    scrub: Float?,
     palette: ReaderPalette,
+    onScrub: (Float?) -> Unit,
+    onSeek: (Float) -> Unit,
 ) {
-    val fraction = (progress()?.percent ?: 0) / 100f
-    Box(Modifier.fillMaxWidth().height(2.dp).background(palette.divider)) {
-        Box(Modifier.fillMaxWidth(fraction).height(2.dp).background(palette.selectionTint))
+    val fraction = scrub ?: ((progress()?.percent ?: 0) / 100f)
+    var width by remember { mutableIntStateOf(1) }
+    var last by remember { mutableFloatStateOf(0f) }
+    val track = if (scrub != null) 4.dp else 2.dp
+    // pointerInput(Unit) 은 다시 시작하지 않으므로 최신 콜백을 꺼내 쓴다.
+    val currentScrub by rememberUpdatedState(onScrub)
+    val currentSeek by rememberUpdatedState(onSeek)
+    val label = stringResource(Res.string.reader_progress_bar)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(20.dp)
+            .onSizeChanged { width = it.width.coerceAtLeast(1) }
+            // 끌기 대신 TalkBack·VoiceOver 의 값 조절로도 옮길 수 있게 한다.
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                setProgress { target ->
+                    currentSeek(target.coerceIn(0f, 1f))
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                fun at(x: Float) = (x / width).coerceIn(0f, 1f).also { last = it }
+                detectHorizontalDragGestures(
+                    onDragStart = { currentScrub(at(it.x)) },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        currentScrub(at(change.position.x))
+                    },
+                    onDragEnd = {
+                        currentScrub(null)
+                        currentSeek(last)
+                    },
+                    onDragCancel = { currentScrub(null) },
+                )
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxWidth().height(track).background(palette.divider))
+        Box(Modifier.fillMaxWidth(fraction).height(track).background(palette.selectionTint))
+        if (scrub != null) {
+            val thumb = 14.dp
+            Box(
+                Modifier
+                    .offset(x = with(LocalDensity.current) { (fraction * width).toDp() } - thumb / 2)
+                    .size(thumb)
+                    .clip(CircleShape)
+                    .background(palette.selectionTint),
+            )
+        }
     }
 }
 
@@ -203,9 +282,13 @@ internal fun ReaderBottomBar(
     canGoBack: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    /** 진행 바를 끌어 놓은 곳(책 전체의 0~1)으로 간다. */
+    onSeek: (Float) -> Unit,
 ) {
+    // 진행 바를 끄는 동안 가리키는 곳. 끄지 않으면 null
+    var scrub by remember { mutableStateOf<Float?>(null) }
     Column(Modifier.navigationBarsPadding()) {
-        ProgressLine(progress, palette)
+        ProgressScrubber(progress, scrub, palette, onScrub = { scrub = it }, onSeek = onSeek)
         Row(
             Modifier
                 .fillMaxWidth()
@@ -225,7 +308,12 @@ internal fun ReaderBottomBar(
                 Spacer(Modifier.width(2.dp))
                 Text(stringResource(Res.string.reader_previous), color = palette.subText, fontSize = 12.sp)
             }
-            ProgressInfo(progress, book, palette, pageLabel, Modifier.weight(1f))
+            val preview = scrub
+            if (preview == null) {
+                ProgressInfo(progress, book, palette, pageLabel, Modifier.weight(1f))
+            } else {
+                ScrubPreview(remember(book, preview) { book.progressAt(book.positionAtFraction(preview)) }, book, palette, Modifier.weight(1f))
+            }
             Row(
                 Modifier
                     .clip(RoundedCornerShape(6.dp))
@@ -237,6 +325,77 @@ internal fun ReaderBottomBar(
                 Spacer(Modifier.width(4.dp))
                 Icon(ReaderIcons.ArrowForward, null, tint = palette.text, modifier = Modifier.size(14.dp))
             }
+        }
+    }
+}
+
+/** 진행 바를 끄는 동안: 「3장 · 42%」 와 그 장 제목 */
+@Composable
+private fun ScrubPreview(
+    target: ReadingProgress,
+    book: ReaderBook,
+    palette: ReaderPalette,
+    modifier: Modifier = Modifier,
+) {
+    val chapter = book.chapters.getOrNull(target.chapter)
+    val (main, _) = target.labels(chapter?.title.orEmpty(), chapter?.number ?: 0)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(main, color = palette.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(
+            chapter?.title.orEmpty(),
+            color = palette.subText,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * 멀리 이동한 뒤 화면 아래에 뜨는 「읽던 곳으로 · 2장 · 15%」. 누르면 돌아가고, X 로 닫는다.
+ */
+@Composable
+internal fun ReturnPill(
+    target: ReadingProgress,
+    book: ReaderBook,
+    palette: ReaderPalette,
+    onReturn: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val chapter = book.chapters.getOrNull(target.chapter)
+    val (main, _) = target.labels(chapter?.title.orEmpty(), chapter?.number ?: 0)
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier
+            .padding(bottom = 12.dp)
+            .shadow(8.dp, shape)
+            .clip(shape)
+            .background(palette.popupBackground)
+            .border(1.dp, palette.popupBorder, shape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .clickable(onClick = onReturn)
+                .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(ReaderIcons.ChevronLeft, null, tint = palette.selectionTint, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(Res.string.reader_return), color = palette.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.width(6.dp))
+            Text(main, color = palette.subText, fontSize = 12.sp)
+        }
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(ReaderIcons.Close, stringResource(Res.string.reader_close), tint = palette.subText, modifier = Modifier.size(12.dp))
         }
     }
 }

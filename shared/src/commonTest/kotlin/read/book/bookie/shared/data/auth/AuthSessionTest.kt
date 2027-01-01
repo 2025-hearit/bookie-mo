@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
@@ -29,6 +30,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class AuthSessionTest {
     private val config = ApiConfig("https://bookie.test/", "test")
@@ -86,8 +88,10 @@ class AuthSessionTest {
                     session.signInWithGoogle("google-token")
                     val signedInSession = assertIs<AuthStatus.SignedIn>(session.status.value)
                     assertEquals("bookie-user", signedInSession.accountId)
+                    val readerScope = signedInSession.readerWorkScope()
                     assertEquals(HttpStatusCode.OK, api.get("v1/me").status)
                     assertSame(signedInSession, session.status.value)
+                    assertTrue(readerScope.isActive)
                     assertEquals(
                         Tokens("rotated-access", "rotated-refresh", "bookie-user"),
                         store.load(),
@@ -100,6 +104,7 @@ class AuthSessionTest {
                     )
 
                     val revocation = assertNotNull(session.signOut())
+                    assertFalse(readerScope.isActive)
                     assertNull(store.load())
                     assertEquals(AuthStatus.SignedOut, session.status.value)
                     revocation.join()

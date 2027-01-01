@@ -48,7 +48,7 @@ internal fun ConversationRoute(
                 ConversationDetailRoute(
                     conversation = conversation,
                     onBack = closeConversation,
-                    onMessageSent = viewModel::refreshAfterSend,
+                    onConversationChanged = viewModel::refreshConversations,
                 )
             }
         }

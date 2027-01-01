@@ -15,6 +15,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.writeStringUtf8
 import io.ktor.utils.io.writer
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -23,11 +25,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Instant
 
 private val prettyJson = Json { prettyPrint = true }
 private val jsonHeaders =
@@ -48,7 +49,14 @@ class BookieMockEngine(
         val chats =
             mockConversations.associate { conversation ->
                 val path = conversation.messagesPath()
-                path to MockConversationHistory(conversation.bookId(), mockMessages.getValue(path))
+                path to
+                    MockConversationHistory(
+                        conversation.bookId(),
+                        mockMessages.getValue(path),
+                        conversation.jsonObject
+                            .getValue("unread_count")
+                            .jsonPrimitive.int,
+                    )
             }
         lateinit var engine: HttpClientEngine
         engine =
@@ -98,9 +106,16 @@ class BookieMockEngine(
                         }
                     }
                     val chat = chats[path]
+                    val readConversation =
+                        if (request.method == HttpMethod.Post && path.endsWith("/read")) {
+                            val messagePath = "${path.removeSuffix("/read")}/messages"
+                            mockConversations.firstOrNull { it.messagesPath() == messagePath }
+                        } else {
+                            null
+                        }
                     val isConversationRequest =
                         (request.method == HttpMethod.Get && (path == "/v1/conversations" || chat != null)) ||
-                            (request.method == HttpMethod.Post && chat != null)
+                            (request.method == HttpMethod.Post && chat != null) || readConversation != null
                     if (isConversationRequest) {
                         val authorization = request.headers[HttpHeaders.Authorization]
                         if (authorization != "Bearer mock-access" && authorization != "Bearer mock-refreshed-access") {
@@ -136,6 +151,12 @@ class BookieMockEngine(
                     }
                     val body =
                         when {
+                            readConversation != null -> {
+                                chats
+                                    .getValue(readConversation.messagesPath())
+                                    .markRead(readConversation.jsonObject)
+                            }
+
                             request.method != HttpMethod.Get -> {
                                 null
                             }
