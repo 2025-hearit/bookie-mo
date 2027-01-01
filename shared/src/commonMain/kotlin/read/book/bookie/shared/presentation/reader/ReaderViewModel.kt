@@ -3,11 +3,14 @@ package read.book.bookie.shared.presentation.reader
 import androidx.lifecycle.viewModelScope
 import read.book.bookie.shared.domain.book.BookRepository
 import read.book.bookie.shared.domain.common.DataError
+import read.book.bookie.shared.domain.reader.AnnotationRepository
 import read.book.bookie.shared.domain.reader.ReaderPreferences
 import read.book.bookie.shared.domain.reader.ReaderSettings
 import read.book.bookie.shared.domain.reader.SavedPosition
 import read.book.bookie.shared.presentation.common.mvi.MviViewModel
+import read.book.bookie.shared.domain.reader.SavedAnnotation
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -21,8 +24,15 @@ internal class ReaderViewModel(
     private val bookId: String,
     private val repository: BookRepository,
     private val preferences: ReaderPreferences,
+    private val annotationRepository: AnnotationRepository,
+    /** 화면이 닫혀도 끝내야 하는 업로드에 쓴다. */
+    private val appScope: CoroutineScope,
 ) : MviViewModel<ReaderUiState, ReaderIntent, ReaderEffect>(
-        ReaderUiState(settings = preferences.loadSettings(), bookmarks = preferences.loadBookmarks(bookId)),
+        ReaderUiState(
+            settings = preferences.loadSettings(),
+            bookmarks = preferences.loadBookmarks(bookId),
+            annotations = preferences.loadAnnotations(bookId).map { it.toUi() },
+        ),
     ) {
     private data class VisibleRange(val first: String, val last: String)
 
@@ -31,6 +41,12 @@ internal class ReaderViewModel(
     private val uploadLock = Mutex()
     private var uploadJob: Job? = null
     private var characterJob: Job? = null
+
+    /** 문장마다 서버의 좋아요·메모 id. 서버와 맞출 때만 쓰므로 기기에는 저장하지 않는다. */
+    private class RemoteIds(var like: String? = null, var memo: String? = null)
+
+    private val remote = mutableMapOf<String, RemoteIds>()
+    private val annotationLock = Mutex()
 
     /** 마지막으로 고른 카드 스타일. 다음에 시트를 열 때 그대로 쓴다. */
     private var shareStyle = ShareCardStyle.Night
@@ -50,12 +66,24 @@ internal class ReaderViewModel(
             ReaderIntent.DismissPopup -> dismissPopup()
             is ReaderIntent.SelectCharacter ->
                 sendEffect(ReaderEffect.CharacterChatUnavailable(intent.character.name))
-            is ReaderIntent.ToggleLike -> setState { copy(annotations = annotations.toggleLike(intent.paragraphId, intent.text)) }
-            is ReaderIntent.SaveMemo ->
-                setState { copy(annotations = annotations.withMemo(intent.paragraphId, intent.text, intent.memo)) }
-            is ReaderIntent.DeleteAnnotation -> setState { copy(annotations = annotations.filterNot { it.id == intent.id }) }
+            is ReaderIntent.ToggleLike -> {
+                saveAnnotations(currentState.annotations.toggleLike(intent.paragraphId, intent.sentenceId, intent.text))
+                pushAnnotation(intent.sentenceId, memoChanged = false)
+            }
+            is ReaderIntent.SaveMemo -> {
+                saveAnnotations(currentState.annotations.withMemo(intent.paragraphId, intent.sentenceId, intent.text, intent.memo))
+                pushAnnotation(intent.sentenceId, memoChanged = true)
+            }
+            is ReaderIntent.DeleteAnnotation -> {
+                val target = currentState.annotations.firstOrNull { it.id == intent.id } ?: return
+                saveAnnotations(currentState.annotations - target)
+                pushAnnotation(target.sentenceId, memoChanged = false)
+            }
             is ReaderIntent.ToggleBookmark -> toggleBookmark(intent.start, intent.end)
             is ReaderIntent.RemoveBookmark -> saveBookmarks(currentState.bookmarks - intent.bookmark)
+            ReaderIntent.MarkReturnPoint -> setState { copy(returnPoint = returnPoint ?: position) }
+            ReaderIntent.ClearReturnPoint -> setState { copy(returnPoint = null) }
+            ReaderIntent.Leave -> leave()
             is ReaderIntent.OpenShare -> openShare(intent.popup)
             is ReaderIntent.ChangeShareStyle -> {
                 shareStyle = intent.style
@@ -73,6 +101,7 @@ internal class ReaderViewModel(
                 val book = repository.openBook(bookId).toReaderBook()
                 val position = restorePosition(book)
                 setState { copy(content = ReaderContent.Ready(book), position = position) }
+                syncAnnotations(book)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: DataError.Network) {
@@ -115,6 +144,85 @@ internal class ReaderViewModel(
             val mark = book.savedPositionAt(start) ?: return
             saveBookmarks(currentState.bookmarks + mark)
         }
+    }
+
+    /**
+     * 서버의 좋아요·메모를 받아 화면에 맞춘다. 서버에 있는 문장은 서버 것이 기준이다.
+     * 서버에 없고 기기에만 있는 것은 서버 연결 전에 남긴 것이라 올린다.
+     */
+    private suspend fun syncAnnotations(book: ReaderBook) =
+        annotationLock.withLock {
+            val server = ignoringFailure { annotationRepository.annotations(bookId) } ?: return@withLock
+            remote.clear()
+            val local = currentState.annotations
+            val merged = linkedMapOf<String, Annotation>()
+            for (a in server) {
+                val ids = remote.getOrPut(a.sentenceId) { RemoteIds() }
+                val base =
+                    merged[a.sentenceId]
+                        ?: local.firstOrNull { it.sentenceId == a.sentenceId }?.copy(liked = false, memo = null)
+                        ?: Annotation(newId(), paragraphIdOf(a.sentenceId), a.sentenceId, book.sentenceText(a.sentenceId).orEmpty())
+                merged[a.sentenceId] =
+                    if (a.isLike) {
+                        ids.like = a.id
+                        base.copy(liked = true)
+                    } else {
+                        ids.memo = a.id
+                        base.copy(memo = a.memo)
+                    }
+            }
+            val localOnly = local.filter { it.sentenceId !in merged }
+            saveAnnotations(merged.values.toList() + localOnly)
+            localOnly.forEach { pushLocked(it.sentenceId, memoChanged = true) }
+        }
+
+    /** 화면이 닫혀도 끝까지 올리도록 앱 스코프에서 한다. */
+    private fun pushAnnotation(
+        sentenceId: String,
+        memoChanged: Boolean,
+    ) {
+        appScope.launch { annotationLock.withLock { pushLocked(sentenceId, memoChanged) } }
+    }
+
+    /**
+     * 그 문장의 지금 상태(좋아요 여부, 메모)에 서버를 맞춘다. 늘 최신 상태를 보고 맞추므로 연달아 눌러도 순서가 꼬이지 않는다.
+     * shortcut: 실패하면 다시 시도하지 않는다. 기기에만 남은 것은 다음에 책을 열 때 올리지만, 지우기에 실패한 것은 다음에 열면 서버 것으로 되살아난다. 오프라인 쓰기가 잦아지면 대기열로 바꾼다.
+     */
+    private suspend fun pushLocked(
+        sentenceId: String,
+        memoChanged: Boolean,
+    ) {
+        val a = currentState.annotations.firstOrNull { it.sentenceId == sentenceId }
+        val ids = remote.getOrPut(sentenceId) { RemoteIds() }
+        ignoringFailure {
+            val likeId = ids.like
+            if (a?.liked == true && likeId == null) ids.like = annotationRepository.like(bookId, sentenceId, a.text)
+            if (a?.liked != true && likeId != null) {
+                annotationRepository.delete(likeId)
+                ids.like = null
+            }
+            val memo = a?.memo
+            val memoId = ids.memo
+            when {
+                memo == null && memoId != null -> {
+                    annotationRepository.delete(memoId)
+                    ids.memo = null
+                }
+                memo != null && memoId == null -> ids.memo = annotationRepository.createMemo(bookId, sentenceId, a.text, memo)
+                memo != null && memoId != null && memoChanged -> annotationRepository.updateMemo(memoId, memo)
+            }
+        }
+    }
+
+    private fun saveAnnotations(annotations: List<Annotation>) {
+        setState { copy(annotations = annotations) }
+        preferences.saveAnnotations(bookId, annotations.map { it.toSaved() })
+    }
+
+    /** 디바운스를 기다리지 않고 남은 위치를 바로 올린다. viewModelScope 는 곧 취소되므로 앱 스코프에서 한다. */
+    private fun leave() {
+        uploadJob?.cancel()
+        appScope.launch { uploadProgress() }
     }
 
     private fun saveBookmarks(bookmarks: List<SavedPosition>) {
@@ -168,7 +276,7 @@ internal class ReaderViewModel(
                 val result =
                     if (characters == null) PopupCharacters.Failed else PopupCharacters.Loaded(characters.filter { it.inScene })
                 setState {
-                    if (this.popup?.paragraphId == popup.paragraphId) copy(popup = this.popup.copy(characters = result)) else this
+                    if (this.popup?.sentenceId == popup.sentenceId) copy(popup = this.popup.copy(characters = result)) else this
                 }
             }
     }
@@ -199,20 +307,24 @@ internal class ReaderViewModel(
 
     private fun List<Annotation>.toggleLike(
         paragraphId: String,
+        sentenceId: String,
         text: String,
     ): List<Annotation> {
-        val existing = firstOrNull { it.paragraphId == paragraphId } ?: return this + Annotation(newId(), paragraphId, text, liked = true)
+        val existing =
+            firstOrNull { it.sentenceId == sentenceId }
+                ?: return this + Annotation(newId(), paragraphId, sentenceId, text, liked = true)
         return map { if (it.id == existing.id) it.copy(liked = !it.liked) else it }.filterNot { it.isEmpty }
     }
 
     private fun List<Annotation>.withMemo(
         paragraphId: String,
+        sentenceId: String,
         text: String,
         memo: String,
     ): List<Annotation> {
         val value = memo.trim().ifBlank { null }
-        val existing = firstOrNull { it.paragraphId == paragraphId }
-        if (existing == null) return if (value == null) this else this + Annotation(newId(), paragraphId, text, memo = value)
+        val existing = firstOrNull { it.sentenceId == sentenceId }
+        if (existing == null) return if (value == null) this else this + Annotation(newId(), paragraphId, sentenceId, text, memo = value)
         return map { if (it.id == existing.id) it.copy(memo = value) else it }.filterNot { it.isEmpty }
     }
 
@@ -233,3 +345,16 @@ internal class ReaderViewModel(
         const val UPLOAD_DELAY_MS = 1_000L
     }
 }
+
+/** `c1-p003-s2` → `c1-p003` */
+private fun paragraphIdOf(sentenceId: String): String = sentenceId.substringBeforeLast("-s")
+
+private fun ReaderBook.sentenceText(sentenceId: String): String? {
+    val paragraph = paragraph(paragraphIdOf(sentenceId)) ?: return null
+    val range = paragraph.sentences.firstOrNull { it.id == sentenceId } ?: return null
+    return paragraph.text.substring(range.start, range.end)
+}
+
+private fun SavedAnnotation.toUi() = Annotation(id, paragraphId, sentenceId, text, liked, memo)
+
+private fun Annotation.toSaved() = SavedAnnotation(id, paragraphId, sentenceId, text, liked, memo)
