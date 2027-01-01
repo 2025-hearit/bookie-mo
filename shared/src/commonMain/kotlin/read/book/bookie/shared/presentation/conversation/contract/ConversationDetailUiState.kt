@@ -6,6 +6,8 @@ import kotlinx.collections.immutable.ImmutableList
 import read.book.bookie.shared.domain.conversation.ConversationMessage
 import read.book.bookie.shared.domain.conversation.ConversationPhase
 
+internal const val MAX_MESSAGE_LENGTH = 400
+
 @Stable
 internal sealed interface ConversationDetailUiState {
     data object Loading : ConversationDetailUiState
@@ -19,7 +21,7 @@ internal sealed interface ConversationDetailUiState {
         val turnsLeft: Int? = null,
     ) : ConversationDetailUiState {
         val canSend: Boolean
-            get() = draft.isNotBlank() && pendingSend == null && turnsLeft != 0
+            get() = draft.isNotBlank() && draft.length <= MAX_MESSAGE_LENGTH && pendingSend == null && turnsLeft != 0
     }
 
     data object Error : ConversationDetailUiState

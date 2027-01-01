@@ -36,6 +36,7 @@
     <string name="conversation_kromer_suggestion_test">왜 날 시험해?</string>
     <string name="conversation_kromer_suggestion_sinclair">싱클레어라면 뭐라고 할까?</string>
     <string name="conversation_message_hint">%1$s에게 말하기…</string>
+    <string name="conversation_message_too_long">메시지를 %1$d자 이내로 줄여주세요.</string>
     <string name="conversation_send">보내기</string>
     <string name="conversation_sending">보내는 중</string>
     <string name="conversation_typing">입력 중</string>

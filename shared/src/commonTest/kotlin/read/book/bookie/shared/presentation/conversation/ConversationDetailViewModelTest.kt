@@ -27,6 +27,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -220,6 +221,47 @@ class ConversationDetailViewModelTest {
             assertEquals(listOf("첫 질문", "첫 질문", "수정한 질문"), attempts.map { it.second })
             assertEquals(2, attempts.map { it.first }.distinct().size)
             assertEquals(listOf("답", "수정한 질문"), viewModel.success().messages.map { it.text })
+        }
+
+    @Test
+    fun `실패를 닫으면 입력 중인 글과 실패한 원문을 모두 복원한다`() =
+        runTest(dispatcher) {
+            val finishSend = CompletableDeferred<Unit>()
+            val repository =
+                MessagesRepository(
+                    { ConversationMessagePage(persistentListOf(), hasMore = false) },
+                    onSend = { _, _ ->
+                        flow {
+                            finishSend.await()
+                            throw DataError.Network()
+                        }
+                    },
+                )
+            val viewModel = ConversationDetailViewModel("selected", repository) {}
+            advanceUntilIdle()
+            val original = "가".repeat(240)
+            val nextDraft = "나".repeat(200)
+            viewModel.onIntent(ConversationDetailIntent.UpdateMessageDraft(original))
+            viewModel.onIntent(ConversationDetailIntent.SendMessage)
+            viewModel.onIntent(ConversationDetailIntent.UpdateMessageDraft(nextDraft))
+            finishSend.complete(Unit)
+            advanceUntilIdle()
+
+            viewModel.onIntent(ConversationDetailIntent.ClearFailedSend)
+            assertEquals("$original $nextDraft", viewModel.success().draft)
+            assertNull(viewModel.success().pendingSend)
+            assertFalse(viewModel.success().canSend)
+
+            viewModel.onIntent(
+                ConversationDetailIntent.UpdateMessageDraft(
+                    viewModel.success().draft.dropLast(
+                        1,
+                    ),
+                ),
+            )
+            assertEquals(440, viewModel.success().draft.length)
+            viewModel.onIntent(ConversationDetailIntent.UpdateMessageDraft(nextDraft))
+            assertTrue(viewModel.success().canSend)
         }
 
     @Test

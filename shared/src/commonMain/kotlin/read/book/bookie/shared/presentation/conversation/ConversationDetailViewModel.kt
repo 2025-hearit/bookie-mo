@@ -15,11 +15,10 @@ import read.book.bookie.shared.presentation.conversation.contract.ConversationDe
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailIntent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailUiState
 import read.book.bookie.shared.presentation.conversation.contract.ConversationSendFailure
+import read.book.bookie.shared.presentation.conversation.contract.MAX_MESSAGE_LENGTH
 import read.book.bookie.shared.presentation.conversation.contract.OlderMessagesUiState
 import read.book.bookie.shared.presentation.conversation.contract.PendingMessageUiState
 import kotlin.uuid.Uuid
-
-private const val MAX_MESSAGE_LENGTH = 400
 
 internal class ConversationDetailViewModel(
     private val conversationId: String,
@@ -46,7 +45,19 @@ internal class ConversationDetailViewModel(
             }
 
             is ConversationDetailIntent.UpdateMessageDraft -> {
-                if (intent.text.length <= MAX_MESSAGE_LENGTH) updateSuccess { copy(draft = intent.text) }
+                updateSuccess {
+                    // 복원한 초안이 제한을 넘으면 내용을 줄이며 편집할 수 있어야 한다.
+                    if (intent.text.length <=
+                        maxOf(
+                            MAX_MESSAGE_LENGTH,
+                            draft.length,
+                        )
+                    ) {
+                        copy(draft = intent.text)
+                    } else {
+                        this
+                    }
+                }
             }
 
             ConversationDetailIntent.SendMessage -> {
@@ -144,7 +155,10 @@ internal class ConversationDetailViewModel(
             completeSend(pending, reply)
         } else {
             editableSend = pending
-            updateSuccess { copy(draft = draft.ifBlank { pending.text }, pendingSend = null) }
+            updateSuccess {
+                val restoredDraft = if (draft.isBlank()) pending.text else "${pending.text} $draft"
+                copy(draft = restoredDraft, pendingSend = null)
+            }
         }
     }
 
