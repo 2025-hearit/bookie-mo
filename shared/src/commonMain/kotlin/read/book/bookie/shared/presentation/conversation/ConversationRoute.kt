@@ -1,5 +1,6 @@
 package read.book.bookie.shared.presentation.conversation
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -7,11 +8,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.conversation_create_error
+import bookie.shared.generated.resources.conversation_delete_error
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.koin.compose.viewmodel.koinViewModel
 import read.book.bookie.shared.presentation.conversation.contract.ConversationEffect
 import read.book.bookie.shared.presentation.conversation.contract.ConversationUiState
@@ -30,13 +37,32 @@ internal fun ConversationRoute(
     var selectedConversationId by rememberSaveable { mutableStateOf<String?>(null) }
     val closeConversation: () -> Unit = { selectedConversationId = null }
     val listStateHolder = rememberSaveableStateHolder()
+    val snackbarHostState = remember { SnackbarHostState() }
     val conversation =
         (uiState as? ConversationUiState.Success)?.conversations?.firstOrNull { it.id == selectedConversationId }
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is ConversationEffect.OpenConversation -> selectedConversationId = effect.id
+                is ConversationEffect.OpenConversation -> {
+                    selectedConversationId = effect.id
+                }
+
+                ConversationEffect.CreateFailed -> {
+                    launch {
+                        snackbarHostState.showSnackbar(
+                            getString(Res.string.conversation_create_error),
+                        )
+                    }
+                }
+
+                ConversationEffect.DeleteFailed -> {
+                    launch {
+                        snackbarHostState.showSnackbar(
+                            getString(Res.string.conversation_delete_error),
+                        )
+                    }
+                }
             }
         }
     }
@@ -60,6 +86,7 @@ internal fun ConversationRoute(
                 onLibrary = onLibrary,
                 onSentences = onSentences,
                 onIntent = viewModel::onIntent,
+                snackbarHostState = snackbarHostState,
             )
         }
     }

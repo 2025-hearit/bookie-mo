@@ -50,6 +50,8 @@ class ConversationViewModelTest {
                         if (calls == 1) throw DataError.Network()
                         return persistentListOf()
                     }
+
+                    override suspend fun fetchRecommendedCharacters(): ImmutableList<ConversationRecommendation> = throw DataError.Network()
                 }
             val viewModel = ConversationViewModel(repository)
             assertEquals(ConversationUiState.Loading, viewModel.state.value)
@@ -103,6 +105,81 @@ class ConversationViewModelTest {
             assertEquals(ConversationUiState.Success(conversations), viewModel.state.value)
             advanceUntilIdle()
             assertEquals(ConversationUiState.Success(nextConversations), viewModel.state.value)
+        }
+
+    @Test
+    fun `대화 중인 인물은 추천에서 제외하고 생성과 삭제 성공을 목록에 반영한다`() =
+        runTest(dispatcher) {
+            val existing = ConversationRecommendation("kromer", "크로머", "demian", "데미안", null, null)
+            val candidate =
+                ConversationRecommendation("creature", "피조물", "frankenstein", "프랑켄슈타인", null, null)
+            val conversation =
+                Conversation(
+                    id = "existing",
+                    character = ConversationCharacter.KROMER,
+                    name = existing.name,
+                    bookId = existing.bookId,
+                    bookTitle = existing.bookTitle,
+                    lastMessage = null,
+                    updatedAt = Instant.fromEpochSeconds(0),
+                    characterId = existing.characterId,
+                )
+            val created =
+                conversation.copy(
+                    id = "created",
+                    character = ConversationCharacter.UNKNOWN,
+                    name = candidate.name,
+                    bookId = candidate.bookId,
+                    bookTitle = candidate.bookTitle,
+                    characterId = candidate.characterId,
+                )
+            var creates = 0
+            var failDelete = true
+            val repository =
+                object : ListRepository() {
+                    override suspend fun fetchConversations(book: String?) = persistentListOf(conversation)
+
+                    override suspend fun fetchRecommendedCharacters() = persistentListOf(existing, candidate)
+
+                    override suspend fun createConversation(
+                        bookId: String,
+                        characterId: String,
+                    ): Conversation {
+                        creates++
+                        assertEquals(candidate.bookId, bookId)
+                        assertEquals(candidate.characterId, characterId)
+                        return created
+                    }
+
+                    override suspend fun deleteConversation(conversationId: String) {
+                        assertEquals(created.id, conversationId)
+                        if (failDelete) throw DataError.Network()
+                    }
+                }
+            val viewModel = ConversationViewModel(repository)
+            advanceUntilIdle()
+
+            fun list() = viewModel.state.value as ConversationUiState.Success
+
+            assertEquals(candidate, list().recommendation)
+            viewModel.onIntent(ConversationIntent.StartRecommendedConversation)
+            viewModel.onIntent(ConversationIntent.StartRecommendedConversation)
+            advanceUntilIdle()
+            assertEquals(1, creates)
+            assertEquals(ConversationEffect.OpenConversation(created.id), viewModel.effects.first())
+            assertEquals(listOf(created, conversation), list().conversations)
+            assertEquals(null, list().recommendation)
+
+            viewModel.onIntent(ConversationIntent.DeleteConversation(created.id))
+            advanceUntilIdle()
+            assertEquals(ConversationEffect.DeleteFailed, viewModel.effects.first())
+            assertEquals(listOf(created, conversation), list().conversations)
+
+            failDelete = false
+            viewModel.onIntent(ConversationIntent.DeleteConversation(created.id))
+            advanceUntilIdle()
+            assertEquals(listOf(conversation), list().conversations)
+            assertEquals(candidate, list().recommendation)
         }
 
     private abstract class ListRepository : ConversationRepository {

@@ -9,13 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,12 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,40 +37,34 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
-import bookie.shared.generated.resources.conversation_cover_ring
 import bookie.shared.generated.resources.conversation_darcy
 import bookie.shared.generated.resources.conversation_demian
 import bookie.shared.generated.resources.conversation_elizabeth
 import bookie.shared.generated.resources.conversation_filter_all
-import bookie.shared.generated.resources.conversation_glow_dark
-import bookie.shared.generated.resources.conversation_glow_light
 import bookie.shared.generated.resources.conversation_gregor
 import bookie.shared.generated.resources.conversation_kromer
-import bookie.shared.generated.resources.conversation_recommendation_action
-import bookie.shared.generated.resources.conversation_recommendation_description
-import bookie.shared.generated.resources.conversation_recommendation_title
-import bookie.shared.generated.resources.conversation_unread_dot
 import bookie.shared.generated.resources.ic_setting
 import bookie.shared.generated.resources.settings
+import bookie.shared.generated.resources.tab_conversation
+import bookie.shared.generated.resources.tab_home
+import bookie.shared.generated.resources.tab_library
+import bookie.shared.generated.resources.tab_sentences
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.component.BookieTab
+import read.book.bookie.designsystem.component.BookieTabBar
 import read.book.bookie.designsystem.generated.resources.unbounded_bold
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
-import read.book.bookie.shared.presentation.common.BookieTabBar
-import read.book.bookie.shared.presentation.common.BookieTabPage
 import read.book.bookie.shared.presentation.common.noRippleSelectable
 import read.book.bookie.designsystem.generated.resources.Res as DesignSystemRes
-
-private val RecommendationTextColor = Color(0xFFFFF6EC)
 
 @Composable
 internal fun ConversationHeader(darkTheme: Boolean) {
@@ -86,35 +72,18 @@ internal fun ConversationHeader(darkTheme: Boolean) {
     val wordmarkFont = FontFamily(Font(DesignSystemRes.font.unbounded_bold, FontWeight.Bold))
     val settingsLabel = stringResource(Res.string.settings)
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(28.dp)
-                    .background(colors.inverseSurface, RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "B",
-                color = colors.inverseOnSurface,
-                fontFamily = wordmarkFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                lineHeight = 20.sp,
-                modifier = Modifier.semantics { hideFromAccessibility() },
-            )
-        }
         Text(
             text = "Bookie",
-            modifier = Modifier.weight(1f).padding(start = 8.dp),
+            modifier = Modifier.weight(1f),
             color = colors.onBackground,
             fontFamily = wordmarkFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 18.sp,
-            lineHeight = 24.sp,
-            letterSpacing = (-0.72).sp,
+            fontSize = 20.sp,
+            lineHeight = 25.sp,
+            letterSpacing = (-0.8).sp,
         )
         Box(
             modifier =
@@ -142,13 +111,12 @@ internal fun ConversationHeader(darkTheme: Boolean) {
 internal fun ConversationFilter(
     label: String,
     selected: Boolean,
-    darkTheme: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(10.dp)
     val border =
-        if (selected || darkTheme) Modifier else Modifier.border(1.dp, colors.outlineVariant, shape)
+        if (selected) Modifier else Modifier.border(1.dp, colors.outlineVariant, shape)
     Box(
         modifier =
             Modifier
@@ -163,165 +131,46 @@ internal fun ConversationFilter(
         Text(
             text = label,
             color = if (selected) colors.inverseOnSurface else colors.onSurfaceVariant,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
             lineHeight = 17.sp,
             modifier =
                 Modifier
                     .background(if (selected) colors.inverseSurface else colors.surface, shape)
                     .then(border)
-                    .padding(horizontal = 15.dp, vertical = 10.dp),
-        )
-    }
-}
-
-@Composable
-internal fun CharacterRecommendation(
-    darkTheme: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .heightIn(min = 104.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .drawWithCache {
-                    // Figma's 165° gradient uses the projection of both bounds on its axis.
-                    val direction = Offset(0.258f, 0.966f)
-                    val halfLength = (size.width * direction.x + size.height * direction.y) / 2
-                    val center = Offset(size.width / 2, size.height / 2)
-                    val gradient =
-                        Brush.linearGradient(
-                            0f to Color(0xFF3A2F5C),
-                            0.71429f to Color(0xFF2A2342),
-                            start = center - direction * halfLength,
-                            end = center + direction * halfLength,
-                        )
-                    onDrawBehind { drawRect(gradient) }
-                },
-    ) {
-        Box(Modifier.matchParentSize()) {
-            ConversationArtwork(
-                resource = if (darkTheme) Res.drawable.conversation_glow_dark else Res.drawable.conversation_glow_light,
-                modifier =
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .wrapContentSize(Alignment.TopEnd, unbounded = true)
-                        .offset(x = 90.dp, y = (-80).dp)
-                        .size(width = 300.dp, height = 280.dp),
-            )
-        }
-        FrankensteinCover(
-            darkTheme = darkTheme,
-            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-24).dp, y = 17.dp),
-        )
-        Column(Modifier.padding(start = 20.dp, end = 96.dp, top = 12.dp, bottom = 12.dp)) {
-            Text(
-                text = stringResource(Res.string.conversation_recommendation_title),
-                color = RecommendationTextColor,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 19.sp,
-            )
-            Text(
-                text = stringResource(Res.string.conversation_recommendation_description),
-                modifier = Modifier.padding(top = 3.dp),
-                color = RecommendationTextColor.copy(alpha = 0.75f),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-            )
-            Text(
-                text = stringResource(Res.string.conversation_recommendation_action),
-                modifier =
-                    Modifier
-                        .padding(top = 16.dp)
-                        .widthIn(min = 86.dp)
-                        .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                color = RecommendationTextColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 16.sp,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FrankensteinCover(
-    darkTheme: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(3.dp)
-    val shadowColor = Color.Black.copy(alpha = if (darkTheme) 0.4f else 0.22f)
-    Box(
-        modifier =
-            modifier
-                .size(width = 58.dp, height = 84.dp)
-                .rotate(6f)
-                .shadow(4.dp, shape, ambientColor = shadowColor, spotColor = shadowColor)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color(0xFF54419D),
-                        0.55f to Color(0xFF4B3A8C),
-                        1f to Color(0xFF413278),
-                    ),
-                ).semantics { hideFromAccessibility() },
-    ) {
-        ConversationArtwork(
-            resource = Res.drawable.conversation_cover_ring,
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = 43.68.dp).size(34.8.dp),
-        )
-        Text(
-            text = "FRANKENSTEIN",
-            modifier = Modifier.offset(x = 4.83.dp, y = 5.32.dp),
-            color = RecommendationTextColor.copy(alpha = 0.85f),
-            fontFamily = FontFamily(Font(DesignSystemRes.font.unbounded_bold, FontWeight.Bold)),
-            fontSize = 2.9.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = 3.34.sp,
-            letterSpacing = 0.058.sp,
-            maxLines = 1,
-        )
-        Text(
-            text = "프랑켄슈타인",
-            modifier = Modifier.offset(x = 4.83.dp, y = 10.15.dp),
-            color = RecommendationTextColor,
-            fontSize = 7.25.sp,
-            fontWeight = FontWeight.ExtraBold,
-            lineHeight = 8.56.sp,
-            letterSpacing = (-0.29).sp,
-            maxLines = 1,
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(42.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0.1f),
-                        1f to Color.Transparent,
-                    ),
-                ),
+                    .padding(horizontal = 15.dp, vertical = 8.dp),
         )
     }
 }
 
 @Composable
 internal fun ConversationTabBar(
-    hasUnread: Boolean,
     onHome: () -> Unit,
     onLibrary: () -> Unit,
     onSentences: () -> Unit,
 ) {
+    val home = stringResource(Res.string.tab_home)
+    val chat = stringResource(Res.string.tab_conversation)
+    val library = stringResource(Res.string.tab_library)
+    val sentences = stringResource(Res.string.tab_sentences)
     BookieTabBar(
-        selectedPage = BookieTabPage.Conversation,
-        unreadIndicator = if (hasUnread) Res.drawable.conversation_unread_dot else null,
-        onHome = onHome,
-        onLibrary = onLibrary,
-        onSentences = onSentences,
+        selected = BookieTab.Chat,
+        label = { tab ->
+            when (tab) {
+                BookieTab.Home -> home
+                BookieTab.Chat -> chat
+                BookieTab.Library -> library
+                BookieTab.Bookmark -> sentences
+            }
+        },
+        onSelect = { tab ->
+            when (tab) {
+                BookieTab.Home -> onHome()
+                BookieTab.Chat -> Unit
+                BookieTab.Library -> onLibrary()
+                BookieTab.Bookmark -> onSentences()
+            }
+        },
     )
 }
 
@@ -335,6 +184,9 @@ internal fun ConversationAvatar(
     character: ConversationCharacter,
     size: Dp = 56.dp,
     name: String = character.displayName,
+    avatarUrl: String? = null,
+    shape: Shape = CircleShape,
+    darkTheme: Boolean = false,
 ) {
     val avatar =
         when (character) {
@@ -377,11 +229,15 @@ internal fun ConversationAvatar(
                 null
             }
         }
-    val modifier = Modifier.size(size).clip(CircleShape)
-    if (avatar != null) {
-        ConversationArtwork(avatar.image, modifier.background(avatar.background))
+    val remoteAvatar = rememberConversationImage(avatarUrl)
+    val modifier = Modifier.size(size).clip(shape)
+    val colors = MaterialTheme.colorScheme
+    val avatarBackground = avatar?.background?.let { if (darkTheme) it.copy(alpha = 0.19f) else it }
+    if (remoteAvatar != null) {
+        Image(remoteAvatar, null, modifier.background(avatarBackground ?: colors.surface), contentScale = ContentScale.Crop)
+    } else if (avatar != null) {
+        ConversationArtwork(avatar.image, modifier.background(avatarBackground ?: colors.surface))
     } else {
-        val colors = MaterialTheme.colorScheme
         Box(modifier.background(colors.inverseSurface), contentAlignment = Alignment.Center) {
             Text(
                 text = name.take(1),
@@ -427,7 +283,7 @@ private fun ConversationHeaderPreview() {
 @Preview(name = "Filters Dark", widthDp = 430, uiMode = 32)
 @Composable
 private fun ConversationFilterPreview() {
-    ConversationComponentPreview { darkTheme ->
+    ConversationComponentPreview {
         var selectedBook by remember { mutableStateOf<String?>(null) }
         Row(
             modifier = Modifier.padding(horizontal = 24.dp).selectableGroup(),
@@ -436,33 +292,15 @@ private fun ConversationFilterPreview() {
             ConversationFilter(
                 stringResource(Res.string.conversation_filter_all),
                 selectedBook == null,
-                darkTheme,
             ) {
                 selectedBook = null
             }
             persistentListOf("데미안", "오만과 편견", "변신").forEach { bookTitle ->
-                ConversationFilter(bookTitle, selectedBook == bookTitle, darkTheme) {
+                ConversationFilter(bookTitle, selectedBook == bookTitle) {
                     selectedBook = bookTitle
                 }
             }
         }
-    }
-}
-
-@Preview(name = "Recommendation Light", widthDp = 430, uiMode = 16)
-@Preview(name = "Recommendation Dark", widthDp = 430, uiMode = 32)
-@Composable
-private fun CharacterRecommendationPreview() {
-    ConversationComponentPreview { darkTheme ->
-        CharacterRecommendation(darkTheme, Modifier.padding(20.dp))
-    }
-}
-
-@Preview
-@Composable
-private fun FrankensteinCoverPreview() {
-    ConversationComponentPreview { darkTheme ->
-        FrankensteinCover(darkTheme, Modifier.padding(12.dp))
     }
 }
 
@@ -471,7 +309,7 @@ private fun FrankensteinCoverPreview() {
 @Composable
 private fun ConversationTabBarPreview() {
     ConversationComponentPreview {
-        ConversationTabBar(hasUnread = true, onHome = {}, onLibrary = {}, onSentences = {})
+        ConversationTabBar(onHome = {}, onLibrary = {}, onSentences = {})
     }
 }
 
