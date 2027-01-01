@@ -55,7 +55,10 @@ internal class ConversationApi(
                     contentType(ContentType.Application.Json)
                     accept(ContentType.Text.EventStream)
                     setBody(body)
-                    timeout { requestTimeoutMillis = 120_000 }
+                    timeout {
+                        requestTimeoutMillis = 120_000
+                        socketTimeoutMillis = 120_000
+                    }
                 }.execute { response ->
                     check(response.contentType()?.withoutParameters() == ContentType.Text.EventStream)
                     val channel = response.bodyAsChannel()

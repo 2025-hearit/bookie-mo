@@ -4,6 +4,7 @@ import com.russhwolf.settings.MapSettings
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -311,6 +312,9 @@ class ConversationRepositoryImplTest {
                 assertEquals("Bearer test-access", request.headers[HttpHeaders.Authorization])
                 if (expectedBody != null) {
                     assertEquals("text/event-stream", request.headers[HttpHeaders.Accept])
+                    val timeout = request.getCapabilityOrNull(HttpTimeoutCapability)
+                    assertEquals(120_000L, timeout?.requestTimeoutMillis)
+                    assertEquals(120_000L, timeout?.socketTimeoutMillis)
                     assertEquals(
                         expectedBody,
                         Json.parseToJsonElement(request.body.toByteArray().decodeToString()),
