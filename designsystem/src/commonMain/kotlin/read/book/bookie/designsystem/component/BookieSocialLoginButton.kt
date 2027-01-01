@@ -62,7 +62,7 @@ fun BookieSocialLoginButton(
         Text(
             label,
             color = if (enabled) style.foreground else style.foreground.copy(alpha = 0.55f),
-            style = bookieTextStyles().headerTitle,
+            style = bookieTextStyles().labelLarge,
         )
     }
 }

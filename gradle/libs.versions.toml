@@ -9,7 +9,9 @@ android-targetSdk = "37"
 # Compose UI와 화면 상태
 androidx-activity = "1.13.1"
 androidx-core = "1.19.1"
+androidx-credentials = "1.6.0"
 androidx-lifecycle = "2.11.0"
+google-id = "1.2.1"
 
 # 아래 2개는 1.13.0으로 올리면 compileSdk를 37.1이나 37.2로 올려야해서 유지함
 composeMultiplatform = "1.12.2"
@@ -32,6 +34,9 @@ kotlinxCoroutines = "1.11.0"
 # Compose UI, 공용 리소스, 프리뷰
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+androidx-credentials-core = { module = "androidx.credentials:credentials", version.ref = "androidx-credentials" }
+androidx-credentials-playServices = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "androidx-credentials" }
+google-id = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "google-id" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
@@ -48,7 +53,6 @@ koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel", ver
 
 # HTTP 클라이언트와 직렬화
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
-ktor-client-auth = { module = "io.ktor:ktor-client-auth", version.ref = "ktor" }
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }

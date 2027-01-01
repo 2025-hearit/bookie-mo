@@ -30,14 +30,19 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.koin.core.parameter.parametersOf
+import read.book.bookie.shared.data.auth.AuthStatus
 
 /** 리더 진입점. ViewModel 의 상태를 받아 로딩·오류·본문 중 하나를 그리고, 입력은 Intent 로 보낸다. */
 @Composable
 internal fun ReaderRoute(
     bookId: String,
     onBack: () -> Unit,
+    session: AuthStatus.SignedIn? = null,
 ) {
-    val vm = koinViewModel<ReaderViewModel>(key = bookId) { parametersOf(bookId) }
+    val vm =
+        koinViewModel<ReaderViewModel>(key = bookId) {
+            parametersOf(bookId, session?.accountId, session?.readerWorkScope())
+        }
     val state by vm.state.collectAsState()
     val onIntent = remember(vm) { vm::onIntent }
     // 위치는 페이지를 넘길 때마다 바뀌므로 화면이 다시 그려지지 않게 필요할 때 꺼내 읽는다.

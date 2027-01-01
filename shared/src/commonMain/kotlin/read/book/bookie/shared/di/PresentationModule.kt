@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.dsl.viewModel
+import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import read.book.bookie.shared.presentation.conversation.ConversationDetailViewModel
@@ -20,13 +21,16 @@ internal val presentationModule =
         viewModel { [conversationId: String, onConversationChanged: () -> Unit] ->
             ConversationDetailViewModel(conversationId, get(), onConversationChanged)
         }
-        viewModel { [bookId: String] ->
+        viewModel { parameters ->
+            val bookId: String = parameters[0]
+            val accountId = parameters.values.getOrNull(1) as? String
+            val readerScope = parameters.values.getOrNull(2) as? CoroutineScope
             ReaderViewModel(
                 bookId,
+                get { parametersOf(accountId) },
+                get { parametersOf(accountId) },
                 get(),
-                get(),
-                get(),
-                get(AppScope),
+                readerScope ?: get(AppScope),
             )
         }
     }

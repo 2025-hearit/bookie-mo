@@ -7,6 +7,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -14,21 +15,32 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.writeStringUtf8
 import io.ktor.utils.io.writer
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import kotlinx.coroutines.delay
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Instant
 
 private val prettyJson = Json { prettyPrint = true }
 private val jsonHeaders =
     headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+
+private suspend fun HttpRequestData.readAuthRequestField(name: String): String? =
+    try {
+        val payload = Json.parseToJsonElement(body.toByteArray().decodeToString()) as? JsonObject
+        (payload?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
+    } catch (_: SerializationException) {
+        null
+    }
 
 class BookieMockEngine(
     private val log: ((String) -> Unit)? = null,
@@ -61,11 +73,35 @@ class BookieMockEngine(
                                 )
                             }
 
-                            "/v1/auth/refresh" -> {
+                            "/v1/auth/google" -> {
+                                if (request.readAuthRequestField("id_token") != "mock-google-id-token") {
+                                    return@addHandler respondError(HttpStatusCode.Unauthorized)
+                                }
                                 return@addHandler respond(
-                                    content = """{"access_token":"mock-refreshed-access","refresh_token":"mock-refreshed-refresh"}""",
+                                    content =
+                                        """{"access_token":"mock-access","refresh_token":"mock-refresh","user":{"id":"mock-google-user"}}""",
                                     headers = jsonHeaders,
                                 )
+                            }
+
+                            "/v1/auth/refresh" -> {
+                                return@addHandler respond(
+                                    content =
+                                        """{"access_token":"mock-refreshed-access","refresh_token":"mock-refreshed-refresh","user":{"id":"mock-google-user"}}""",
+                                    headers = jsonHeaders,
+                                )
+                            }
+
+                            "/v1/auth/logout" -> {
+                                if (request.readAuthRequestField("refresh_token") !in
+                                    setOf(
+                                        "mock-refresh",
+                                        "mock-refreshed-refresh",
+                                    )
+                                ) {
+                                    return@addHandler respondError(HttpStatusCode.Unauthorized)
+                                }
+                                return@addHandler respond(content = "")
                             }
                         }
                     }
