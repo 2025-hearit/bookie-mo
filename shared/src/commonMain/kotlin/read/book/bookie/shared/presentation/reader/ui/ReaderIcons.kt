@@ -2,6 +2,8 @@ package read.book.bookie.shared.presentation.reader.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
@@ -55,7 +57,24 @@ object ReaderIcons {
         "Share",
         "M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7c0.05,-0.23 0.09,-0.46 0.09,-0.7s-0.04,-0.47 -0.09,-0.7l7.05,-4.11c0.54,0.5 1.25,0.81 2.04,0.81 1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92 1.61,0 2.92,-1.31 2.92,-2.92s-1.31,-2.92 -2.92,-2.92z",
     )
-    val Download = icon("Download", "M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z")
+
+    /** 피그마의 선 아이콘 (18×18) */
+    private fun lineIcon(name: String, path: String) = ImageVector.Builder(
+        name = name,
+        defaultWidth = 18.dp,
+        defaultHeight = 18.dp,
+        viewportWidth = 18f,
+        viewportHeight = 18f,
+    ).addPath(
+        pathData = addPathNodes(path),
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 1.53f,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+    ).build()
+
+    val SaveImage = lineIcon("SaveImage", "M9,2.7V11.7M9,11.7L5.4,8.1M9,11.7L12.6,8.1M3.6,15.3H14.4")
+    val SendImage = lineIcon("SendImage", "M9,11.7V2.7M5.4,5.4L9,1.8L12.6,5.4M3.6,9.9V15.3H14.4V9.9")
     val ChatBubble = icon(
         "ChatBubble",
         "M20,2H4c-1.1,0 -2,0.9 -2,2v18l4,-4h14c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM20,16H6l-2,2V4h16v12z",

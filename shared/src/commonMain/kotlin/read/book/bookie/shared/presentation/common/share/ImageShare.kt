@@ -5,9 +5,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 
 /** 만든 이미지를 기기의 공유 시트로 보내거나 사진 앱에 저장한다. */
 interface ImageShareLauncher {
-    /** 시스템 공유 시트(인스타그램 스토리, 메시지 등)를 띄운다. */
+    /**
+     * 시스템 공유 시트(인스타그램, 메시지 등)를 띄운다.
+     *
+     * 인스타그램을 고르면 [png] 대신 세로 화면을 꽉 채우는 [storyPng] 를 보낸다.
+     */
     suspend fun share(
         png: ByteArray,
+        storyPng: ByteArray,
         fileName: String,
     )
 

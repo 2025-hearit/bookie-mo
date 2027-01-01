@@ -5,7 +5,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.runtime.Composable
@@ -35,13 +37,14 @@ actual fun ImageBitmap.toPngBytes(): ByteArray =
 private class AndroidImageShareLauncher(private val context: Context) : ImageShareLauncher {
     override suspend fun share(
         png: ByteArray,
+        storyPng: ByteArray,
         fileName: String,
     ) {
-        val file =
+        val (uri, storyUri) =
             withContext(Dispatchers.IO) {
-                File(context.cacheDir, SHARE_DIR).apply { mkdirs() }.resolve(fileName).apply { writeBytes(png) }
+                deleteOldImages()
+                cacheUri(fileName, png) to cacheUri("story-$fileName", storyPng)
             }
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send =
             Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
@@ -49,7 +52,34 @@ private class AndroidImageShareLauncher(private val context: Context) : ImageSha
                 clipData = ClipData.newRawUri(fileName, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // 인스타그램을 고르면 EXTRA_STREAM 만 스토리용 이미지로 바뀐다. clipData 에는 없는 파일이라 읽기 권한을 따로 준다(매니페스트의 queries 필요).
+        // 인스타그램이 없거나 권한을 줄 수 없으면 바꾸지 않고 카드를 그대로 보낸다.
+        val canReplace =
+            runCatching {
+                context.packageManager.getPackageInfo(INSTAGRAM, 0)
+                context.grantUriPermission(INSTAGRAM, storyUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }.isSuccess
+        val forInstagram = Bundle().apply { putParcelable(Intent.EXTRA_STREAM, storyUri) }
+        val chooser =
+            Intent.createChooser(send, null).apply {
+                if (canReplace) putExtra(Intent.EXTRA_REPLACEMENT_EXTRAS, Bundle().apply { putBundle(INSTAGRAM, forInstagram) })
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        context.startActivity(chooser)
+    }
+
+    /** 받는 앱이 아직 읽고 있을 수 있어서 하루가 지난 이미지만 지운다. */
+    private fun deleteOldImages() {
+        val limit = System.currentTimeMillis() - KEEP_MS
+        File(context.cacheDir, SHARE_DIR).listFiles()?.filter { it.lastModified() < limit }?.forEach { it.delete() }
+    }
+
+    private fun cacheUri(
+        fileName: String,
+        png: ByteArray,
+    ): Uri {
+        val file = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }.resolve(fileName).apply { writeBytes(png) }
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
     /** Android 10 미만은 저장소 권한이 필요해서 저장하지 않는다(공유 시트로 저장할 수 있다). */
@@ -78,5 +108,7 @@ private class AndroidImageShareLauncher(private val context: Context) : ImageSha
 
     private companion object {
         const val SHARE_DIR = "shared"
+        const val KEEP_MS = 24 * 60 * 60 * 1000L
+        const val INSTAGRAM = "com.instagram.android"
     }
 }

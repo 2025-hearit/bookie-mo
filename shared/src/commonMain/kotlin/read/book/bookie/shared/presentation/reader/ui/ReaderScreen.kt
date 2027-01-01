@@ -333,7 +333,8 @@ internal fun ReaderScreen(
                 )
             }
 
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+            // 문장 카드 시트가 열려 있으면 안내가 시트에 가려지므로 시트 안에서 띄운다.
+            if (share == null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
 
         ReaderBottomBar(
@@ -371,7 +372,8 @@ internal fun ReaderScreen(
     share?.let {
         ShareSheet(
             share = it,
-            palette = palette,
+            dark = settings.dark,
+            snackbar = snackbar,
             onStyle = { style -> onIntent(ReaderIntent.ChangeShareStyle(style)) },
             onResult = { result -> onIntent(ReaderIntent.ReportShareResult(result)) },
             onDismiss = { onIntent(ReaderIntent.DismissShare) },
