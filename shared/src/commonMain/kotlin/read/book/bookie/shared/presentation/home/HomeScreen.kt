@@ -4,13 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import bookie.shared.generated.resources.Res
@@ -43,7 +41,6 @@ internal fun HomeScreen(
     onSignIn: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
 
     BookieTypography { brandFont ->
         Box(
@@ -55,6 +52,18 @@ internal fun HomeScreen(
                 modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                BookieHeader(
+                    brandFont = brandFont,
+                    modifier = Modifier.widthIn(max = 430.dp),
+                    containerColor = Color.Transparent,
+                    trailingAction = {
+                        if (onLogout != null) {
+                            TextButton(onClick = onLogout) { Text(stringResource(Res.string.auth_logout)) }
+                        } else if (onSignIn != null) {
+                            TextButton(onClick = onSignIn) { Text(stringResource(Res.string.auth_sign_in)) }
+                        }
+                    },
+                )
                 Column(
                     modifier =
                         Modifier
@@ -62,19 +71,8 @@ internal fun HomeScreen(
                             .widthIn(max = 430.dp)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(top = (48.dp - topInset).coerceAtLeast(4.dp), bottom = 24.dp),
+                            .padding(bottom = 24.dp),
                 ) {
-                    BookieHeader(
-                        darkTheme,
-                        brandFont,
-                        trailingAction = {
-                            if (onLogout != null) {
-                                TextButton(onClick = onLogout) { Text(stringResource(Res.string.auth_logout)) }
-                            } else if (onSignIn != null) {
-                                TextButton(onClick = onSignIn) { Text(stringResource(Res.string.auth_sign_in)) }
-                            }
-                        },
-                    )
                     Spacer(Modifier.height(20.dp))
                     HomeGreeting()
                     Spacer(Modifier.height(20.dp))

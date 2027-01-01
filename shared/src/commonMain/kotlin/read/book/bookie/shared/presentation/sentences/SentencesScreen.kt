@@ -10,15 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -42,8 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.conversation_unread_dot
-import bookie.shared.generated.resources.library_search_dark
-import bookie.shared.generated.resources.library_search_light
 import bookie.shared.generated.resources.sentences_count_all
 import bookie.shared.generated.resources.sentences_count_conversation
 import bookie.shared.generated.resources.sentences_count_liked
@@ -51,11 +45,11 @@ import bookie.shared.generated.resources.sentences_count_memo
 import bookie.shared.generated.resources.sentences_description
 import bookie.shared.generated.resources.sentences_title
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.component.BookieTab
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.BookieHeader
 import read.book.bookie.shared.presentation.common.BookieTabBar
-import read.book.bookie.shared.presentation.common.BookieTabPage
 
 @Composable
 internal fun SentencesScreen(
@@ -65,8 +59,6 @@ internal fun SentencesScreen(
     onLibrary: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
-    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val columns = if (LocalDensity.current.fontScale >= 1.5f) 1 else 2
 
     BookieTypography { brandFont ->
@@ -78,14 +70,9 @@ internal fun SentencesScreen(
                 Modifier
                     .weight(1f)
                     .widthIn(max = 430.dp)
-                    .fillMaxWidth()
-                    .padding(top = (48.dp - topInset).coerceAtLeast(4.dp)),
+                    .fillMaxWidth(),
             ) {
-                BookieHeader(
-                    darkTheme = darkTheme,
-                    brandFont = brandFont,
-                    searchIcon = if (darkTheme) Res.drawable.library_search_dark else Res.drawable.library_search_light,
-                )
+                BookieHeader(brandFont = brandFont)
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     modifier = Modifier.fillMaxSize(),
@@ -112,14 +99,12 @@ internal fun SentencesScreen(
                 }
             }
             BookieTabBar(
-                selectedPage = BookieTabPage.Sentences,
+                selected = BookieTab.Bookmark,
                 unreadIndicator = Res.drawable.conversation_unread_dot,
-                modifier = Modifier.widthIn(max = 430.dp),
                 onHome = onHome,
                 onConversation = onConversations,
                 onLibrary = onLibrary,
             )
-            Spacer(Modifier.height((28.dp - bottomInset).coerceAtLeast(0.dp)))
         }
     }
 }
@@ -216,7 +201,14 @@ private fun SentenceCountChip(
 
 @Preview(name = "Sentences Light", widthDp = 430, heightDp = 932, showSystemUi = true, uiMode = 16)
 @Preview(name = "Sentences Dark", widthDp = 430, heightDp = 932, showSystemUi = true, uiMode = 32)
-@Preview(name = "Sentences Large Text", widthDp = 320, heightDp = 760, fontScale = 2f, showSystemUi = true, uiMode = 16)
+@Preview(
+    name = "Sentences Large Text",
+    widthDp = 320,
+    heightDp = 760,
+    fontScale = 2f,
+    showSystemUi = true,
+    uiMode = 16,
+)
 @Composable
 private fun SentencesScreenPreview() {
     val darkTheme = isSystemInDarkTheme()
@@ -246,7 +238,11 @@ private fun SentenceCountChipPreview() {
                 highlighted = true,
             )
             SentenceCountChip(
-                label = stringResource(Res.string.sentences_count_liked, SavedSentence.entries.count { it.liked }),
+                label =
+                    stringResource(
+                        Res.string.sentences_count_liked,
+                        SavedSentence.entries.count { it.liked },
+                    ),
                 darkTheme = darkTheme,
             )
         }

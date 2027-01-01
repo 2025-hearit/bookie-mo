@@ -1,78 +1,55 @@
 package read.book.bookie.shared.presentation.common
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
 import bookie.shared.generated.resources.home_search
-import bookie.shared.generated.resources.home_search_dark
-import bookie.shared.generated.resources.home_search_light
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.component.BookieIcon
+import read.book.bookie.designsystem.component.BookieIconButton
+import read.book.bookie.designsystem.foundation.BookieRadius
+import read.book.bookie.designsystem.foundation.BookieSpacing
+import read.book.bookie.designsystem.component.BookieHeader as DesignSystemHeader
 
 @Composable
 internal fun BookieHeader(
-    darkTheme: Boolean,
     brandFont: FontFamily,
-    searchIcon: DrawableResource = if (darkTheme) Res.drawable.home_search_dark else Res.drawable.home_search_light,
-    searchLabel: String = stringResource(Res.string.home_search),
-    onSearch: (() -> Unit)? = null,
-    trailingAction: @Composable (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.background,
+    actionIcon: BookieIcon = BookieIcon.Search,
+    actionLabel: String = stringResource(Res.string.home_search),
+    onAction: (() -> Unit)? = null,
+    trailingAction: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    val searchAction =
-        if (onSearch == null) {
-            Modifier.semantics {
-                role = Role.Button
-                disabled()
-            }
-        } else {
-            Modifier.clickable(role = Role.Button, onClick = onSearch)
-        }
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 18.dp)
-                .heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    DesignSystemHeader(modifier = modifier, containerColor = containerColor) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f).padding(start = BookieSpacing.Space8),
+            horizontalArrangement = Arrangement.spacedBy(BookieSpacing.Space8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier =
                     Modifier
                         .size(28.dp)
-                        .background(colors.primary, RoundedCornerShape(8.dp)),
+                        .background(colors.primary, RoundedCornerShape(BookieRadius.Small)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -91,23 +68,16 @@ internal fun BookieHeader(
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
                 letterSpacing = (-0.72).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier =
-                    Modifier.size(48.dp).then(searchAction).semantics {
-                        contentDescription = searchLabel
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(searchIcon),
-                    contentDescription = null,
-                    modifier = Modifier.size(36.dp),
-                )
-            }
-            trailingAction?.invoke()
-        }
+        BookieIconButton(
+            icon = actionIcon,
+            label = actionLabel,
+            onClick = { onAction?.invoke() },
+            enabled = onAction != null,
+        )
+        trailingAction()
     }
 }

@@ -155,8 +155,9 @@ internal fun ConversationScreen(
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
                     .safeDrawingPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ConversationHeader(darkTheme)
+            ConversationHeader()
             when (uiState) {
                 ConversationUiState.Loading -> {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
