@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -56,12 +58,16 @@ import bookie.shared.generated.resources.reader_search_count
 import bookie.shared.generated.resources.reader_search_count_max
 import bookie.shared.generated.resources.reader_search_empty
 import bookie.shared.generated.resources.reader_search_hint
+import bookie.shared.generated.resources.reader_toc_current
+import bookie.shared.generated.resources.reader_toc_done
 import read.book.bookie.shared.domain.reader.SavedPosition
+import read.book.bookie.shared.presentation.reader.ChapterState
 import read.book.bookie.shared.presentation.reader.MAX_SEARCH_HITS
 import read.book.bookie.shared.presentation.reader.ReaderBook
 import read.book.bookie.shared.presentation.reader.ReaderPalette
 import read.book.bookie.shared.presentation.reader.ReadingPosition
 import read.book.bookie.shared.presentation.reader.SearchHit
+import read.book.bookie.shared.presentation.reader.chapterState
 import read.book.bookie.shared.presentation.reader.excerptAt
 import read.book.bookie.shared.presentation.reader.search
 import kotlinx.coroutines.Dispatchers
@@ -249,6 +255,58 @@ internal fun BookmarkList(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(ReaderIcons.Close, stringResource(Res.string.reader_delete), tint = palette.subText, modifier = Modifier.size(14.dp))
+                }
+            }
+            HorizontalDivider(color = palette.divider)
+        }
+    }
+}
+
+/** 설정 시트의 「목차」 탭. 지금 읽는 장을 강조하고, 열면 그 장이 보이게 스크롤한다. */
+@Composable
+internal fun TableOfContents(
+    book: ReaderBook,
+    currentChapter: Int,
+    palette: ReaderPalette,
+    onOpen: (ReadingPosition) -> Unit,
+) {
+    // 지금 장 위로 두 줄쯤 보이게 한다.
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (currentChapter - 2).coerceAtLeast(0))
+    LazyColumn(Modifier.heightIn(max = 420.dp), state = listState) {
+        itemsIndexed(book.chapters) { _, chapter ->
+            val state = chapterState(chapter.index, currentChapter)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpen(ReadingPosition(chapter.index)) }
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 지금 장 표시줄
+                Box(
+                    Modifier
+                        .width(3.dp)
+                        .heightIn(min = 32.dp)
+                        .background(if (state == ChapterState.Current) palette.selectionTint else Color.Transparent),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    if (chapter.number > 0) {
+                        Text(book.chapterName(chapter.index), color = palette.subText, fontSize = 11.sp)
+                    }
+                    Text(
+                        chapter.title,
+                        color = if (state == ChapterState.Done) palette.subText else palette.text,
+                        fontSize = 14.sp,
+                        fontWeight = if (state == ChapterState.Current) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+                when (state) {
+                    ChapterState.Current ->
+                        Text(stringResource(Res.string.reader_toc_current), color = palette.selectionTint, fontSize = 12.sp)
+                    ChapterState.Done ->
+                        Text(stringResource(Res.string.reader_toc_done), color = palette.subText, fontSize = 12.sp)
+                    ChapterState.Ahead -> Unit
                 }
             }
             HorizontalDivider(color = palette.divider)
