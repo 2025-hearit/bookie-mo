@@ -30,10 +30,11 @@ interface ReaderPreferences {
     )
 }
 
-/** 문단 하나에 남긴 좋아요·메모. [text] 는 남길 때의 문단 글이라 판이 바뀌어도 보여 줄 수 있다. */
+/** 문장 하나에 남긴 좋아요·메모. [text] 는 남길 때의 문장 글이라 판이 바뀌어도 보여 줄 수 있다. */
 data class SavedAnnotation(
     val id: String,
     val paragraphId: String,
+    val sentenceId: String,
     val text: String,
     val liked: Boolean,
     val memo: String?,

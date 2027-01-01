@@ -33,6 +33,20 @@ class ReadingProgressTest {
     }
 
     @Test
+    fun `진행 바의 비율로 위치를 찾으면 그 위치의 진행률도 같은 비율이다`() {
+        assertEquals(ReadingPosition(), book.positionAtFraction(0f))
+        // 전체 2000자 중 700자째: 1장 둘째 문단 100번째 글자
+        assertEquals(ReadingPosition(0, 3, 100), book.positionAtFraction(0.35f))
+        // 2장 첫 문단 처음이면 장 제목부터 보여 준다
+        assertEquals(ReadingPosition(1), book.positionAtFraction(0.5f))
+        // 끝이면 마지막 글자
+        assertEquals(ReadingPosition(1, 3, 999), book.positionAtFraction(1f))
+        for (percent in listOf(10, 35, 62, 99)) {
+            assertEquals(percent, book.progressAt(book.positionAtFraction(percent / 100f)).percent)
+        }
+    }
+
+    @Test
     fun `목차의 장 상태`() {
         assertEquals(ChapterState.Done, chapterState(0, current = 1))
         assertEquals(ChapterState.Current, chapterState(1, current = 1))

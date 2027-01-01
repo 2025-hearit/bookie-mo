@@ -85,6 +85,7 @@ internal fun ReaderRoute(
                 annotations = state.annotations,
                 popup = state.popup,
                 bookmarks = state.bookmarks,
+                returnPoint = state.returnPoint,
                 share = state.share,
                 currentPosition = currentPosition,
                 progress = { progress.value },

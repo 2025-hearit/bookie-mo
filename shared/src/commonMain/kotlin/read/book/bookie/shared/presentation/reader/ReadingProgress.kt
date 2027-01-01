@@ -41,6 +41,24 @@ fun ReaderBook.progressAt(position: ReadingPosition): ReadingProgress {
     )
 }
 
+/**
+ * 책 전체에서 [fraction](0~1) 만큼 읽은 곳. 진행 바를 끌어 옮길 때 쓴다.
+ * 본문 글자 수로 나누므로 [progressAt] 과 짝이 맞는다.
+ */
+fun ReaderBook.positionAtFraction(fraction: Float): ReadingPosition {
+    val total = chapters.sumOf { it.length() }
+    if (total == 0) return ReadingPosition()
+    var left = (fraction.coerceIn(0f, 1f) * total).toInt().coerceAtMost(total - 1)
+    for (chapter in chapters) {
+        chapter.blocks.forEach { block ->
+            val length = block.readableLength()
+            if (left < length) return positionOf(block.paragraphId ?: return@forEach, left)
+            left -= length
+        }
+    }
+    return ReadingPosition()
+}
+
 /** 목차에서 장의 상태: 지나온 장, 읽는 중인 장, 아직 안 읽은 장 */
 enum class ChapterState { Done, Current, Ahead }
 

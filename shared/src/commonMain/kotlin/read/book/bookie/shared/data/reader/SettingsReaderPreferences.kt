@@ -56,15 +56,16 @@ internal class SettingsReaderPreferences(
         writeList(bookmarksKey(bookId), BookmarkListSerializer, value.map { StoredBookmark(it.paragraphId, it.offset) })
 
     override fun loadAnnotations(bookId: String): List<SavedAnnotation> =
-        readList(annotationsKey(bookId), AnnotationListSerializer).map {
-            SavedAnnotation(it.id, it.paragraph, it.text, it.liked, it.memo)
+        // 문장 id 가 없는 값은 문단 단위였던 개발 중 형식이라 버린다.
+        readList(annotationsKey(bookId), AnnotationListSerializer).mapNotNull {
+            SavedAnnotation(it.id, it.paragraph, it.sentence ?: return@mapNotNull null, it.text, it.liked, it.memo)
         }
 
     override fun saveAnnotations(bookId: String, value: List<SavedAnnotation>) =
         writeList(
             annotationsKey(bookId),
             AnnotationListSerializer,
-            value.map { StoredAnnotation(it.id, it.paragraphId, it.text, it.liked, it.memo) },
+            value.map { StoredAnnotation(it.id, it.paragraphId, it.sentenceId, it.text, it.liked, it.memo) },
         )
 
     /** 형식이 바뀌었거나 깨졌으면 빈 목록으로 시작한다. 읽기를 막지 않는다. */
@@ -98,6 +99,7 @@ internal class SettingsReaderPreferences(
     private data class StoredAnnotation(
         val id: String,
         val paragraph: String,
+        val sentence: String? = null,
         val text: String,
         val liked: Boolean = false,
         val memo: String? = null,

@@ -14,5 +14,5 @@ fun List<Annotation>.inBookOrder(
             AnnotationFilter.Liked -> it.liked
             AnnotationFilter.Memo -> !it.memo.isNullOrBlank()
         }
-    }.map { it to book.positionOf(it.paragraphId) }
+    }.map { it to book.positionOfSentence(it.paragraphId, it.sentenceId) }
         .sortedBy { it.second }
