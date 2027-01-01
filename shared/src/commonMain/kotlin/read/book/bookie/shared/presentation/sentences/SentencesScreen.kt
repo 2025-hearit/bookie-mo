@@ -51,11 +51,11 @@ import bookie.shared.generated.resources.sentences_count_memo
 import bookie.shared.generated.resources.sentences_description
 import bookie.shared.generated.resources.sentences_title
 import org.jetbrains.compose.resources.stringResource
-import read.book.bookie.shared.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.BookieHeader
 import read.book.bookie.shared.presentation.common.BookieTabBar
 import read.book.bookie.shared.presentation.common.BookieTabPage
-import read.book.bookie.shared.presentation.common.BookieTypography
 
 @Composable
 internal fun SentencesScreen(

@@ -182,3 +182,16 @@ internal fun chapterNumberOf(paragraphId: String): Int? =
 /** "c1-p003" → 3 */
 internal fun paragraphOrderOf(paragraphId: String): Int =
     PARAGRAPH_ID.matchEntire(paragraphId)?.groupValues?.get(2)?.toIntOrNull() ?: 0
+
+/** 책갈피가 가리키는 문단 앞부분. 책갈피 목록에 보여 준다. */
+fun ReaderBook.excerptAt(
+    paragraphId: String,
+    offset: Int,
+    maxLength: Int = 60,
+): String? {
+    val paragraph =
+        chapters.asSequence().flatMap { it.blocks }.filterIsInstance<ReaderBlock.Paragraph>()
+            .firstOrNull { it.paragraphId == paragraphId } ?: return null
+    val text = paragraph.text.substring(offset.coerceIn(0, paragraph.text.length)).replace('\n', ' ').trim()
+    return if (text.length > maxLength) text.take(maxLength) + "…" else text
+}

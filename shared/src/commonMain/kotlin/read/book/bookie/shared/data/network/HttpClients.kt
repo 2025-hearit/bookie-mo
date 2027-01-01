@@ -3,6 +3,7 @@ package read.book.bookie.shared.data.network
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.providers.BearerTokens
@@ -19,6 +20,10 @@ internal val BookieJson = Json { ignoreUnknownKeys = true }
 internal typealias HttpClientFactory = (ApiConfig, HttpClientConfig<*>.() -> Unit) -> HttpClient
 
 internal val defaultHttpClientFactory: HttpClientFactory = { _, configure -> HttpClient(configure) }
+
+internal fun engineHttpClientFactory(engine: HttpClientEngineFactory<*>): HttpClientFactory = { _, configure ->
+    HttpClient(engine, configure)
+}
 
 /**
  * 토큰을 붙이지 않는 클라이언트. 로그인과 장 파일(서명 URL)에 쓴다.
