@@ -8,10 +8,9 @@ plugins {
     alias(libs.plugins.kotlinSerialization) apply false
 }
 
-val ktlint = configurations.dependencyScope("ktlint")
 val ktlintClasspath =
-    configurations.resolvable("ktlintClasspath") {
-        extendsFrom(ktlint.get())
+    configurations.create("ktlintClasspath") {
+        isCanBeConsumed = false
         attributes {
             attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
             // CLI와 실행 의존성이 함께 들어 있는 ktlint JAR를 선택한다.
@@ -20,7 +19,7 @@ val ktlintClasspath =
     }
 
 dependencies {
-    add(ktlint.name, libs.ktlint.cli)
+    add(ktlintClasspath.name, libs.ktlint.cli)
 }
 
 // -PktlintFiles에 쉼표로 구분한 경로를 넘기면 해당 파일만 검사하거나 정렬한다.

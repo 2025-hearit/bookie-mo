@@ -103,6 +103,7 @@ abstract class ValidateReleaseGoogleWebClientId : DefaultTask() {
 
 val validateReleaseGoogleWebClientId =
     tasks.register<ValidateReleaseGoogleWebClientId>("validateReleaseGoogleWebClientId") {
+        description = "Android Release 빌드에 필요한 Google Web Client ID가 설정되어 있는지 확인합니다."
         clientId.set(googleWebClientIdProperty)
     }
 
