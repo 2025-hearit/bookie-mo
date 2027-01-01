@@ -2,6 +2,7 @@
 # 빌드 도구와 Android SDK
 agp = "9.5.2"
 kotlin = "2.5.0"
+ktlint = "1.8.0"
 android-compileSdk = "37"
 android-minSdk = "28"
 android-targetSdk = "37"
@@ -13,7 +14,8 @@ androidx-credentials = "1.6.0"
 androidx-lifecycle = "2.11.0"
 google-id = "1.2.1"
 
-# 아래 2개는 1.13.0으로 올리면 compileSdk를 37.1이나 37.2로 올려야해서 유지함
+# Compose Multiplatform 1.13.0의 AndroidX Compose 전이 의존성에 compileSdk 37.1 요구사항이 있어 현재 버전을 유지한다.
+# Compose Multiplatform 또는 Material 3를 올릴 때 전이 의존성의 compileSdk 요구사항도 확인한다.
 composeMultiplatform = "1.12.2"
 material3 = "1.12.0-alpha03"
 
@@ -31,12 +33,19 @@ androidx-testRunner = "1.7.0"
 kotlinxCoroutines = "1.11.0"
 
 [libraries]
-# Compose UI, 공용 리소스, 프리뷰
+# 루트 Gradle의 ktlintCheck 및 ktlintFormat 태스크에서 실행하는 CLI
+ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
+
+# Android 기본 라이브러리
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+
+# Android Credential Manager 기반 Google 로그인
 androidx-credentials-core = { module = "androidx.credentials:credentials", version.ref = "androidx-credentials" }
 androidx-credentials-playServices = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "androidx-credentials" }
 google-id = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "google-id" }
+
+# Compose UI, 공용 리소스, 프리뷰
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
