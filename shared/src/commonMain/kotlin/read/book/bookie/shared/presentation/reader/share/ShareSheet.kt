@@ -1,5 +1,7 @@
 package read.book.bookie.shared.presentation.reader.share
 
+import read.book.bookie.designsystem.foundation.BookieAccentColors
+import read.book.bookie.designsystem.foundation.BookieColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,7 +77,6 @@ import bookie.shared.generated.resources.reader_share_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import read.book.bookie.designsystem.foundation.BookieAccentColors
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.share.SaveResult
@@ -364,7 +365,7 @@ private fun ShareToast(
     val shape = RoundedCornerShape(12.dp)
     Text(
         message,
-        color = if (dark) Color(0xFF292E36) else Color.White,
+        color = if (dark) BookieColors.Light.text else Color.White,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.sp,
@@ -373,7 +374,7 @@ private fun ShareToast(
             modifier
                 .fillMaxWidth()
                 .dropShadow(shape, Shadow(26.dp, color = Color.Black.copy(alpha = 0.35f), offset = DpOffset(0.dp, 10.dp)))
-                .background(if (dark) Color(0xFFFFF6EC) else Color(0xFF292E36), shape)
+                .background(if (dark) BookieAccentColors.Cream else BookieColors.Light.text, shape)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .padding(horizontal = 18.dp, vertical = 15.dp),
     )
