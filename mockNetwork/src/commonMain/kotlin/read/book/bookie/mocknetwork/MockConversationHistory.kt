@@ -63,6 +63,7 @@ internal class MockConversationHistory(
                     buildJsonObject {
                         put("role", lastMessage.getValue("role"))
                         put("text", lastMessage.getValue("text"))
+                        put("at", lastMessage.getValue("created_at"))
                     },
                 )
                 put("updated_at", lastMessage.getValue("created_at"))

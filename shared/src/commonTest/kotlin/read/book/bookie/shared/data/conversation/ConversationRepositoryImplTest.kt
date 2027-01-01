@@ -61,7 +61,12 @@ class ConversationRepositoryImplTest {
                 assertEquals("데미안", first.bookTitle)
                 assertEquals("크로머", first.name)
                 assertEquals(ConversationCharacter.DEMIAN, first.character)
-                assertEquals(ConversationMessagePreview("안녕", fromUser = true), first.lastMessage)
+                assertEquals("dEmian", first.characterId)
+                assertEquals("https://files.test/avatar", first.avatarUrl)
+                assertEquals(
+                    ConversationMessagePreview("안녕", fromUser = true, at = Instant.parse("2026-12-25T00:40:00Z")),
+                    first.lastMessage,
+                )
                 assertEquals(2, first.unreadCount)
                 assertEquals(Instant.parse("2026-12-25T00:41:00Z"), first.updatedAt)
                 assertEquals(ConversationCharacter.UNKNOWN, conversations[1].character)

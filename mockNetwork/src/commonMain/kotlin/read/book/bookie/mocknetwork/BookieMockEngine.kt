@@ -15,20 +15,25 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.writeStringUtf8
 import io.ktor.utils.io.writer
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Instant
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 
 private val prettyJson = Json { prettyPrint = true }
 private val jsonHeaders =
@@ -46,18 +51,24 @@ class BookieMockEngine(
     private val log: ((String) -> Unit)? = null,
 ) : HttpClientEngineFactory<HttpClientEngineConfig> {
     override fun create(block: HttpClientEngineConfig.() -> Unit): HttpClientEngine {
-        val chats =
-            mockConversations.associate { conversation ->
-                val path = conversation.messagesPath()
-                path to
-                    MockConversationHistory(
-                        conversation.bookId(),
-                        mockMessages.getValue(path),
-                        conversation.jsonObject
-                            .getValue("unread_count")
-                            .jsonPrimitive.int,
-                    )
-            }
+        val lock = Mutex()
+        var nextConversationId = 3
+        val conversations =
+            mockConversations
+                .associate { conversation ->
+                    val path = conversation.messagesPath()
+                    path to
+                        MockConversation(
+                            conversation.jsonObject,
+                            MockConversationHistory(
+                                conversation.bookId(),
+                                mockMessages.getValue(path),
+                                conversation.jsonObject
+                                    .getValue("unread_count")
+                                    .jsonPrimitive.int,
+                            ),
+                        )
+                }.toMutableMap()
         lateinit var engine: HttpClientEngine
         engine =
             MockEngine.create {
@@ -105,17 +116,15 @@ class BookieMockEngine(
                             }
                         }
                     }
-                    val chat = chats[path]
+                    val chat = lock.withLock { conversations[path]?.history }
                     val readConversation =
                         if (request.method == HttpMethod.Post && path.endsWith("/read")) {
-                            val messagePath = "${path.removeSuffix("/read")}/messages"
-                            mockConversations.firstOrNull { it.messagesPath() == messagePath }
+                            lock.withLock { conversations["${path.removeSuffix("/read")}/messages"] }
                         } else {
                             null
                         }
                     val isConversationRequest =
-                        (request.method == HttpMethod.Get && (path == "/v1/conversations" || chat != null)) ||
-                            (request.method == HttpMethod.Post && chat != null) || readConversation != null
+                        path == "/v1/characters" || path == "/v1/conversations" || path.startsWith("/v1/conversations/")
                     if (isConversationRequest) {
                         val authorization = request.headers[HttpHeaders.Authorization]
                         if (authorization != "Bearer mock-access" && authorization != "Bearer mock-refreshed-access") {
@@ -149,27 +158,75 @@ class BookieMockEngine(
                                 ),
                         )
                     }
+                    if (request.method == HttpMethod.Delete && path.startsWith("/v1/conversations/")) {
+                        val deleted = lock.withLock { conversations.remove("$path/messages") }
+                        val status = if (deleted != null) HttpStatusCode.NoContent else HttpStatusCode.NotFound
+                        return@addHandler respond(content = "", status = status)
+                    }
+                    if (request.method == HttpMethod.Post && path == "/v1/conversations") {
+                        val bookId = request.readAuthRequestField("book")
+                        val characterId = request.readAuthRequestField("character_id")
+                        if (bookId == null || characterId == null) return@addHandler respondError(HttpStatusCode.BadRequest)
+                        val character =
+                            mockCharacters
+                                .firstOrNull {
+                                    it.bookId() == bookId && it.jsonObject
+                                        .getValue("id")
+                                        .jsonPrimitive.content == characterId
+                                }?.jsonObject ?: return@addHandler respondError(HttpStatusCode.NotFound)
+                        if (!character.getValue("owned").jsonPrimitive.boolean) {
+                            return@addHandler respondError(HttpStatusCode.PaymentRequired)
+                        }
+                        val body =
+                            lock.withLock {
+                                val id = "mock-conversation-${nextConversationId++}"
+                                val now = Clock.System.now().toString()
+                                val greeting =
+                                    buildJsonObject {
+                                        put("id", "$id-greeting")
+                                        put("role", "character")
+                                        put("text", "나를 만나러 왔구나.")
+                                        put("created_at", now)
+                                    }
+                                val details =
+                                    buildJsonObject {
+                                        put("id", id)
+                                        put("book", character.getValue("book"))
+                                        put("character", character)
+                                        put("updated_at", now)
+                                    }
+                                val history = MockConversationHistory(bookId, JsonArray(listOf(greeting)), unreadCount = 0)
+                                conversations[details.messagesPath()] = MockConversation(details, history)
+                                buildJsonObject {
+                                    put("conversation", history.summary(details))
+                                    put("greeting", greeting)
+                                }
+                            }
+                        return@addHandler respond(content = body.toString(), status = HttpStatusCode.Created, headers = jsonHeaders)
+                    }
                     val body =
                         when {
                             readConversation != null -> {
-                                chats
-                                    .getValue(readConversation.messagesPath())
-                                    .markRead(readConversation.jsonObject)
+                                readConversation.history.markRead(readConversation.details)
                             }
 
                             request.method != HttpMethod.Get -> {
                                 null
                             }
 
+                            path == "/v1/characters" -> {
+                                buildJsonObject { put("characters", mockCharacters) }
+                            }
+
                             path == "/v1/conversations" -> {
                                 val book = request.url.parameters["book"]
-                                val conversations =
-                                    mockConversations
-                                        .filter { book == null || it.bookId() == book }
-                                        .map {
-                                            chats.getValue(it.messagesPath()).summary(it.jsonObject)
-                                        }.sortedByDescending { Instant.parse(it.getValue("updated_at").jsonPrimitive.content) }
-                                buildJsonObject { put("conversations", JsonArray(conversations)) }
+                                val snapshot = lock.withLock { conversations.values.toList() }
+                                val summaries =
+                                    snapshot
+                                        .filter { book == null || it.details.bookId() == book }
+                                        .map { it.history.summary(it.details) }
+                                        .sortedByDescending { Instant.parse(it.getValue("updated_at").jsonPrimitive.content) }
+                                buildJsonObject { put("conversations", JsonArray(summaries)) }
                             }
 
                             else -> {
@@ -213,6 +270,26 @@ private fun JsonElement.bookId(): String =
         .jsonObject
         .getValue("id")
         .jsonPrimitive.content
+
+private data class MockConversation(
+    val details: JsonObject,
+    val history: MockConversationHistory,
+)
+
+private val mockCharacters =
+    Json
+        .parseToJsonElement(
+            """
+            [
+                {"id":"kromer","name":"크로머","book":{"id":"demian","title":"데미안"},"owned":true},
+                {"id":"elizabeth","name":"엘리자베스","book":{"id":"pride-and-prejudice","title":"오만과 편견"},"owned":true},
+                {"id":"creature","name":"피조물","book":{"id":"frankenstein","title":"프랑켄슈타인"},
+                 "portrait_url":null,"color":"#6251b4","owned":true},
+                {"id":"demian","name":"데미안","book":{"id":"demian","title":"데미안"},"owned":true},
+                {"id":"gregor","name":"그레고르","book":{"id":"metamorphosis","title":"변신"},"owned":false}
+            ]
+            """.trimIndent(),
+        ).jsonArray
 
 private val mockConversations =
     Json

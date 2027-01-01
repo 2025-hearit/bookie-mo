@@ -8,6 +8,7 @@ import read.book.bookie.shared.data.conversation.api.ConversationApi
 import read.book.bookie.shared.data.conversation.api.dto.ConversationMessageResponse
 import read.book.bookie.shared.data.conversation.api.dto.ConversationResponse
 import read.book.bookie.shared.data.conversation.api.dto.ConversationSendBody
+import read.book.bookie.shared.data.conversation.api.dto.CreateConversationBody
 import read.book.bookie.shared.data.conversation.api.sse.ConversationSseEvent
 import read.book.bookie.shared.data.network.mapDataErrors
 import read.book.bookie.shared.domain.common.DataError
@@ -17,6 +18,7 @@ import read.book.bookie.shared.domain.conversation.ConversationMessage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
 import read.book.bookie.shared.domain.conversation.ConversationPhase
+import read.book.bookie.shared.domain.conversation.ConversationRecommendation
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.conversation.ConversationSceneCard
 import read.book.bookie.shared.domain.conversation.ConversationSendEvent
@@ -32,6 +34,24 @@ internal class ConversationRepositoryImpl(
                 .map { it.toDomain() }
                 .toImmutableList()
         }
+
+    override suspend fun fetchRecommendedCharacters(): ImmutableList<ConversationRecommendation> =
+        mapDataErrors {
+            api
+                .getCharacters()
+                .characters
+                .filter { it.owned }
+                .map {
+                    ConversationRecommendation(it.id, it.name, it.book.id, it.book.title, it.portraitUrl, it.color)
+                }.toImmutableList()
+        }
+
+    override suspend fun createConversation(
+        bookId: String,
+        characterId: String,
+    ): Conversation = mapDataErrors { api.createConversation(CreateConversationBody(bookId, characterId)).conversation.toDomain() }
+
+    override suspend fun deleteConversation(conversationId: String) = mapDataErrors { api.deleteConversation(conversationId) }
 
     override suspend fun fetchMessages(
         conversationId: String,
@@ -122,9 +142,12 @@ internal class ConversationRepositoryImpl(
                     ConversationMessagePreview(
                         it.text,
                         fromUser = it.role == "user",
+                        at = it.at,
                     )
                 },
             updatedAt = updatedAt,
             unreadCount = unreadCount,
+            characterId = character.id,
+            avatarUrl = character.avatarUrl,
         )
 }

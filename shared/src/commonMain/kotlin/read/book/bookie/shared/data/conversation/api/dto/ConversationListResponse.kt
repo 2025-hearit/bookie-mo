@@ -29,10 +29,12 @@ internal data class ConversationBookResponse(
 internal data class ConversationCharacterResponse(
     val id: String,
     val name: String,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
 )
 
 @Serializable
 internal data class LastMessageResponse(
     val role: String,
     val text: String,
+    val at: Instant? = null,
 )

@@ -17,6 +17,7 @@ import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationMessage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePage
 import read.book.bookie.shared.domain.conversation.ConversationPhase
+import read.book.bookie.shared.domain.conversation.ConversationRecommendation
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.conversation.ConversationSendEvent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationDetailIntent
@@ -366,6 +367,17 @@ class ConversationDetailViewModelTest {
         override suspend fun markRead(conversationId: String) {
             assertEquals("selected", conversationId)
             onRead()
+        }
+
+        override suspend fun fetchRecommendedCharacters() = persistentListOf<ConversationRecommendation>()
+
+        override suspend fun createConversation(
+            bookId: String,
+            characterId: String,
+        ): Conversation = error("Unexpected conversation creation")
+
+        override suspend fun deleteConversation(conversationId: String) {
+            error("Unexpected conversation deletion")
         }
 
         override suspend fun fetchMessages(

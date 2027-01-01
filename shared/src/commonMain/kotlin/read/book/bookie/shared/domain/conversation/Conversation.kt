@@ -13,12 +13,25 @@ internal data class Conversation(
     val lastMessage: ConversationMessagePreview?,
     val updatedAt: Instant,
     val unreadCount: Int = 0,
+    val characterId: String = character.name.lowercase(),
+    val avatarUrl: String? = null,
 )
 
 @Immutable
 internal data class ConversationMessagePreview(
     val text: String,
     val fromUser: Boolean,
+    val at: Instant? = null,
+)
+
+@Immutable
+internal data class ConversationRecommendation(
+    val characterId: String,
+    val name: String,
+    val bookId: String,
+    val bookTitle: String,
+    val portraitUrl: String?,
+    val color: String?,
 )
 
 internal enum class ConversationCharacter(

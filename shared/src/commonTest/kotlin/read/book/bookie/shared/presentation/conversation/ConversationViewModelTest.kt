@@ -16,6 +16,7 @@ import read.book.bookie.shared.domain.conversation.Conversation
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
 import read.book.bookie.shared.domain.conversation.ConversationMessagePage
 import read.book.bookie.shared.domain.conversation.ConversationMessagePreview
+import read.book.bookie.shared.domain.conversation.ConversationRecommendation
 import read.book.bookie.shared.domain.conversation.ConversationRepository
 import read.book.bookie.shared.domain.conversation.ConversationSendEvent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationEffect
@@ -42,27 +43,13 @@ class ConversationViewModelTest {
         runTest(dispatcher) {
             var calls = 0
             val repository =
-                object : ConversationRepository {
+                object : ListRepository() {
                     override suspend fun fetchConversations(book: String?): ImmutableList<Conversation> {
                         assertEquals(null, book)
                         calls++
                         if (calls == 1) throw DataError.Network()
                         return persistentListOf()
                     }
-
-                    override suspend fun fetchMessages(
-                        conversationId: String,
-                        before: String?,
-                        limit: Int,
-                    ): ConversationMessagePage = error("Unexpected message request")
-
-                    override suspend fun markRead(conversationId: String): Unit = error("Unexpected read request")
-
-                    override fun sendMessage(
-                        conversationId: String,
-                        clientMessageId: String,
-                        text: String,
-                    ): Flow<ConversationSendEvent> = error("Unexpected send request")
                 }
             val viewModel = ConversationViewModel(repository)
             assertEquals(ConversationUiState.Loading, viewModel.state.value)
@@ -93,22 +80,8 @@ class ConversationViewModelTest {
             val conversations = persistentListOf(conversation)
             var nextConversations = conversations
             val repository =
-                object : ConversationRepository {
+                object : ListRepository() {
                     override suspend fun fetchConversations(book: String?): ImmutableList<Conversation> = nextConversations
-
-                    override suspend fun fetchMessages(
-                        conversationId: String,
-                        before: String?,
-                        limit: Int,
-                    ): ConversationMessagePage = error("Unexpected message request")
-
-                    override suspend fun markRead(conversationId: String): Unit = error("Unexpected read request")
-
-                    override fun sendMessage(
-                        conversationId: String,
-                        clientMessageId: String,
-                        text: String,
-                    ): Flow<ConversationSendEvent> = error("Unexpected send request")
                 }
             val viewModel = ConversationViewModel(repository)
             advanceUntilIdle()
@@ -131,4 +104,31 @@ class ConversationViewModelTest {
             advanceUntilIdle()
             assertEquals(ConversationUiState.Success(nextConversations), viewModel.state.value)
         }
+
+    private abstract class ListRepository : ConversationRepository {
+        override suspend fun fetchRecommendedCharacters(): ImmutableList<ConversationRecommendation> = persistentListOf()
+
+        override suspend fun createConversation(
+            bookId: String,
+            characterId: String,
+        ): Conversation = error("Unexpected conversation creation")
+
+        override suspend fun deleteConversation(conversationId: String) {
+            error("Unexpected conversation deletion")
+        }
+
+        override suspend fun fetchMessages(
+            conversationId: String,
+            before: String?,
+            limit: Int,
+        ): ConversationMessagePage = error("Unexpected message request")
+
+        override suspend fun markRead(conversationId: String): Unit = error("Unexpected read request")
+
+        override fun sendMessage(
+            conversationId: String,
+            clientMessageId: String,
+            text: String,
+        ): Flow<ConversationSendEvent> = error("Unexpected send request")
+    }
 }

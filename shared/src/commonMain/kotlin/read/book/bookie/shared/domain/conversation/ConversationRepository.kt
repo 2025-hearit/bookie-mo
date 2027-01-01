@@ -6,6 +6,15 @@ import kotlinx.coroutines.flow.Flow
 internal interface ConversationRepository {
     suspend fun fetchConversations(book: String? = null): ImmutableList<Conversation>
 
+    suspend fun fetchRecommendedCharacters(): ImmutableList<ConversationRecommendation>
+
+    suspend fun createConversation(
+        bookId: String,
+        characterId: String,
+    ): Conversation
+
+    suspend fun deleteConversation(conversationId: String)
+
     suspend fun fetchMessages(
         conversationId: String,
         before: String? = null,

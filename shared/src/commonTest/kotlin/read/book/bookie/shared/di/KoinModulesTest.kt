@@ -163,6 +163,44 @@ class KoinModulesTest {
         }
 
     @Test
+    fun `Mock 추천 인물과 대화를 시작하고 삭제하면 서버 목록에도 반영된다`() =
+        runTest {
+            val engine = engineHttpClientFactory(BookieMockEngine())
+            val modules = appModules(engine, tokenSettings = MapSettings())
+            val app =
+                koinApplication { modules(modules + module { single<Settings> { MapSettings() } }) }
+            try {
+                val repository = app.koin.get<ConversationRepository>()
+                val characters = repository.fetchRecommendedCharacters()
+                assertEquals(false, characters.any { it.characterId == "gregor" })
+                val recommended = characters.single { it.characterId == "creature" }
+
+                val created =
+                    repository.createConversation(recommended.bookId, recommended.characterId)
+                assertEquals("피조물", created.name)
+                assertEquals("creature", created.characterId)
+                assertEquals(
+                    created.id,
+                    repository.fetchConversations(book = recommended.bookId).single().id,
+                )
+                assertNotNull(created.lastMessage?.at)
+                assertEquals(
+                    "나를 만나러 왔구나.",
+                    repository
+                        .fetchMessages(created.id)
+                        .messages
+                        .single()
+                        .text,
+                )
+
+                repository.deleteConversation(created.id)
+                assertEquals(emptyList(), repository.fetchConversations(book = recommended.bookId))
+            } finally {
+                app.close()
+            }
+        }
+
+    @Test
     fun `Android Mock에서 Google 로그인과 로그아웃이 인증 API를 거친다`() =
         runTest {
             val engine = engineHttpClientFactory(BookieMockEngine())
