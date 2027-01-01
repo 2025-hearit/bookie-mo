@@ -1,6 +1,12 @@
 package read.book.bookie.shared.presentation.reader.ui
 
 import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.reader_tab_bookmarks
+import bookie.shared.generated.resources.reader_filter_all
+import bookie.shared.generated.resources.reader_annotations_filter_empty
+import bookie.shared.generated.resources.reader_like
+import bookie.shared.generated.resources.reader_open_sentence_menu
+import bookie.shared.generated.resources.reader_memo
 import bookie.shared.generated.resources.reader_annotations_empty
 import bookie.shared.generated.resources.reader_delete
 import bookie.shared.generated.resources.reader_font_size
@@ -21,8 +27,13 @@ import bookie.shared.generated.resources.reader_character_chat_unavailable
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +77,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -106,7 +120,16 @@ import kotlinx.coroutines.flow.Flow
 import read.book.bookie.shared.presentation.reader.ReadingPosition
 import read.book.bookie.shared.presentation.reader.ReaderBlock
 import read.book.bookie.shared.presentation.reader.ReaderBook
+import read.book.bookie.shared.presentation.reader.ReadingProgress
+import read.book.bookie.shared.presentation.reader.isWithin
+import read.book.bookie.shared.presentation.reader.SentenceRange
+import read.book.bookie.shared.presentation.reader.positionAtFraction
+import read.book.bookie.shared.presentation.reader.progressAt
+import read.book.bookie.shared.presentation.reader.AnnotationFilter
+import read.book.bookie.shared.presentation.reader.inBookOrder
+import read.book.bookie.shared.domain.reader.SavedPosition
 import read.book.bookie.shared.presentation.reader.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -121,6 +144,12 @@ private val PAGE_H_PADDING = 28.dp
 private class ReaderNavigator {
     var label by mutableStateOf("")
     var canGoBack by mutableStateOf(false)
+
+    /**
+     * 지금 화면이 덮는 범위: 시작부터 다음 페이지(또는 다음 블록) 시작 전까지. 끝이면 두 번째 값이 null.
+     * 아직 페이지를 나누는 중이면 null. 이때는 책 전체를 덮는 것으로 보면 책갈피가 켜진 것처럼 보인다.
+     */
+    var range by mutableStateOf<Pair<ReadingPosition, ReadingPosition?>?>(null)
     var previous: () -> Unit = {}
     var next: () -> Unit = {}
     var goTo: (ReadingPosition) -> Unit = {}
@@ -134,7 +163,8 @@ private class BlockEnv(
     val annotations: List<Annotation>,
     val popup: PopupState?,
     val readerTop: () -> Float,
-    val onLongPress: (paragraph: ReaderBlock.Paragraph, top: Float, bottom: Float) -> Unit,
+    /** 문장을 길게 눌렀다. top/bottom 은 그 문장이 차지한 줄들의 위·아래 (리더 영역 기준 px) */
+    val onLongPress: (paragraph: ReaderBlock.Paragraph, sentence: SentenceRange, top: Float, bottom: Float) -> Unit,
     val onDismiss: () -> Unit,
 )
 
@@ -144,9 +174,14 @@ internal fun ReaderScreen(
     settings: ReaderSettings,
     annotations: List<Annotation>,
     popup: PopupState?,
+    bookmarks: List<SavedPosition>,
+    /** 멀리 이동하기 전에 읽던 곳. 있으면 「읽던 곳으로」를 띄운다. */
+    returnPoint: ReadingPosition?,
     share: ShareState?,
     /** 지금 읽는 위치. 페이지를 다시 나눌 때만 읽으므로 상태로 받지 않는다. */
     currentPosition: () -> ReadingPosition,
+    /** 하단 바만 읽는다. 페이지마다 바뀌므로 화면 전체를 다시 그리지 않게 꺼내 읽는다. */
+    progress: () -> ReadingProgress?,
     effects: Flow<ReaderEffect>,
     onIntent: (ReaderIntent) -> Unit,
     onBack: (() -> Unit)? = null,
@@ -181,6 +216,16 @@ internal fun ReaderScreen(
 
     val navigator = remember { ReaderNavigator() }
     var showSettings by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    // 목차·검색·책갈피·내 문장·진행 바로 옮길 때. 지금 화면 밖으로 가면 읽던 곳을 남겨 둔다.
+    val goTo: (ReadingPosition) -> Unit = { position ->
+        showSettings = false
+        showSearch = false
+        onIntent(ReaderIntent.DismissPopup)
+        val here = navigator.range
+        if (here != null && !position.isWithin(here.first, here.second)) onIntent(ReaderIntent.MarkReturnPoint)
+        navigator.goTo(position)
+    }
     var memoTarget by remember { mutableStateOf<PopupState?>(null) }
     var readerTop by remember { mutableFloatStateOf(0f) }
 
@@ -201,13 +246,13 @@ internal fun ReaderScreen(
         annotations = annotations,
         popup = popup,
         readerTop = { readerTop },
-        onLongPress = { paragraph, top, bottom ->
+        onLongPress = { paragraph, sentence, top, bottom ->
             onIntent(
                 ReaderIntent.OpenPopup(
                     PopupState(
                         paragraphId = paragraph.paragraphId,
-                        sentenceId = paragraph.sentences.first().id,
-                        text = paragraph.text.normalized(),
+                        sentenceId = sentence.id,
+                        text = paragraph.text.substring(sentence.start, sentence.end).normalized(),
                         anchorTop = top,
                         anchorBottom = bottom,
                     ),
@@ -228,7 +273,19 @@ internal fun ReaderScreen(
             palette = palette,
             dark = settings.dark,
             onBack = onBack,
+            bookmarked = {
+                val (start, end) = navigator.range ?: return@ReaderTopBar false
+                bookmarks.any { book.positionOf(it.paragraphId, it.offset).isWithin(start, end) }
+            },
             onToggleTheme = { onIntent(ReaderIntent.ToggleTheme) },
+            onBookmark = {
+                val (start, end) = navigator.range ?: return@ReaderTopBar
+                onIntent(ReaderIntent.ToggleBookmark(start, end))
+            },
+            onSearch = {
+                onIntent(ReaderIntent.DismissPopup)
+                showSearch = true
+            },
             onSettings = { showSettings = true },
         )
 
@@ -245,7 +302,7 @@ internal fun ReaderScreen(
             }
 
             popup?.let { p ->
-                val annotation = annotations.firstOrNull { it.paragraphId == p.paragraphId }
+                val annotation = annotations.firstOrNull { it.sentenceId == p.sentenceId }
                 PopupLayer(anchorTop = p.anchorTop, anchorBottom = p.anchorBottom) {
                     SentencePopup(
                         palette = palette,
@@ -253,12 +310,27 @@ internal fun ReaderScreen(
                         liked = annotation?.liked == true,
                         memo = annotation?.memo,
                         onCharacter = { onIntent(ReaderIntent.SelectCharacter(it)) },
-                        onLike = { onIntent(ReaderIntent.ToggleLike(p.paragraphId, p.text)) },
+                        onLike = { onIntent(ReaderIntent.ToggleLike(p.paragraphId, p.sentenceId, p.text)) },
                         onMemo = { memoTarget = p },
                         onShare = { onIntent(ReaderIntent.OpenShare(p)) },
                         onClose = { onIntent(ReaderIntent.DismissPopup) },
                     )
                 }
+            }
+
+            returnPoint?.let { origin ->
+                ReturnPill(
+                    target = remember(book, origin) { book.progressAt(origin) },
+                    book = book,
+                    palette = palette,
+                    onReturn = {
+                        onIntent(ReaderIntent.ClearReturnPoint)
+                        onIntent(ReaderIntent.DismissPopup)
+                        navigator.goTo(origin)
+                    },
+                    onClose = { onIntent(ReaderIntent.ClearReturnPoint) },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
 
             // 문장 카드 시트가 열려 있으면 안내가 시트에 가려지므로 시트 안에서 띄운다.
@@ -267,10 +339,13 @@ internal fun ReaderScreen(
 
         ReaderBottomBar(
             palette = palette,
+            book = book,
+            progress = progress,
             pageLabel = navigator.label,
             canGoBack = navigator.canGoBack,
             onPrevious = { navigator.previous() },
             onNext = { navigator.next() },
+            onSeek = { goTo(book.positionAtFraction(it)) },
         )
     }
 
@@ -279,16 +354,19 @@ internal fun ReaderScreen(
             book = book,
             settings = settings,
             annotations = annotations,
+            bookmarks = bookmarks,
+            currentChapter = currentPosition().chapter,
             palette = palette,
             onChange = { onIntent(ReaderIntent.ChangeSettings(it)) },
-            onOpen = { position ->
-                showSettings = false
-                onIntent(ReaderIntent.DismissPopup)
-                navigator.goTo(position)
-            },
+            onOpen = goTo,
             onDeleteAnnotation = { onIntent(ReaderIntent.DeleteAnnotation(it.id)) },
+            onRemoveBookmark = { onIntent(ReaderIntent.RemoveBookmark(it)) },
             onDismiss = { showSettings = false },
         )
+    }
+
+    if (showSearch) {
+        SearchSheet(book = book, palette = palette, onOpen = goTo, onDismiss = { showSearch = false })
     }
 
     share?.let {
@@ -303,18 +381,18 @@ internal fun ReaderScreen(
     }
 
     memoTarget?.let { target ->
-        val existing = annotations.firstOrNull { it.paragraphId == target.paragraphId }?.memo.orEmpty()
+        val existing = annotations.firstOrNull { it.sentenceId == target.sentenceId }?.memo.orEmpty()
         MemoSheet(
             palette = palette,
             initial = existing,
             quote = target.text,
             onSave = { memo ->
-                onIntent(ReaderIntent.SaveMemo(target.paragraphId, target.text, memo))
+                onIntent(ReaderIntent.SaveMemo(target.paragraphId, target.sentenceId, target.text, memo))
                 memoTarget = null
             },
             onDelete = if (existing.isBlank()) null else {
                 {
-                    onIntent(ReaderIntent.SaveMemo(target.paragraphId, target.text, ""))
+                    onIntent(ReaderIntent.SaveMemo(target.paragraphId, target.sentenceId, target.text, ""))
                     memoTarget = null
                 }
             },
@@ -350,6 +428,7 @@ private fun PagedReader(
 
         val list = pages
         if (list == null || list.isEmpty()) {
+            SideEffect { navigator.range = null }
             CircularProgressIndicator(color = env.palette.subText, modifier = Modifier.align(Alignment.Center))
             return@BoxWithConstraints
         }
@@ -372,6 +451,7 @@ private fun PagedReader(
             SideEffect {
                 navigator.label = "${current + 1} / ${list.size}"
                 navigator.canGoBack = current > 0
+                navigator.range = list[current].position to list.getOrNull(current + 1)?.position
                 navigator.previous = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } }
                 navigator.next = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(list.lastIndex)) } }
                 navigator.goTo = { position ->
@@ -386,6 +466,11 @@ private fun PagedReader(
                     Modifier
                         .fillMaxSize()
                         .clickable(remember { MutableInteractionSource() }, indication = null) { onIntent(ReaderIntent.DismissPopup) }
+                        .edgeTapToTurn(
+                            enabled = env.popup == null,
+                            onPrevious = { navigator.previous() },
+                            onNext = { navigator.next() },
+                        )
                         .padding(vertical = vPadding)
                 ) {
                     page.items.forEach { item ->
@@ -434,6 +519,8 @@ private fun ScrollReader(
     val currentChapter = entries.getOrNull(listState.firstVisibleItemIndex)?.chapter ?: 0
     SideEffect {
         navigator.label = "${currentChapter + 1} / ${env.book.chapters.size}"
+        val first = listState.firstVisibleItemIndex
+        navigator.range = (entries.getOrNull(first) ?: ReadingPosition()) to entries.getOrNull(first + 1)
         navigator.canGoBack = listState.firstVisibleItemIndex > 0
         val chapterStart = { chapter: Int -> entries.indexOfFirst { it.chapter == chapter }.coerceAtLeast(0) }
         navigator.previous = {
@@ -480,7 +567,13 @@ private fun ScrollReader(
 
 // ───────────────────────────── 블록 렌더링 ─────────────────────────────
 
-/** 블록 하나(또는 페이지에 걸친 조각)를 그린다. 꾹 누르기는 본문 문단에서만 된다. */
+/** 문장에 붙은 표시 하나. [start]..[end] 는 지금 그리는 조각 안의 글자 범위 */
+private data class Mark(val sentence: SentenceRange, val start: Int, val end: Int, val liked: Boolean, val memo: Boolean)
+
+/**
+ * 블록 하나(또는 페이지에 걸친 조각)를 그린다. 꾹 누르기는 본문 문단에서만 되고, 누른 곳의 문장을 고른다.
+ * 좋아요·메모·선택 표시는 그 문장 글자에만 그린다.
+ */
 @Composable
 private fun BlockView(env: BlockEnv, chapter: Int, blockIndex: Int, start: Int, end: Int) {
     val block = env.book.chapters[chapter].blocks[blockIndex]
@@ -490,23 +583,42 @@ private fun BlockView(env: BlockEnv, chapter: Int, blockIndex: Int, start: Int, 
         horizontal = PAGE_H_PADDING + (block.style.marginHorizontal * env.metrics.emPx).toDp(env.metrics),
     )
 
-    val annotation = paragraph?.let { p -> env.annotations.firstOrNull { it.paragraphId == p.paragraphId } }
-    val selected = paragraph != null && env.popup?.paragraphId == paragraph.paragraphId
     val slice = remember(block, start, end) { AnnotatedString(block.text).slice(start, end) }
-    val hasMemo = !annotation?.memo.isNullOrBlank()
-    val decorated = remember(slice, annotation, selected, env.palette) {
-        decorate(slice, env.palette, liked = annotation?.liked == true, selected = selected)
+    // 조각이 문단 글에서 시작하는 곳. 문단 글자 위치 = sliceStart + 조각 안 위치
+    val sliceStart = start.coerceIn(0, block.text.length)
+    val annotations = if (paragraph == null) emptyList() else env.annotations.filter { it.paragraphId == paragraph.paragraphId }
+    val selectedId = env.popup?.takeIf { paragraph != null && it.paragraphId == paragraph.paragraphId }?.sentenceId
+    val marks = remember(paragraph, annotations, sliceStart, slice.length) {
+        paragraph?.let { p ->
+            annotations.mapNotNull { a ->
+                val sentence = p.sentences.firstOrNull { it.id == a.sentenceId } ?: return@mapNotNull null
+                p.markOf(sentence, sliceStart, slice.length, a.liked, !a.memo.isNullOrBlank())
+            }
+        }.orEmpty()
     }
+    val selection = remember(paragraph, selectedId, sliceStart, slice.length) {
+        paragraph?.sentences?.firstOrNull { it.id == selectedId }?.let { paragraph.markOf(it, sliceStart, slice.length, false, false) }
+    }
+    val decorated = remember(slice, marks, selection, env.palette) { decorate(slice, env.palette, marks, selection) }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val haptic = LocalHapticFeedback.current
-    val openPopup: () -> Unit = {
+    val openPopup: (SentenceRange) -> Unit = { sentence ->
         val c = coordinates
-        if (paragraph != null && c != null) {
+        val l = layout
+        if (paragraph != null && c != null && l != null) {
             val top = c.positionInRoot().y - env.readerTop()
-            env.onLongPress(paragraph, top, top + c.size.height)
+            val from = (sentence.start - sliceStart).coerceIn(0, slice.length)
+            val to = (sentence.end - sliceStart).coerceIn(from, slice.length)
+            val firstLine = l.getLineForOffset(from)
+            val lastLine = l.getLineForOffset((to - 1).coerceAtLeast(from))
+            env.onLongPress(paragraph, sentence, top + l.getLineTop(firstLine), top + l.getLineBottom(lastLine))
         }
     }
+    // 누르는 도중 다시 그려져도 제스처가 끊기지 않게 최신 동작만 꺼내 쓴다.
+    val currentOpenPopup by rememberUpdatedState(openPopup)
+    val currentDismiss by rememberUpdatedState(env.onDismiss)
+    val openSentenceMenu = stringResource(Res.string.reader_open_sentence_menu)
     Box(Modifier.fillMaxWidth()) {
         Text(
             text = decorated,
@@ -515,17 +627,17 @@ private fun BlockView(env: BlockEnv, chapter: Int, blockIndex: Int, start: Int, 
             modifier = Modifier
                 .fillMaxWidth()
                 .then(sidePadding)
-                // 메모가 있는 문단: 줄마다 강조색 점선 밑줄
+                // 메모가 있는 문장: 그 문장 글자 아래에 강조색 점선 밑줄
                 .drawBehind {
-                    val l = layout
-                    if (hasMemo && l != null) {
-                        val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
-                        for (line in 0 until l.lineCount) {
+                    val l = layout ?: return@drawBehind
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                    marks.filter { it.memo }.forEach { mark ->
+                        l.lineSegments(mark.start, mark.end).forEach { (line, left, right) ->
                             val y = l.getLineBaseline(line) + 4.dp.toPx()
                             drawLine(
                                 color = env.palette.highlightTint,
-                                start = Offset(l.getLineLeft(line), y),
-                                end = Offset(l.getLineRight(line), y),
+                                start = Offset(left, y),
+                                end = Offset(right, y),
                                 strokeWidth = 1.5.dp.toPx(),
                                 pathEffect = dash,
                             )
@@ -533,43 +645,89 @@ private fun BlockView(env: BlockEnv, chapter: Int, blockIndex: Int, start: Int, 
                     }
                 }
                 .onGloballyPositioned { coordinates = it }
-                // 한 번 탭 = 팝업 닫기, 꾹 누르기 = 이 문단 팝업 열기
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = env.onDismiss,
-                    onLongClick = if (paragraph == null) null else {
-                        {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            openPopup()
+                // detectTapGestures 는 접근성 동작을 만들지 않으므로, 보조 기술용 길게 누르기를 따로 둔다 (이 조각의 첫 문장).
+                .semantics {
+                    if (paragraph != null) {
+                        onLongClick(label = openSentenceMenu) {
+                            currentOpenPopup(paragraph.sentenceAt(sliceStart))
+                            true
                         }
-                    },
-                ),
-        )
-        // 메모 표시: 문단 첫 줄 오른쪽 여백에 작은 메모 배지. 누르면 메모가 담긴 팝업이 열린다.
-        val l = layout
-        if (hasMemo && start == 0 && l != null && l.lineCount > 0) {
-            val lineCenterPx = (l.getLineTop(0) + l.getLineBottom(0)) / 2f
-            val badge = 22.dp
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .width(PAGE_H_PADDING)
-                    .offset(y = lineCenterPx.toDp(env.metrics) - badge / 2),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .size(badge)
-                        .clip(CircleShape)
-                        .background(env.palette.highlightTint.copy(alpha = 0.18f))
-                        .clickable { openPopup() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(ReaderIcons.Edit, stringResource(Res.string.reader_memo_view), tint = env.palette.highlightTint, modifier = Modifier.size(12.dp))
+                    }
                 }
-            }
+                // 한 번 탭 = 팝업 닫기, 꾹 누르기 = 누른 문장의 팝업 열기
+                .pointerInput(paragraph, sliceStart) {
+                    detectTapGestures(
+                        onTap = { currentDismiss() },
+                        onLongPress = if (paragraph == null) null else { at ->
+                            val l = layout
+                            if (l != null) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                currentOpenPopup(paragraph.sentenceAt(sliceStart + l.getOffsetForPosition(at)))
+                            }
+                        },
+                    )
+                },
+        )
+        // 메모 표시: 메모한 문장이 시작하는 줄의 오른쪽 여백에 작은 배지. 누르면 그 문장의 팝업이 열린다.
+        val l = layout
+        if (l != null && l.lineCount > 0) {
+            marks.filter { it.memo && it.sentence.start >= sliceStart }
+                .distinctBy { l.getLineForOffset(it.start) }
+                .forEach { mark ->
+                    val line = l.getLineForOffset(mark.start)
+                    val lineCenterPx = (l.getLineTop(line) + l.getLineBottom(line)) / 2f
+                    val badge = 22.dp
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .width(PAGE_H_PADDING)
+                            .offset(y = lineCenterPx.toDp(env.metrics) - badge / 2),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(badge)
+                                .clip(CircleShape)
+                                .background(env.palette.highlightTint.copy(alpha = 0.18f))
+                                .clickable { openPopup(mark.sentence) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(ReaderIcons.Edit, stringResource(Res.string.reader_memo_view), tint = env.palette.highlightTint, modifier = Modifier.size(12.dp))
+                        }
+                    }
+                }
         }
+    }
+}
+
+/** 문단 글자 위치가 든 문장. 문장 사이 공백이면 앞 문장 */
+private fun ReaderBlock.Paragraph.sentenceAt(offset: Int): SentenceRange =
+    sentences.lastOrNull { it.start <= offset } ?: sentences.first()
+
+/** [sentence] 가 이 조각(문단의 [sliceStart] 부터 [sliceLength] 글자)에 걸친 범위. 걸치지 않으면 null */
+private fun ReaderBlock.Paragraph.markOf(
+    sentence: SentenceRange,
+    sliceStart: Int,
+    sliceLength: Int,
+    liked: Boolean,
+    memo: Boolean,
+): Mark? {
+    val from = (sentence.start - sliceStart).coerceIn(0, sliceLength)
+    val to = (sentence.end - sliceStart).coerceIn(0, sliceLength)
+    return if (from < to) Mark(sentence, from, to, liked, memo) else null
+}
+
+/** [start]..[end] 글자가 놓인 줄마다 (줄, 왼쪽 x, 오른쪽 x) */
+private fun TextLayoutResult.lineSegments(start: Int, end: Int): List<Triple<Int, Float, Float>> {
+    if (start >= end) return emptyList()
+    val first = getLineForOffset(start)
+    val last = getLineForOffset(end - 1)
+    return (first..last).map { line ->
+        val left = if (line == first) getHorizontalPosition(start, usePrimaryDirection = true) else getLineLeft(line)
+        // 문장이 줄 끝에서 끝나면 end 는 다음 줄 처음이라 그 줄의 오른쪽 끝을 쓴다.
+        val endsHere = line == last && getLineForOffset(end) == line
+        val right = if (endsHere) getHorizontalPosition(end, usePrimaryDirection = true) else getLineRight(line)
+        Triple(line, left, right)
     }
 }
 
@@ -587,17 +745,18 @@ private fun AnnotatedString.slice(start: Int, end: Int): AnnotatedString {
     return if (s == 0 && e == length) this else subSequence(s, e)
 }
 
-/** 좋아요(하이라이트) / 선택(배경+밑줄) 표시. 메모는 BlockView 에서 점선 밑줄 + 배지로 그린다. */
-private fun decorate(text: AnnotatedString, palette: ReaderPalette, liked: Boolean, selected: Boolean): AnnotatedString {
-    if (!liked && !selected) return text
+/** 좋아요한 문장(하이라이트) / 팝업을 연 문장(배경+밑줄). 메모는 BlockView 에서 점선 밑줄 + 배지로 그린다. */
+private fun decorate(text: AnnotatedString, palette: ReaderPalette, marks: List<Mark>, selection: Mark?): AnnotatedString {
+    val liked = marks.filter { it.liked }
+    if (liked.isEmpty() && selection == null) return text
     return buildAnnotatedString {
         append(text)
-        if (liked) addStyle(SpanStyle(background = palette.highlightTint.copy(alpha = 0.28f)), 0, text.length)
-        if (selected) {
+        liked.forEach { addStyle(SpanStyle(background = palette.highlightTint.copy(alpha = 0.28f)), it.start, it.end) }
+        if (selection != null) {
             addStyle(
                 SpanStyle(background = palette.selectionTint.copy(alpha = 0.28f), textDecoration = TextDecoration.Underline),
-                0,
-                text.length,
+                selection.start,
+                selection.end,
             )
         }
     }
@@ -615,10 +774,14 @@ private fun CustomSettingsSheet(
     book: ReaderBook,
     settings: ReaderSettings,
     annotations: List<Annotation>,
+    bookmarks: List<SavedPosition>,
+    /** 목차에서 강조할 지금 장 */
+    currentChapter: Int,
     palette: ReaderPalette,
     onChange: (ReaderSettings) -> Unit,
     onOpen: (ReadingPosition) -> Unit,
     onDeleteAnnotation: (Annotation) -> Unit,
+    onRemoveBookmark: (SavedPosition) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(0) }
@@ -634,6 +797,7 @@ private fun CustomSettingsSheet(
                     stringResource(Res.string.reader_tab_view_settings),
                     stringResource(Res.string.reader_tab_contents),
                     stringResource(Res.string.reader_tab_my_sentences, annotations.size),
+                    stringResource(Res.string.reader_tab_bookmarks, bookmarks.size),
                 ).forEachIndexed { i, label ->
                     Text(
                         label,
@@ -688,22 +852,9 @@ private fun CustomSettingsSheet(
                     }
                 }
 
-                1 -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    itemsIndexed(book.chapters) { _, chapter ->
-                        Text(
-                            chapter.title,
-                            color = palette.text,
-                            fontSize = 14.sp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpen(ReadingPosition(chapter.index)) }
-                                .padding(vertical = 14.dp),
-                        )
-                        HorizontalDivider(color = palette.divider)
-                    }
-                }
+                1 -> TableOfContents(book, currentChapter, palette, onOpen)
 
-                else -> if (annotations.isEmpty()) {
+                2 -> if (annotations.isEmpty()) {
                     Text(
                         stringResource(Res.string.reader_annotations_empty),
                         color = palette.subText,
@@ -711,9 +862,29 @@ private fun CustomSettingsSheet(
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
                 } else {
+                    var filter by rememberSaveable { mutableStateOf(AnnotationFilter.All) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+                        AnnotationFilter.entries.forEach { f ->
+                            val label =
+                                when (f) {
+                                    AnnotationFilter.All -> Res.string.reader_filter_all
+                                    AnnotationFilter.Liked -> Res.string.reader_like
+                                    AnnotationFilter.Memo -> Res.string.reader_memo
+                                }
+                            ThemeChip(stringResource(label), filter == f, palette) { filter = f }
+                        }
+                    }
+                    val rows = remember(annotations, book, filter) { annotations.inBookOrder(book, filter) }
+                    if (rows.isEmpty()) {
+                        Text(
+                            stringResource(Res.string.reader_annotations_filter_empty),
+                            color = palette.subText,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(vertical = 24.dp),
+                        )
+                    }
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                        itemsIndexed(annotations, key = { _, a -> a.id }) { _, a ->
-                            val position = book.positionOf(a.paragraphId)
+                        itemsIndexed(rows, key = { _, (a, _) -> a.id }) { _, (a, position) ->
                             AnnotationRow(
                                 annotation = a,
                                 chapterTitle = book.chapters[position.chapter].title,
@@ -725,6 +896,8 @@ private fun CustomSettingsSheet(
                         }
                     }
                 }
+
+                else -> BookmarkList(book, bookmarks, palette, onOpen, onRemoveBookmark)
             }
         }
     }
@@ -781,4 +954,66 @@ private fun AnnotationRow(
 private fun Float.oneDecimal(): String {
     val tenths = (this * 10).roundToInt()
     return "${tenths / 10}.${tenths % 10}"
+}
+
+/** 페이지 너비에서 왼쪽·오른쪽 탭 영역이 차지하는 비율 */
+private const val EDGE_TAP_FRACTION = 0.25f
+
+/**
+ * 페이지 왼쪽·오른쪽 가장자리를 짧게 누르면 이전·다음 페이지로 간다.
+ * 이벤트를 보기만 하고 소비하지 않아서 문단 탭(팝업 닫기), 꾹 누르기, 넘기기 스와이프는 그대로 동작한다.
+ * 오른쪽 여백(gutter)은 메모 배지 자리라서 탭 영역에서 뺀다.
+ */
+private fun Modifier.edgeTapToTurn(
+    enabled: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+): Modifier =
+    pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        val gutter = PAGE_H_PADDING.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // 꾹 누르기 시간 안에, 손가락이 거의 움직이지 않고 떼면 탭이다.
+            val tapped =
+                withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    var result: Boolean? = null
+                    while (result == null) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                        result =
+                            when {
+                                change == null -> false
+                                (change.position - down.position).getDistance() > viewConfiguration.touchSlop -> false
+                                !change.pressed -> true
+                                else -> null
+                            }
+                    }
+                    result
+                } ?: false
+            if (!tapped) return@awaitEachGesture
+            val x = down.position.x
+            val width = size.width
+            when {
+                x < width * EDGE_TAP_FRACTION -> onPrevious()
+                x > width * (1 - EDGE_TAP_FRACTION) && x < width - gutter -> onNext()
+            }
+        }
+    }
+
+@Composable
+private fun SettingLabel(text: String, palette: ReaderPalette) {
+    Text(text, color = palette.subText, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun ThemeChip(label: String, selected: Boolean, palette: ReaderPalette, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) palette.text else palette.chipBackground)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+    ) {
+        Text(label, color = if (selected) palette.background else palette.text, fontSize = 13.sp)
+    }
 }

@@ -10,10 +10,12 @@ data class ReadingPosition(val chapter: Int = 0, val block: Int = 0, val offset:
         compareValuesBy(this, other, { it.chapter }, { it.block }, { it.offset })
 }
 
-/** 좋아요 / 메모. 문단 id(`c1-p003`)로 문단을 가리킨다. */
+/** 좋아요 / 메모. 문장 하나에 붙는다. [paragraphId] 는 그 문장이 든 문단(`c1-p003`). */
 data class Annotation(
     val id: String,
     val paragraphId: String,
+    val sentenceId: String,
+    /** 문장 글 */
     val text: String,
     val liked: Boolean = false,
     val memo: String? = null,
@@ -21,11 +23,12 @@ data class Annotation(
     val isEmpty: Boolean get() = !liked && memo.isNullOrBlank()
 }
 
-/** 문단 위에 뜨는 팝업. anchorTop/Bottom 은 리더 영역 기준 px. */
+/** 길게 누른 문장 위에 뜨는 팝업. anchorTop/Bottom 은 리더 영역 기준 px. */
 data class PopupState(
     val paragraphId: String,
-    /** 문단의 첫 문장. 이 문장의 장면으로 인물을 찾는다. */
+    /** 누른 문장. 좋아요·메모가 여기에 붙고, 이 문장의 장면으로 인물을 찾는다. */
     val sentenceId: String,
+    /** 누른 문장 글 */
     val text: String,
     val anchorTop: Float,
     val anchorBottom: Float,
@@ -72,3 +75,9 @@ data class ReaderPalette(
         fun of(dark: Boolean) = if (dark) Dark else Light
     }
 }
+
+/** [start] 부터 [end] 전까지(마지막 페이지면 [end] 가 null) 안에 있는 위치인지 */
+fun ReadingPosition.isWithin(
+    start: ReadingPosition,
+    end: ReadingPosition?,
+): Boolean = this >= start && (end == null || this < end)

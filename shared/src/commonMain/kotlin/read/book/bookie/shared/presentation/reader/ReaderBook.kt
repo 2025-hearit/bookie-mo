@@ -11,13 +11,19 @@ data class ReaderBook(
     val author: String,
     val chapters: List<ReaderChapter>,
 ) {
-    /** 문단의 문장들. 줄바꿈과 이어진 공백은 한 칸으로 줄인다. */
-    fun sentencesOf(paragraphId: String): List<String> {
-        val paragraph =
-            chapters.firstNotNullOfOrNull { chapter ->
-                chapter.blocks.firstOrNull { it.paragraphId == paragraphId } as? ReaderBlock.Paragraph
-            } ?: return emptyList()
+    /** 내 문장 목록처럼 문단을 여러 번 찾을 때 책 전체를 다시 훑지 않게 한 번만 만든다. */
+    private val paragraphs: Map<String, ReaderBlock.Paragraph> by lazy {
+        chapters.flatMap { it.blocks }.filterIsInstance<ReaderBlock.Paragraph>().associateBy { it.paragraphId }
+    }
+
+    /** [fromSentenceId] 부터 문단 끝까지의 문장들. 줄바꿈과 이어진 공백은 한 칸으로 줄인다. 없는 문장이면 빈 목록. */
+    fun sentencesOf(
+        paragraphId: String,
+        fromSentenceId: String,
+    ): List<String> {
+        val paragraph = paragraph(paragraphId) ?: return emptyList()
         return paragraph.sentences
+            .dropWhile { it.id != fromSentenceId }
             .map { paragraph.text.substring(it.start, it.end).trim().replace(WHITESPACE, " ") }
             .filter { it.isNotEmpty() }
     }
@@ -41,6 +47,14 @@ data class ReaderBook(
         val before = paragraphs.lastOrNull { paragraphOrderOf(it.value.paragraphId.orEmpty()) < order }
         return ReadingPosition(chapter.index, before?.index ?: 0)
     }
+
+    /** 문장이 시작하는 화면 위치. 문장이 없어졌으면 그 문단 처음. */
+    fun positionOfSentence(paragraphId: String, sentenceId: String): ReadingPosition {
+        val start = paragraph(paragraphId)?.sentences?.firstOrNull { it.id == sentenceId }?.start ?: 0
+        return positionOf(paragraphId, start)
+    }
+
+    fun paragraph(paragraphId: String): ReaderBlock.Paragraph? = paragraphs[paragraphId]
 
     /** 화면 위치 → 문단 id. 장 제목·구분선이면 바로 뒤 문단. */
     fun paragraphIdAt(position: ReadingPosition): String? =
@@ -185,3 +199,16 @@ internal fun chapterNumberOf(paragraphId: String): Int? =
 /** "c1-p003" → 3 */
 internal fun paragraphOrderOf(paragraphId: String): Int =
     PARAGRAPH_ID.matchEntire(paragraphId)?.groupValues?.get(2)?.toIntOrNull() ?: 0
+
+/** 책갈피가 가리키는 문단 앞부분. 책갈피 목록에 보여 준다. */
+fun ReaderBook.excerptAt(
+    paragraphId: String,
+    offset: Int,
+    maxLength: Int = 60,
+): String? {
+    val paragraph =
+        chapters.asSequence().flatMap { it.blocks }.filterIsInstance<ReaderBlock.Paragraph>()
+            .firstOrNull { it.paragraphId == paragraphId } ?: return null
+    val text = paragraph.text.substring(offset.coerceIn(0, paragraph.text.length)).replace('\n', ' ').trim()
+    return if (text.length > maxLength) text.take(maxLength) + "…" else text
+}
