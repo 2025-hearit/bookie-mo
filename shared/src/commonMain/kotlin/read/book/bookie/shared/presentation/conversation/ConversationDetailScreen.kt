@@ -610,7 +610,7 @@ private fun ConversationMessageBubble(
             text = text,
             modifier =
                 Modifier
-                    .widthIn(276.dp)
+                    .widthIn(max = 276.dp)
                     .background(if (fromUser) colors.inverseSurface else colors.surface, shape)
                     .then(
                         if (fromUser || darkTheme) {
