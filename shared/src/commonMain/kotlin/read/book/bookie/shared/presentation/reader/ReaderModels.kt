@@ -1,6 +1,7 @@
 package read.book.bookie.shared.presentation.reader
 
 import androidx.compose.ui.graphics.Color
+import read.book.bookie.designsystem.foundation.BookieReaderColors
 import read.book.bookie.shared.domain.book.BookCharacter
 
 /** 책 안의 위치: 챕터 / 블록 / 블록 안 글자 오프셋. */
@@ -52,30 +53,28 @@ data class ReaderPalette(
     val selectionTint: Color,
     val highlightTint: Color,
 ) {
+    private constructor(colors: BookieReaderColors, popupBorder: Color) : this(
+        background = colors.background,
+        text = colors.text,
+        subText = colors.subText,
+        divider = colors.divider,
+        popupBackground = colors.popupBackground,
+        popupBorder = popupBorder,
+        chipBackground = colors.chipBackground,
+        selectionTint = colors.selectionTint,
+        highlightTint = colors.highlightTint,
+    )
+
     companion object {
-        val Dark = ReaderPalette(
-            background = Color(0xFF1B1E23),
-            text = Color(0xFFD9DADC),
-            subText = Color(0xFF8B9099),
-            divider = Color(0xFF2B2F35),
-            popupBackground = Color(0xFF262A30),
-            popupBorder = Color(0xFF363B42),
-            chipBackground = Color(0xFF30353C),
-            selectionTint = Color(0xFFA9B9D3),
-            highlightTint = Color(0xFFE3B34C),
-        )
-        val Light = ReaderPalette(
-            background = Color(0xFFFBFBFA),
-            text = Color(0xFF2A2B2D),
-            subText = Color(0xFF8E9196),
-            divider = Color(0xFFE8E8E6),
-            popupBackground = Color(0xFFFFFFFF),
-            popupBorder = Color(0xFFE6E7E9),
-            chipBackground = Color(0xFFF3F4F6),
-            selectionTint = Color(0xFF5F82BE),
-            highlightTint = Color(0xFFF0B93A),
-        )
+        val Dark = ReaderPalette(BookieReaderColors.Dark, popupBorder = Color(0xFF363B42))
+        val Light = ReaderPalette(BookieReaderColors.Light, popupBorder = Color(0xFFE6E7E9))
 
         fun of(dark: Boolean) = if (dark) Dark else Light
     }
 }
+
+/** [start] 부터 [end] 전까지(마지막 페이지면 [end] 가 null) 안에 있는 위치인지 */
+fun ReadingPosition.isWithin(
+    start: ReadingPosition,
+    end: ReadingPosition?,
+): Boolean = this >= start && (end == null || this < end)

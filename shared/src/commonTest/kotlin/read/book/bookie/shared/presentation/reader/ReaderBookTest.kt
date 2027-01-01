@@ -7,6 +7,8 @@ import read.book.bookie.shared.domain.book.Sentence
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.test.assertNull
 
 class ReaderBookTest {
     private fun paragraph(
@@ -76,5 +78,21 @@ class ReaderBookTest {
         assertEquals(ReadingPosition(1, 3), book.positionOf("c1-p003", 5))
         assertEquals(ReadingPosition(), book.positionOf("c9-p001"))
         assertEquals(ReadingPosition(), book.positionOf("이상한 값"))
+    }
+
+    @Test
+    fun `책갈피 문맥은 오프셋부터 자른다`() {
+        assertEquals("데미안을 만났다", sampleReaderBook.excerptAt("c1-p002", 392))
+        assertEquals("가".repeat(60) + "…", sampleReaderBook.excerptAt("c1-p001", 0))
+        assertNull(sampleReaderBook.excerptAt("없는-문단", 0))
+    }
+
+    @Test
+    fun `위치가 범위 안인지 본다`() {
+        val start = ReadingPosition(0, 2, 0)
+        val end = ReadingPosition(0, 3, 0)
+        assertTrue(ReadingPosition(0, 2, 100).isWithin(start, end))
+        assertTrue(!end.isWithin(start, end))
+        assertTrue(ReadingPosition(1, 0, 0).isWithin(start, null))
     }
 }

@@ -1,6 +1,7 @@
 package read.book.bookie.shared.presentation.reader.ui
 
 import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.reader_tab_bookmarks
 import bookie.shared.generated.resources.reader_annotations_empty
 import bookie.shared.generated.resources.reader_delete
 import bookie.shared.generated.resources.reader_font_size
@@ -21,6 +22,10 @@ import bookie.shared.generated.resources.reader_character_chat_unavailable
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -106,7 +111,11 @@ import kotlinx.coroutines.flow.Flow
 import read.book.bookie.shared.presentation.reader.ReadingPosition
 import read.book.bookie.shared.presentation.reader.ReaderBlock
 import read.book.bookie.shared.presentation.reader.ReaderBook
+import read.book.bookie.shared.presentation.reader.ReadingProgress
+import read.book.bookie.shared.presentation.reader.isWithin
+import read.book.bookie.shared.domain.reader.SavedPosition
 import read.book.bookie.shared.presentation.reader.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -121,6 +130,9 @@ private val PAGE_H_PADDING = 28.dp
 private class ReaderNavigator {
     var label by mutableStateOf("")
     var canGoBack by mutableStateOf(false)
+
+    /** 지금 화면이 덮는 범위: 시작부터 다음 페이지(또는 다음 블록) 시작 전까지. 끝이면 null */
+    var range by mutableStateOf<Pair<ReadingPosition, ReadingPosition?>>(ReadingPosition() to null)
     var previous: () -> Unit = {}
     var next: () -> Unit = {}
     var goTo: (ReadingPosition) -> Unit = {}
@@ -144,9 +156,12 @@ internal fun ReaderScreen(
     settings: ReaderSettings,
     annotations: List<Annotation>,
     popup: PopupState?,
+    bookmarks: List<SavedPosition>,
     share: ShareState?,
     /** 지금 읽는 위치. 페이지를 다시 나눌 때만 읽으므로 상태로 받지 않는다. */
     currentPosition: () -> ReadingPosition,
+    /** 하단 바만 읽는다. 페이지마다 바뀌므로 화면 전체를 다시 그리지 않게 꺼내 읽는다. */
+    progress: () -> ReadingProgress?,
     effects: Flow<ReaderEffect>,
     onIntent: (ReaderIntent) -> Unit,
     onBack: (() -> Unit)? = null,
@@ -181,6 +196,13 @@ internal fun ReaderScreen(
 
     val navigator = remember { ReaderNavigator() }
     var showSettings by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    val goTo: (ReadingPosition) -> Unit = { position ->
+        showSettings = false
+        showSearch = false
+        onIntent(ReaderIntent.DismissPopup)
+        navigator.goTo(position)
+    }
     var memoTarget by remember { mutableStateOf<PopupState?>(null) }
     var readerTop by remember { mutableFloatStateOf(0f) }
 
@@ -228,7 +250,19 @@ internal fun ReaderScreen(
             palette = palette,
             dark = settings.dark,
             onBack = onBack,
+            bookmarked = {
+                val (start, end) = navigator.range
+                bookmarks.any { book.positionOf(it.paragraphId, it.offset).isWithin(start, end) }
+            },
             onToggleTheme = { onIntent(ReaderIntent.ToggleTheme) },
+            onBookmark = {
+                val (start, end) = navigator.range
+                onIntent(ReaderIntent.ToggleBookmark(start, end))
+            },
+            onSearch = {
+                onIntent(ReaderIntent.DismissPopup)
+                showSearch = true
+            },
             onSettings = { showSettings = true },
         )
 
@@ -266,6 +300,8 @@ internal fun ReaderScreen(
 
         ReaderBottomBar(
             palette = palette,
+            book = book,
+            progress = progress,
             pageLabel = navigator.label,
             canGoBack = navigator.canGoBack,
             onPrevious = { navigator.previous() },
@@ -278,16 +314,18 @@ internal fun ReaderScreen(
             book = book,
             settings = settings,
             annotations = annotations,
+            bookmarks = bookmarks,
             palette = palette,
             onChange = { onIntent(ReaderIntent.ChangeSettings(it)) },
-            onOpen = { position ->
-                showSettings = false
-                onIntent(ReaderIntent.DismissPopup)
-                navigator.goTo(position)
-            },
+            onOpen = goTo,
             onDeleteAnnotation = { onIntent(ReaderIntent.DeleteAnnotation(it.id)) },
+            onRemoveBookmark = { onIntent(ReaderIntent.RemoveBookmark(it)) },
             onDismiss = { showSettings = false },
         )
+    }
+
+    if (showSearch) {
+        SearchSheet(book = book, palette = palette, onOpen = goTo, onDismiss = { showSearch = false })
     }
 
     share?.let {
@@ -370,6 +408,7 @@ private fun PagedReader(
             SideEffect {
                 navigator.label = "${current + 1} / ${list.size}"
                 navigator.canGoBack = current > 0
+                navigator.range = list[current].position to list.getOrNull(current + 1)?.position
                 navigator.previous = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } }
                 navigator.next = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(list.lastIndex)) } }
                 navigator.goTo = { position ->
@@ -384,6 +423,11 @@ private fun PagedReader(
                     Modifier
                         .fillMaxSize()
                         .clickable(remember { MutableInteractionSource() }, indication = null) { onIntent(ReaderIntent.DismissPopup) }
+                        .edgeTapToTurn(
+                            enabled = env.popup == null,
+                            onPrevious = { navigator.previous() },
+                            onNext = { navigator.next() },
+                        )
                         .padding(vertical = vPadding)
                 ) {
                     page.items.forEach { item ->
@@ -432,6 +476,8 @@ private fun ScrollReader(
     val currentChapter = entries.getOrNull(listState.firstVisibleItemIndex)?.chapter ?: 0
     SideEffect {
         navigator.label = "${currentChapter + 1} / ${env.book.chapters.size}"
+        val first = listState.firstVisibleItemIndex
+        navigator.range = (entries.getOrNull(first) ?: ReadingPosition()) to entries.getOrNull(first + 1)
         navigator.canGoBack = listState.firstVisibleItemIndex > 0
         val chapterStart = { chapter: Int -> entries.indexOfFirst { it.chapter == chapter }.coerceAtLeast(0) }
         navigator.previous = {
@@ -613,10 +659,12 @@ private fun CustomSettingsSheet(
     book: ReaderBook,
     settings: ReaderSettings,
     annotations: List<Annotation>,
+    bookmarks: List<SavedPosition>,
     palette: ReaderPalette,
     onChange: (ReaderSettings) -> Unit,
     onOpen: (ReadingPosition) -> Unit,
     onDeleteAnnotation: (Annotation) -> Unit,
+    onRemoveBookmark: (SavedPosition) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(0) }
@@ -632,6 +680,7 @@ private fun CustomSettingsSheet(
                     stringResource(Res.string.reader_tab_view_settings),
                     stringResource(Res.string.reader_tab_contents),
                     stringResource(Res.string.reader_tab_my_sentences, annotations.size),
+                    stringResource(Res.string.reader_tab_bookmarks, bookmarks.size),
                 ).forEachIndexed { i, label ->
                     Text(
                         label,
@@ -701,7 +750,7 @@ private fun CustomSettingsSheet(
                     }
                 }
 
-                else -> if (annotations.isEmpty()) {
+                2 -> if (annotations.isEmpty()) {
                     Text(
                         stringResource(Res.string.reader_annotations_empty),
                         color = palette.subText,
@@ -723,6 +772,8 @@ private fun CustomSettingsSheet(
                         }
                     }
                 }
+
+                else -> BookmarkList(book, bookmarks, palette, onOpen, onRemoveBookmark)
             }
         }
     }
@@ -779,4 +830,66 @@ private fun AnnotationRow(
 private fun Float.oneDecimal(): String {
     val tenths = (this * 10).roundToInt()
     return "${tenths / 10}.${tenths % 10}"
+}
+
+/** 페이지 너비에서 왼쪽·오른쪽 탭 영역이 차지하는 비율 */
+private const val EDGE_TAP_FRACTION = 0.25f
+
+/**
+ * 페이지 왼쪽·오른쪽 가장자리를 짧게 누르면 이전·다음 페이지로 간다.
+ * 이벤트를 보기만 하고 소비하지 않아서 문단 탭(팝업 닫기), 꾹 누르기, 넘기기 스와이프는 그대로 동작한다.
+ * 오른쪽 여백(gutter)은 메모 배지 자리라서 탭 영역에서 뺀다.
+ */
+private fun Modifier.edgeTapToTurn(
+    enabled: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+): Modifier =
+    pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        val gutter = PAGE_H_PADDING.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // 꾹 누르기 시간 안에, 손가락이 거의 움직이지 않고 떼면 탭이다.
+            val tapped =
+                withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    var result: Boolean? = null
+                    while (result == null) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                        result =
+                            when {
+                                change == null -> false
+                                (change.position - down.position).getDistance() > viewConfiguration.touchSlop -> false
+                                !change.pressed -> true
+                                else -> null
+                            }
+                    }
+                    result
+                } ?: false
+            if (!tapped) return@awaitEachGesture
+            val x = down.position.x
+            val width = size.width
+            when {
+                x < width * EDGE_TAP_FRACTION -> onPrevious()
+                x > width * (1 - EDGE_TAP_FRACTION) && x < width - gutter -> onNext()
+            }
+        }
+    }
+
+@Composable
+private fun SettingLabel(text: String, palette: ReaderPalette) {
+    Text(text, color = palette.subText, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun ThemeChip(label: String, selected: Boolean, palette: ReaderPalette, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) palette.text else palette.chipBackground)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+    ) {
+        Text(label, color = if (selected) palette.background else palette.text, fontSize = 13.sp)
+    }
 }

@@ -2,6 +2,7 @@ package read.book.bookie.shared.presentation.reader
 
 import read.book.bookie.shared.domain.book.BookCharacter
 import read.book.bookie.shared.domain.reader.ReaderSettings
+import read.book.bookie.shared.domain.reader.SavedPosition
 
 /** 리더 화면의 상태 전체 */
 internal data class ReaderUiState(
@@ -13,7 +14,13 @@ internal data class ReaderUiState(
     val share: ShareState? = null,
     /** 마지막 읽은 위치. 설정이 바뀌어 페이지를 다시 나눌 때 여기로 돌아온다. */
     val position: ReadingPosition = ReadingPosition(),
-)
+    /** 이 기기에 저장한 책갈피. 꽂은 순서대로. */
+    val bookmarks: List<SavedPosition> = emptyList(),
+) {
+    /** 책을 아직 못 열었으면 null */
+    val progress: ReadingProgress?
+        get() = (content as? ReaderContent.Ready)?.book?.progressAt(position)
+}
 
 internal sealed interface ReaderContent {
     data object Loading : ReaderContent
@@ -53,6 +60,14 @@ internal sealed interface ReaderIntent {
     data class SaveMemo(val paragraphId: String, val text: String, val memo: String) : ReaderIntent
 
     data class DeleteAnnotation(val id: String) : ReaderIntent
+
+    /**
+     * 지금 화면([start] 부터 [end] 전까지)에 책갈피가 있으면 빼고, 없으면 [start] 에 꽂는다.
+     * [end] 는 다음 페이지의 시작. 마지막 페이지면 null.
+     */
+    data class ToggleBookmark(val start: ReadingPosition, val end: ReadingPosition?) : ReaderIntent
+
+    data class RemoveBookmark(val bookmark: SavedPosition) : ReaderIntent
 
     /** 팝업의 「공유」: 팝업을 닫고 문장 카드 시트를 연다. */
     data class OpenShare(val popup: PopupState) : ReaderIntent

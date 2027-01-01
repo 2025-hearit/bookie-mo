@@ -33,7 +33,7 @@ import bookie.shared.generated.resources.splash_error_network
 import bookie.shared.generated.resources.splash_error_server
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import read.book.bookie.shared.BookieTheme
+import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.shared.presentation.splash.contract.SignInError
 import read.book.bookie.shared.presentation.splash.contract.SplashEffect
 import read.book.bookie.shared.presentation.splash.contract.SplashIntent

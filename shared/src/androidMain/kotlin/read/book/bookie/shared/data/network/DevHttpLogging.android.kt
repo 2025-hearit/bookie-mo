@@ -30,7 +30,14 @@ internal fun devHttpClient(
     HttpClient(OkHttp) {
         configure(this)
         engine {
-            addInterceptor(DevHttpLoggingInterceptor(config.baseUrl.toHttpUrl()) { Log.d(LOG_TAG, it) })
+            addInterceptor(
+                DevHttpLoggingInterceptor(config.baseUrl.toHttpUrl()) {
+                    Log.d(
+                        LOG_TAG,
+                        it,
+                    )
+                },
+            )
         }
     }
 
@@ -49,7 +56,12 @@ internal class DevHttpLoggingInterceptor(
         if (logPayload) {
             logBody("--> $call body") {
                 val body = request.body ?: return@logBody null
-                if (!body.contentType().isJson() || body.isDuplex() || body.isOneShot()) return@logBody null
+                if (!body
+                        .contentType()
+                        .isJson() || body.isDuplex() || body.isOneShot()
+                ) {
+                    return@logBody null
+                }
                 if (body.contentLength() !in 1..MAX_BODY_BYTES) return@logBody null
                 Buffer().also(body::writeTo).readUtf8()
             }
@@ -66,7 +78,12 @@ internal class DevHttpLoggingInterceptor(
         if (logPayload && canLogBody(response.request.url)) {
             logBody("<-- $call body") {
                 val body = response.body
-                if (!body.contentType().isJson() || body.contentLength() > MAX_BODY_BYTES) return@logBody null
+                if (!body
+                        .contentType()
+                        .isJson() || body.contentLength() > MAX_BODY_BYTES
+                ) {
+                    return@logBody null
+                }
                 response.peekBody(MAX_BODY_BYTES + 1).use { preview ->
                     if (preview.contentLength() <= MAX_BODY_BYTES) preview.string() else null
                 }
@@ -76,7 +93,10 @@ internal class DevHttpLoggingInterceptor(
     }
 
     private fun isBookieApi(url: HttpUrl): Boolean =
-        url.scheme == apiUrl.scheme && url.host == apiUrl.host && url.port == apiUrl.port && url.encodedPath.startsWith("/v1/")
+        url.scheme == apiUrl.scheme && url.host == apiUrl.host && url.port == apiUrl.port &&
+            url.encodedPath.startsWith(
+                "/v1/",
+            )
 
     private fun canLogBody(url: HttpUrl): Boolean = isBookieApi(url) && url.pathSegments.getOrNull(1) != "auth"
 
@@ -103,9 +123,27 @@ private fun MediaType?.isJson(): Boolean = this != null && (subtype == "json" ||
 
 private fun JsonElement.redactSecrets(): JsonElement =
     when (this) {
-        is JsonObject -> JsonObject(mapValues { (key, value) -> if (key.isSensitiveKey()) JsonPrimitive("***") else value.redactSecrets() })
-        is JsonArray -> JsonArray(map { it.redactSecrets() })
-        is JsonPrimitive -> this
+        is JsonObject -> {
+            JsonObject(
+                mapValues { (key, value) ->
+                    if (key.isSensitiveKey()) {
+                        JsonPrimitive(
+                            "***",
+                        )
+                    } else {
+                        value.redactSecrets()
+                    }
+                },
+            )
+        }
+
+        is JsonArray -> {
+            JsonArray(map { it.redactSecrets() })
+        }
+
+        is JsonPrimitive -> {
+            this
+        }
     }
 
 private fun String.isSensitiveKey(): Boolean {

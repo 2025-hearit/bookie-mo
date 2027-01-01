@@ -69,13 +69,13 @@ import bookie.shared.generated.resources.splash_signing_in
 import bookie.shared.generated.resources.splash_start_conversation
 import bookie.shared.generated.resources.splash_warm_glow_dark
 import bookie.shared.generated.resources.splash_warm_glow_light
-import read.book.bookie.shared.BookieTheme
-import read.book.bookie.shared.presentation.common.artBounds
-import read.book.bookie.shared.presentation.common.artOffset
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.foundation.BookieTheme
+import read.book.bookie.shared.presentation.common.artBounds
+import read.book.bookie.shared.presentation.common.artOffset
 
 private val CoverText = Color(0xFFFFF6EC)
 private val QuoteText = Color(0xFF242B35)
