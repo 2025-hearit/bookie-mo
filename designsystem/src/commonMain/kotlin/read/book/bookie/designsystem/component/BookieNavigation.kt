@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -19,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,14 +64,7 @@ fun BookieHeader(
     leading: @Composable () -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .background(componentColors.background)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    BookieHeader(modifier = modifier) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { leading() }
         Text(
             title,
@@ -79,6 +75,23 @@ fun BookieHeader(
         )
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { trailing() }
     }
+}
+
+@Composable
+fun BookieHeader(
+    modifier: Modifier = Modifier,
+    containerColor: Color = componentColors.background,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .background(containerColor)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 enum class BookieTab(
@@ -97,6 +110,7 @@ fun BookieTabBar(
     label: (BookieTab) -> String,
     onSelect: (BookieTab) -> Unit,
     modifier: Modifier = Modifier,
+    iconBadge: @Composable BoxScope.(BookieTab) -> Unit = {},
 ) {
     val colors = componentColors
     Column(modifier.fillMaxWidth().background(colors.background)) {
@@ -120,7 +134,10 @@ fun BookieTabBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    BookieIcon(if (active) tab.selectedIcon else tab.icon, null, tint = tint)
+                    Box(Modifier.size(24.dp)) {
+                        BookieIcon(if (active) tab.selectedIcon else tab.icon, null, tint = tint)
+                        iconBadge(tab)
+                    }
                     Text(
                         label(tab),
                         color = tint,

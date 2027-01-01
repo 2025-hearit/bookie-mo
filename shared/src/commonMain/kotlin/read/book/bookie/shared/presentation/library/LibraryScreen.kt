@@ -2,6 +2,7 @@ package read.book.bookie.shared.presentation.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -10,15 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -44,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -59,17 +57,16 @@ import bookie.shared.generated.resources.library_finished_count
 import bookie.shared.generated.resources.library_reading_count
 import bookie.shared.generated.resources.library_saved_count
 import bookie.shared.generated.resources.library_search_close
-import bookie.shared.generated.resources.library_search_dark
 import bookie.shared.generated.resources.library_search_empty
 import bookie.shared.generated.resources.library_search_hint
-import bookie.shared.generated.resources.library_search_light
 import bookie.shared.generated.resources.library_title
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.component.BookieIcon
+import read.book.bookie.designsystem.component.BookieTab
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.BookieHeader
 import read.book.bookie.shared.presentation.common.BookieTabBar
-import read.book.bookie.shared.presentation.common.BookieTabPage
 
 @Composable
 internal fun LibraryScreen(
@@ -77,10 +74,9 @@ internal fun LibraryScreen(
     onHome: () -> Unit,
     onConversations: () -> Unit,
     onSentences: () -> Unit,
+    onOpenDemian: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
-    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var requestSearchFocus by remember { mutableStateOf(false) }
@@ -95,15 +91,13 @@ internal fun LibraryScreen(
                 Modifier
                     .weight(1f)
                     .widthIn(max = 430.dp)
-                    .fillMaxWidth()
-                    .padding(top = (48.dp - topInset).coerceAtLeast(4.dp)),
+                    .fillMaxWidth(),
             ) {
                 BookieHeader(
-                    darkTheme = darkTheme,
                     brandFont = brandFont,
-                    searchIcon = if (darkTheme) Res.drawable.library_search_dark else Res.drawable.library_search_light,
-                    searchLabel = stringResource(if (searchOpen) Res.string.library_search_close else Res.string.home_search),
-                    onSearch = {
+                    actionIcon = if (searchOpen) BookieIcon.Close else BookieIcon.Search,
+                    actionLabel = stringResource(if (searchOpen) Res.string.library_search_close else Res.string.home_search),
+                    onAction = {
                         if (searchOpen) {
                             focusManager.clearFocus()
                             query = ""
@@ -130,17 +124,16 @@ internal fun LibraryScreen(
                     darkTheme = darkTheme,
                     brandFont = brandFont,
                     query = query,
+                    onOpenDemian = onOpenDemian,
                 )
             }
             BookieTabBar(
-                selectedPage = BookieTabPage.Library,
+                selected = BookieTab.Library,
                 unreadIndicator = Res.drawable.conversation_unread_dot,
-                modifier = Modifier.widthIn(max = 430.dp),
                 onHome = onHome,
                 onConversation = onConversations,
                 onSentences = onSentences,
             )
-            Spacer(Modifier.height((28.dp - bottomInset).coerceAtLeast(0.dp)))
         }
     }
 }
@@ -150,6 +143,7 @@ private fun LibraryGrid(
     darkTheme: Boolean,
     brandFont: FontFamily,
     query: String,
+    onOpenDemian: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val searchTerm = query.trim()
@@ -197,7 +191,13 @@ private fun LibraryGrid(
             }
         }
         items(visibleBooks, key = { it.name }) { book ->
-            LibraryBookCard(book, darkTheme, brandFont)
+            val modifier =
+                if (book == LibraryBook.Demian && onOpenDemian != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onOpenDemian)
+                } else {
+                    Modifier
+                }
+            LibraryBookCard(book, darkTheme, brandFont, modifier)
         }
     }
 }
@@ -292,13 +292,8 @@ private fun LibraryScreenPreview() {
 @Preview(name = "Library Header Dark", widthDp = 430, uiMode = 32)
 @Composable
 private fun LibraryHeaderPreview() {
-    LibraryComponentPreview { darkTheme, brandFont ->
-        BookieHeader(
-            darkTheme = darkTheme,
-            brandFont = brandFont,
-            searchIcon = if (darkTheme) Res.drawable.library_search_dark else Res.drawable.library_search_light,
-            onSearch = {},
-        )
+    LibraryComponentPreview { _, brandFont ->
+        BookieHeader(brandFont = brandFont, onAction = {})
     }
 }
 

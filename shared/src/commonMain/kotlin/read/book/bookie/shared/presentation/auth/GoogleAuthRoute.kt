@@ -41,7 +41,6 @@ import read.book.bookie.shared.presentation.splash.SessionRestoreSplashScreen
 internal fun GoogleAuthRoute(
     requestGoogleIdToken: (suspend () -> String?)?,
     clearCredentialState: suspend () -> Unit,
-    systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
 ) {
     val session = koinInject<AuthSession>()
     val authStatus by session.status.collectAsState()
@@ -89,7 +88,6 @@ internal fun GoogleAuthRoute(
             AuthStatus.SignedOut -> {
                 if (browsingAsGuest) {
                     BookieApp(
-                        systemBackHandler = systemBackHandler,
                         onSignInRequired = { browsingAsGuest = false },
                     )
                 } else {
@@ -122,7 +120,6 @@ internal fun GoogleAuthRoute(
                         rememberViewModelStoreOwner(parent = LocalViewModelStoreOwner.current)
                     CompositionLocalProvider(LocalViewModelStoreOwner provides sessionOwner) {
                         BookieApp(
-                            systemBackHandler,
                             onLogout = openLogoutDialog,
                             readerSession = status,
                         )

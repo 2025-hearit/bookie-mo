@@ -18,7 +18,6 @@ fun BookieAndroidApp(
     activity: Activity,
     googleWebClientId: String,
     useMockGoogleSignIn: Boolean,
-    systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
 ) {
     val credentialManager = remember(activity) { CredentialManager.create(activity) }
     GoogleAuthRoute(
@@ -45,7 +44,6 @@ fun BookieAndroidApp(
                 }
             }
         },
-        systemBackHandler = systemBackHandler,
     )
 }
 

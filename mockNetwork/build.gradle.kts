@@ -31,6 +31,7 @@ kotlin {
             api(libs.multiplatformSettings.test)
             implementation(libs.ktor.client.mock)
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.okio)
         }
     }
 }

@@ -88,11 +88,11 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.component.BookieTab
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.BookieHeader
 import read.book.bookie.shared.presentation.common.BookieTabBar
-import read.book.bookie.shared.presentation.common.BookieTabPage
 import read.book.bookie.shared.presentation.common.artBounds
 import read.book.bookie.shared.presentation.common.artOffset
 
@@ -364,19 +364,13 @@ internal fun HomeTabBar(
     onLibrary: () -> Unit,
     onSentences: () -> Unit,
 ) {
-    Box(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.Center,
-    ) {
-        BookieTabBar(
-            selectedPage = BookieTabPage.Home,
-            unreadIndicator = Res.drawable.home_unread_dot,
-            modifier = Modifier.widthIn(max = 430.dp),
-            onConversation = onConversations,
-            onLibrary = onLibrary,
-            onSentences = onSentences,
-        )
-    }
+    BookieTabBar(
+        selected = BookieTab.Home,
+        unreadIndicator = Res.drawable.home_unread_dot,
+        onConversation = onConversations,
+        onLibrary = onLibrary,
+        onSentences = onSentences,
+    )
 }
 
 @Composable
@@ -667,7 +661,7 @@ private fun HomeHeaderGlowPreview() {
 @Preview(name = "Header Dark", widthDp = 430, uiMode = 32)
 @Composable
 private fun HomeHeaderPreview() {
-    HomeComponentPreview { darkTheme, brandFont -> BookieHeader(darkTheme, brandFont) }
+    HomeComponentPreview { _, brandFont -> BookieHeader(brandFont) }
 }
 
 @Preview(name = "Greeting Light", widthDp = 430, uiMode = 16)
@@ -730,7 +724,13 @@ private fun HomeSectionTitlePreview() {
 @Preview(name = "Home Tab Bar Dark", widthDp = 430, uiMode = 32)
 @Composable
 private fun HomeTabBarPreview() {
-    HomeComponentPreview { _, _ -> HomeTabBar(onConversations = {}, onLibrary = {}, onSentences = {}) }
+    HomeComponentPreview { _, _ ->
+        HomeTabBar(
+            onConversations = {},
+            onLibrary = {},
+            onSentences = {},
+        )
+    }
 }
 
 @Preview(name = "Character Portraits")

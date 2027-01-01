@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,10 +37,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -64,78 +60,31 @@ import bookie.shared.generated.resources.conversation_recommendation_action
 import bookie.shared.generated.resources.conversation_recommendation_description
 import bookie.shared.generated.resources.conversation_recommendation_title
 import bookie.shared.generated.resources.conversation_unread_dot
-import bookie.shared.generated.resources.ic_setting
 import bookie.shared.generated.resources.settings
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.component.BookieIcon
+import read.book.bookie.designsystem.component.BookieTab
 import read.book.bookie.designsystem.generated.resources.unbounded_bold
 import read.book.bookie.shared.domain.conversation.ConversationCharacter
+import read.book.bookie.shared.presentation.common.BookieHeader
 import read.book.bookie.shared.presentation.common.BookieTabBar
-import read.book.bookie.shared.presentation.common.BookieTabPage
 import read.book.bookie.shared.presentation.common.noRippleSelectable
 import read.book.bookie.designsystem.generated.resources.Res as DesignSystemRes
 
 private val RecommendationTextColor = Color(0xFFFFF6EC)
 
 @Composable
-internal fun ConversationHeader(darkTheme: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val wordmarkFont = FontFamily(Font(DesignSystemRes.font.unbounded_bold, FontWeight.Bold))
-    val settingsLabel = stringResource(Res.string.settings)
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(28.dp)
-                    .background(colors.inverseSurface, RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "B",
-                color = colors.inverseOnSurface,
-                fontFamily = wordmarkFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                lineHeight = 20.sp,
-                modifier = Modifier.semantics { hideFromAccessibility() },
-            )
-        }
-        Text(
-            text = "Bookie",
-            modifier = Modifier.weight(1f).padding(start = 8.dp),
-            color = colors.onBackground,
-            fontFamily = wordmarkFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = 18.sp,
-            lineHeight = 24.sp,
-            letterSpacing = (-0.72).sp,
-        )
-        Box(
-            modifier =
-                Modifier
-                    .size(36.dp)
-                    .background(colors.surface, CircleShape)
-                    .semantics {
-                        contentDescription = settingsLabel
-                        role = Role.Button
-                        disabled()
-                    },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_setting),
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = if (darkTheme) colors.onBackground else Color.Unspecified,
-            )
-        }
-    }
+internal fun ConversationHeader() {
+    BookieHeader(
+        brandFont = FontFamily(Font(DesignSystemRes.font.unbounded_bold, FontWeight.Bold)),
+        modifier = Modifier.widthIn(max = 430.dp),
+        actionIcon = BookieIcon.Settings,
+        actionLabel = stringResource(Res.string.settings),
+    )
 }
 
 @Composable
@@ -317,7 +266,7 @@ internal fun ConversationTabBar(
     onSentences: () -> Unit,
 ) {
     BookieTabBar(
-        selectedPage = BookieTabPage.Conversation,
+        selected = BookieTab.Chat,
         unreadIndicator = if (hasUnread) Res.drawable.conversation_unread_dot else null,
         onHome = onHome,
         onLibrary = onLibrary,
@@ -420,7 +369,7 @@ private fun ConversationComponentPreview(content: @Composable (darkTheme: Boolea
 @Preview(name = "Header Dark", widthDp = 430, uiMode = 32)
 @Composable
 private fun ConversationHeaderPreview() {
-    ConversationComponentPreview { darkTheme -> ConversationHeader(darkTheme) }
+    ConversationComponentPreview { ConversationHeader() }
 }
 
 @Preview(name = "Filters Light", widthDp = 430, uiMode = 16)
