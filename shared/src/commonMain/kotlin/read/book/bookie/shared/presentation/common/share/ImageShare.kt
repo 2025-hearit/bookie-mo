@@ -16,12 +16,31 @@ interface ImageShareLauncher {
         fileName: String,
     )
 
+    /** 인스타그램이 깔려 있어 [shareToInstagramStory] 를 쓸 수 있는지. */
+    fun canShareToInstagramStory(): Boolean
+
+    /**
+     * 공유 시트 없이 인스타그램 스토리 편집 화면을 바로 연다.
+     *
+     * @param backgroundPng 화면을 꽉 채우는 배경
+     * @param stickerPng 배경 위에서 옮기거나 키울 수 있는 카드
+     * @return 인스타그램을 열지 못하면 false
+     */
+    suspend fun shareToInstagramStory(
+        backgroundPng: ByteArray,
+        stickerPng: ByteArray,
+        fileName: String,
+    ): Boolean
+
     /** 사진 앱에 저장한다. */
     suspend fun saveToPhotos(
         png: ByteArray,
         fileName: String,
     ): SaveResult
 }
+
+/** Meta 앱 ID. 스토리로 바로 넘길 때 꼭 필요하다. 비밀 값이 아니다. */
+internal const val META_APP_ID = "1457676356130933"
 
 enum class SaveResult {
     Saved,
