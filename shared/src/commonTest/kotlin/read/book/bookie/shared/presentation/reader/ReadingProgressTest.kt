@@ -31,4 +31,11 @@ class ReadingProgressTest {
     fun `글자 범위를 넘는 오프셋은 문단 끝으로 본다`() {
         assertEquals(30, book.progressAt(ReadingPosition(chapter = 0, block = 2, offset = 9_999)).percent)
     }
+
+    @Test
+    fun `목차의 장 상태`() {
+        assertEquals(ChapterState.Done, chapterState(0, current = 1))
+        assertEquals(ChapterState.Current, chapterState(1, current = 1))
+        assertEquals(ChapterState.Ahead, chapterState(2, current = 1))
+    }
 }

@@ -14,6 +14,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -44,6 +45,8 @@ internal fun ReaderRoute(
     // 진행률도 페이지마다 바뀐다. 하단 바만 다시 그리도록 값이 바뀔 때만 흘려보내고 꺼내 읽게 한다.
     val progress = remember(vm) { vm.state.map { it.progress }.distinctUntilChanged() }.collectAsState(null)
     val palette = ReaderPalette.of(state.settings.dark)
+
+    DisposableEffect(vm) { onDispose { vm.onIntent(ReaderIntent.Leave) } }
 
     SystemBarsAppearance(dark = state.settings.dark)
 

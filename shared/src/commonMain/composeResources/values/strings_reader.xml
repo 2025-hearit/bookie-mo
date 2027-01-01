@@ -55,6 +55,11 @@
     <string name="reader_search_count_max">%1$d건 이상</string>
     <string name="reader_search_empty">찾는 단어가 없어요</string>
 
+    <string name="reader_toc_current">읽는 중</string>
+    <string name="reader_toc_done">다 읽음</string>
+    <string name="reader_filter_all">전체</string>
+    <string name="reader_annotations_filter_empty">이 조건에 맞는 문장이 없어요</string>
+
     <string name="reader_share_saved">사진에 저장했어요</string>
     <string name="reader_share_save_unavailable">이 기기에서는 바로 저장할 수 없어요. 공유하기로 저장해 주세요</string>
     <string name="reader_share_failed">카드를 만들지 못했어요. 다시 시도해 주세요</string>

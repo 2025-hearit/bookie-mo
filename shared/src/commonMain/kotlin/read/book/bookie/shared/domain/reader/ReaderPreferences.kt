@@ -1,6 +1,6 @@
 package read.book.bookie.shared.domain.reader
 
-/** 이 기기의 보기 설정, 읽던 위치, 책갈피 */
+/** 이 기기의 보기 설정, 읽던 위치, 책갈피, 좋아요·메모 */
 interface ReaderPreferences {
     fun loadSettings(): ReaderSettings
 
@@ -20,7 +20,24 @@ interface ReaderPreferences {
         bookId: String,
         value: List<SavedPosition>,
     )
+
+    /** 좋아요·메모. 만든 순서대로 둔다. */
+    fun loadAnnotations(bookId: String): List<SavedAnnotation>
+
+    fun saveAnnotations(
+        bookId: String,
+        value: List<SavedAnnotation>,
+    )
 }
+
+/** 문단 하나에 남긴 좋아요·메모. [text] 는 남길 때의 문단 글이라 판이 바뀌어도 보여 줄 수 있다. */
+data class SavedAnnotation(
+    val id: String,
+    val paragraphId: String,
+    val text: String,
+    val liked: Boolean,
+    val memo: String?,
+)
 
 /** 리더 보기 설정 (글자 크기, 줄 간격, 테마, 넘김 방식). */
 data class ReaderSettings(

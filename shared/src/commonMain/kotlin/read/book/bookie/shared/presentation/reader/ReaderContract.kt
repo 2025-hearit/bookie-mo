@@ -69,6 +69,9 @@ internal sealed interface ReaderIntent {
 
     data class RemoveBookmark(val bookmark: SavedPosition) : ReaderIntent
 
+    /** 리더를 떠난다. 아직 못 올린 읽던 위치를 화면이 닫혀도 끝까지 올린다. */
+    data object Leave : ReaderIntent
+
     /** 팝업의 「공유」: 팝업을 닫고 문장 카드 시트를 연다. */
     data class OpenShare(val popup: PopupState) : ReaderIntent
 

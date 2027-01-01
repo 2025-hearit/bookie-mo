@@ -40,3 +40,16 @@ fun ReaderBook.progressAt(position: ReadingPosition): ReadingProgress {
         chapterMinutesLeft = ceil(left.toDouble() / CHARS_PER_MINUTE).toInt(),
     )
 }
+
+/** 목차에서 장의 상태: 지나온 장, 읽는 중인 장, 아직 안 읽은 장 */
+enum class ChapterState { Done, Current, Ahead }
+
+fun chapterState(
+    chapter: Int,
+    current: Int,
+): ChapterState =
+    when {
+        chapter < current -> ChapterState.Done
+        chapter == current -> ChapterState.Current
+        else -> ChapterState.Ahead
+    }
