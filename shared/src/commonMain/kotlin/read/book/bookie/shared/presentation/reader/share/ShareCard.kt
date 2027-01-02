@@ -48,13 +48,14 @@ import bookie.shared.generated.resources.reader_share_prologue
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.generated.resources.Res as DesignSystemRes
 import read.book.bookie.designsystem.generated.resources.pretendard_bold
 import read.book.bookie.designsystem.generated.resources.pretendard_extra_bold
 import read.book.bookie.designsystem.generated.resources.pretendard_regular
 import read.book.bookie.designsystem.generated.resources.unbounded_bold
 import read.book.bookie.shared.presentation.reader.ShareCardStyle
+import read.book.bookie.shared.presentation.reader.ShareCardTone
 import read.book.bookie.shared.presentation.reader.ShareState
-import read.book.bookie.designsystem.generated.resources.Res as DesignSystemRes
 
 // Figma 「세계문학」 17~20 화면 기준. 카드 이미지는 라이트·다크와 상관없이 같고, 책마다 다른 색은 ShareCardTheme 에 있다.
 private val Cream = Color(0xFFFFF6EC)
@@ -90,6 +91,7 @@ internal fun ShareCard(
             when (share.style) {
                 ShareCardStyle.Night -> NightCard(share)
                 ShareCardStyle.Marker -> MarkerCard(share)
+                ShareCardStyle.Woodcut -> WoodcutCard(share)
             }
         }
     }
@@ -98,7 +100,7 @@ internal fun ShareCard(
 /** 카드가 떠 있는 것처럼 보이는 그림자. 이미지에는 넣지 않으므로 카드 바깥에서 그린다. */
 internal fun Modifier.shareCardShadow(): Modifier = dropShadow(CardShape, CardShadow)
 
-/** 스토리에 올릴 이미지. 책 표지 색 배경 가운데에 카드를 놓는다. */
+/** 스토리에 올릴 이미지. 책 표지 색(판화는 물결무늬) 배경 가운데에 카드를 놓는다. */
 @Composable
 internal fun ShareStory(
     share: ShareState,
@@ -110,7 +112,11 @@ internal fun ShareStory(
             modifier.fillMaxSize().background(Brush.verticalGradient(0f to theme.light, 0.55f to theme.base, 1f to theme.storyBottom)),
             contentAlignment = Alignment.Center,
         ) {
-            Watermark(share.bookTitle, size = 190, x = (-10).dp, y = 33.dp)
+            if (share.style == ShareCardStyle.Woodcut) {
+                WoodcutStoryBackground(share.bookTitle, theme, share.tone)
+            } else {
+                Watermark(share.bookTitle, size = 190, x = (-10).dp, y = 33.dp)
+            }
             ShareCard(share, Modifier.shareCardShadow())
         }
     }
@@ -210,10 +216,57 @@ private fun MarkerCard(share: ShareState) {
         }
 
         Brand(PaperInk)
-        Column(Modifier.align(Alignment.TopEnd).padding(end = 21.dp, top = 16.dp), horizontalAlignment = Alignment.End) {
-            CardText("『${share.bookTitle}』", PaperInk, fonts, 12, FontWeight.Bold)
-            CardText(sourceOf(share), PaperInk.copy(alpha = 0.65f), fonts, 11)
-        }
+        BookInfo(share, PaperInk, fonts)
+    }
+}
+
+/** 판화: 한 가지 잉크로 찍은 것처럼 줄 아래에 문장, 오른쪽 아래에 인물 */
+@Composable
+private fun WoodcutCard(share: ShareState) {
+    val colors = ShareCardTheme.of(share.bookId).woodcut(share.tone)
+    val fonts = cardFonts()
+    Box(Modifier.fillMaxSize().background(colors.background)) {
+        WoodcutCharacter(share.character, colors, right = 308.dp, y = 186.dp, height = 254.5.dp)
+
+        Brand(colors.ink)
+        BookInfo(share, colors.ink, fonts)
+        Box(Modifier.offset(22.dp, 58.dp).size(252.dp, 1.dp).background(colors.ink.copy(alpha = 0.9f)))
+
+        val fitted =
+            rememberFittedText(
+                share.sentences,
+                fonts,
+                maxSize = 29,
+                // 인물 얼굴(위에서 200dp)을 가리지 않는 크기로 맞춘다.
+                fit = TextFit(min = 18, maxHeight = 120f, maxLines = 4),
+                maxWidth = 252f,
+                lineHeight = 39f / 29f,
+                letterSpacing = -0.9f / 29f,
+            )
+        Text(
+            fitted.lines.joinToString("\n"),
+            color = colors.ink,
+            fontFamily = fonts,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = fitted.size.sp,
+            lineHeight = (fitted.size * 39f / 29f).sp,
+            letterSpacing = (-0.9f / 29f).em,
+            softWrap = false,
+            modifier = Modifier.padding(start = 22.dp, top = 76.dp),
+        )
+    }
+}
+
+/** 카드 오른쪽 위의 책 제목과 작가 · 장 */
+@Composable
+private fun BoxScope.BookInfo(
+    share: ShareState,
+    color: Color,
+    fonts: FontFamily,
+) {
+    Column(Modifier.align(Alignment.TopEnd).padding(end = 21.dp, top = 16.dp), horizontalAlignment = Alignment.End) {
+        CardText("『${share.bookTitle}』", color, fonts, 12, FontWeight.Bold)
+        CardText(sourceOf(share), color.copy(alpha = 0.65f), fonts, 11)
     }
 }
 
@@ -237,6 +290,13 @@ internal fun ShareCardThumbnail(
                 Box(Modifier.offset(7.dp, 9.dp).size(36.dp, 8.dp).background(theme.light, RoundedCornerShape(2.dp)))
                 Box(Modifier.offset(7.dp, 20.dp).size(26.dp, 8.dp).background(theme.light, RoundedCornerShape(2.dp)))
                 Character(character, centerX = 36.dp, y = 28.dp, height = 86.dp)
+            }
+            ShareCardStyle.Woodcut -> {
+                val colors = theme.woodcut(ShareCardTone.Paper)
+                Box(Modifier.fillMaxSize().background(colors.background))
+                Box(Modifier.offset(7.dp, 10.dp).size(30.dp, 4.dp).background(colors.ink))
+                Box(Modifier.offset(7.dp, 18.dp).size(20.dp, 4.dp).background(colors.ink))
+                WoodcutCharacter(character, colors, right = 58.dp, y = 30.dp, height = 52.dp)
             }
         }
     }
@@ -362,7 +422,7 @@ private fun rememberFittedText(
 }
 
 @Composable
-private fun cardFonts() =
+internal fun cardFonts() =
     FontFamily(
         Font(DesignSystemRes.font.pretendard_regular, FontWeight.Normal),
         Font(DesignSystemRes.font.pretendard_bold, FontWeight.Bold),

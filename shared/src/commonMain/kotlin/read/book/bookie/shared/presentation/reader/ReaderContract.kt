@@ -89,6 +89,9 @@ internal sealed interface ReaderIntent {
 
     data class ChangeShareStyle(val style: ShareCardStyle) : ReaderIntent
 
+    /** 판화 카드의 색을 바꾼다. */
+    data class ChangeShareTone(val tone: ShareCardTone) : ReaderIntent
+
     data class ChangeShareCharacter(val character: ShareCharacter) : ReaderIntent
 
     data object DismissShare : ReaderIntent
@@ -109,6 +112,8 @@ internal data class ShareState(
     /** 장 번호. 0 은 프롤로그, null 이면 장을 모른다(작가만 보여 준다). 문구는 화면이 만든다. */
     val chapterNumber: Int?,
     val style: ShareCardStyle = ShareCardStyle.Night,
+    /** 판화 카드의 색. 다른 스타일에는 쓰지 않는다. */
+    val tone: ShareCardTone = ShareCardTone.Paper,
     /** 카드에 나오는 인물. 처음에는 문장을 말한 인물이다. 인물이 없는 책이면 null */
     val character: ShareCharacter? = null,
 )
@@ -116,6 +121,14 @@ internal data class ShareState(
 internal enum class ShareCardStyle {
     Night,
     Marker,
+    Woodcut,
+}
+
+/** 판화 카드의 색: 종이, 먹, 책 색 */
+internal enum class ShareCardTone {
+    Paper,
+    Ink,
+    Book,
 }
 
 internal enum class ShareResult {

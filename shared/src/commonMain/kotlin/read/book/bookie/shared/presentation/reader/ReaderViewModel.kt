@@ -52,6 +52,9 @@ internal class ReaderViewModel(
     /** 마지막으로 고른 카드 스타일. 다음에 시트를 열 때 그대로 쓴다. */
     private var shareStyle = ShareCardStyle.Night
 
+    /** 마지막으로 고른 판화 색. 고른 적이 없으면 null 이고, 리더 테마에 맞춘다. */
+    private var shareTone: ShareCardTone? = null
+
     init {
         onIntent(ReaderIntent.Load)
     }
@@ -89,6 +92,10 @@ internal class ReaderViewModel(
             is ReaderIntent.ChangeShareStyle -> {
                 shareStyle = intent.style
                 setState { copy(share = share?.copy(style = intent.style)) }
+            }
+            is ReaderIntent.ChangeShareTone -> {
+                shareTone = intent.tone
+                setState { copy(share = share?.copy(tone = intent.tone)) }
             }
             is ReaderIntent.ChangeShareCharacter -> setState { copy(share = share?.copy(character = intent.character)) }
             ReaderIntent.DismissShare -> setState { copy(share = null) }
@@ -298,6 +305,7 @@ internal class ReaderViewModel(
                         author = book.author.ifBlank { null },
                         chapterNumber = number,
                         style = shareStyle,
+                        tone = shareTone ?: if (settings.dark) ShareCardTone.Ink else ShareCardTone.Paper,
                         character = book.speakerOf(popup.paragraphId, popup.sentenceId),
                     ),
             )

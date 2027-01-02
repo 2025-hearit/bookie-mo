@@ -395,6 +395,21 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `판화 색은 리더 테마를 따르다가 고르고 나면 고른 색이 남는다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        val dark = vm.state.value.settings.dark
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        assertEquals(if (dark) ShareCardTone.Ink else ShareCardTone.Paper, vm.state.value.share?.tone)
+        vm.onIntent(ReaderIntent.ToggleTheme)
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        assertEquals(if (dark) ShareCardTone.Paper else ShareCardTone.Ink, vm.state.value.share?.tone)
+        vm.onIntent(ReaderIntent.ChangeShareTone(ShareCardTone.Book))
+        vm.onIntent(ReaderIntent.DismissShare)
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        assertEquals(ShareCardTone.Book, vm.state.value.share?.tone)
+    }
+
+    @Test
     fun `저장하면 시트를 그대로 두고 안내한다`() = runTest(dispatcher) {
         val vm = newViewModel()
         vm.onIntent(ReaderIntent.OpenShare(popup))
