@@ -375,6 +375,7 @@ internal fun ReaderScreen(
             dark = settings.dark,
             snackbar = snackbar,
             onStyle = { style -> onIntent(ReaderIntent.ChangeShareStyle(style)) },
+            onCharacter = { character -> onIntent(ReaderIntent.ChangeShareCharacter(character)) },
             onResult = { result -> onIntent(ReaderIntent.ReportShareResult(result)) },
             onDismiss = { onIntent(ReaderIntent.DismissShare) },
         )

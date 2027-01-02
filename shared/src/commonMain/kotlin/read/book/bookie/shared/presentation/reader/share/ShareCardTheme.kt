@@ -1,21 +1,16 @@
 package read.book.bookie.shared.presentation.reader.share
 
 import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.DrawableResource
-import read.book.bookie.designsystem.generated.resources.Res
-import read.book.bookie.designsystem.generated.resources.illustration_sinclair
 
 /**
- * 책마다 다른 카드의 색과 인물. 새 책은 [of] 에 한 줄을 더하면 된다.
+ * 책마다 다른 카드의 색. 새 책은 [of] 에 한 줄을 더하면 된다. 인물은 [ShareCast] 에 있다.
  *
  * @param light 배경 위쪽과 형광펜 색
  * @param base 표지 색. 어두운 색은 모두 여기서 만든다.
- * @param character 전신 인물 그림(배경 투명). 없으면 인물 없이 그린다.
  */
 internal data class ShareCardTheme(
     val light: Color,
     val base: Color,
-    val character: DrawableResource? = null,
 ) {
     val nightBottom = base.shade(0.42f)
     val nightScrim = base.shade(0.3f)
@@ -27,7 +22,7 @@ internal data class ShareCardTheme(
 
         fun of(bookId: String): ShareCardTheme =
             when (bookId) {
-                "demian" -> ShareCardTheme(Color(0xFF2E8463), Color(0xFF1F5E45), Res.drawable.illustration_sinclair)
+                "demian" -> ShareCardTheme(Color(0xFF2E8463), Color(0xFF1F5E45))
                 else -> Default
             }
     }

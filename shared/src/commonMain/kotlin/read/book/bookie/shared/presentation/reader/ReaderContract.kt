@@ -3,6 +3,7 @@ package read.book.bookie.shared.presentation.reader
 import read.book.bookie.shared.domain.book.BookCharacter
 import read.book.bookie.shared.domain.reader.ReaderSettings
 import read.book.bookie.shared.domain.reader.SavedPosition
+import read.book.bookie.shared.presentation.reader.share.ShareCharacter
 
 /** 리더 화면의 상태 전체 */
 internal data class ReaderUiState(
@@ -88,6 +89,8 @@ internal sealed interface ReaderIntent {
 
     data class ChangeShareStyle(val style: ShareCardStyle) : ReaderIntent
 
+    data class ChangeShareCharacter(val character: ShareCharacter) : ReaderIntent
+
     data object DismissShare : ReaderIntent
 
     /** 저장·공유를 마쳤다. 결과에 맞는 안내를 띄운다. */
@@ -96,7 +99,7 @@ internal sealed interface ReaderIntent {
 
 /** 문장 카드에 들어갈 내용 */
 internal data class ShareState(
-    /** 카드의 색과 인물을 고르는 데 쓴다. */
+    /** 카드의 색과 고를 수 있는 인물을 정한다. */
     val bookId: String,
     val paragraphId: String,
     /** 누른 문장부터 문단 끝까지의 문장들. 카드에는 앞에서부터 들어가는 만큼만 넣는다. */
@@ -106,6 +109,8 @@ internal data class ShareState(
     /** 장 번호. 0 은 프롤로그, null 이면 장을 모른다(작가만 보여 준다). 문구는 화면이 만든다. */
     val chapterNumber: Int?,
     val style: ShareCardStyle = ShareCardStyle.Night,
+    /** 카드에 나오는 인물. 처음에는 문장을 말한 인물이다. 인물이 없는 책이면 null */
+    val character: ShareCharacter? = null,
 )
 
 internal enum class ShareCardStyle {

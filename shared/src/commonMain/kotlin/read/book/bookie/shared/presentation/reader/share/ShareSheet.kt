@@ -1,10 +1,9 @@
 package read.book.bookie.shared.presentation.reader.share
 
-import read.book.bookie.designsystem.foundation.BookieAccentColors
-import read.book.bookie.designsystem.foundation.BookieColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +74,9 @@ import bookie.shared.generated.resources.reader_share_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.component.BookieAvatar
+import read.book.bookie.designsystem.foundation.BookieAccentColors
+import read.book.bookie.designsystem.foundation.BookieColors
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.designsystem.foundation.BookieTypography
 import read.book.bookie.shared.presentation.common.share.SaveResult
@@ -94,11 +97,14 @@ private val MIN_CARD_HEIGHT = 230.dp
 private val MIN_BUTTON_GAP = 24.dp
 private val MAX_BUTTON_GAP = 69.dp
 
+/** 인물 고르기 한 줄의 높이 */
+private val CHARACTERS_HEIGHT = 48.dp
+
 /** 스타일을 누를 때 눌림 표시가 썸네일과 글자 바깥으로 퍼지는 여백 */
 private val STYLE_TOUCH_PADDING = 10.dp
 
 /**
- * 문장 카드 시트: 카드 미리보기, 스타일 고르기, 이미지 저장 / 공유하기.
+ * 문장 카드 시트: 카드 미리보기, 스타일과 인물 고르기, 이미지 저장 / 공유하기.
  *
  * 미리보기와 같은 카드를 화면 밖에서 [CardExportSize] 로 그려 PNG 로 보낸다.
  *
@@ -111,6 +117,7 @@ internal fun ShareSheet(
     dark: Boolean,
     snackbar: SnackbarHostState,
     onStyle: (ShareCardStyle) -> Unit,
+    onCharacter: (ShareCharacter) -> Unit,
     onResult: (ShareResult) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -120,7 +127,8 @@ internal fun ShareSheet(
     val storyLayer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    val fileName = "bookie-${share.paragraphId}-${share.style.name.lowercase()}.png"
+    val characters = ShareCast.of(share.bookId)?.characters.orEmpty()
+    val fileName = listOfNotNull("bookie", share.paragraphId, share.style.name.lowercase(), share.character?.name?.lowercase()).joinToString("-", postfix = ".png")
 
     fun export(action: suspend () -> ShareResult?) {
         if (busy) return
@@ -158,7 +166,7 @@ internal fun ShareSheet(
                 val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
                 val sheetHeight = windowHeight * SHEET_HEIGHT_RATIO
                 val bottomPadding = maxOf(40.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 28.dp)
-                val flexible = sheetHeight - SHEET_FIXED_HEIGHT - bottomPadding
+                val flexible = sheetHeight - SHEET_FIXED_HEIGHT - bottomPadding - if (characters.isEmpty()) 0.dp else CHARACTERS_HEIGHT
                 val cardHeight = (flexible - MIN_BUTTON_GAP).coerceIn(MIN_CARD_HEIGHT, CARD_HEIGHT)
                 val buttonGap = (flexible - cardHeight).coerceIn(MIN_BUTTON_GAP, MAX_BUTTON_GAP)
                 Box(Modifier.heightIn(max = sheetHeight - DRAG_HANDLE_HEIGHT)) {
@@ -197,7 +205,18 @@ internal fun ShareSheet(
                         Spacer(Modifier.height(32.dp - STYLE_TOUCH_PADDING))
                         Row(Modifier.selectableGroup()) {
                             ShareCardStyle.entries.forEach { style ->
-                                StyleOption(share.bookId, style, selected = style == share.style) { onStyle(style) }
+                                StyleOption(share.bookId, share.character, style, selected = style == share.style) { onStyle(style) }
+                            }
+                        }
+                        if (characters.isNotEmpty()) {
+                            Row(
+                                Modifier.height(CHARACTERS_HEIGHT).horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp).selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                characters.forEach { character ->
+                                    CharacterOption(character, selected = character == share.character) { onCharacter(character) }
+                                }
                             }
                         }
 
@@ -273,6 +292,7 @@ private fun OffscreenRecorder(
 @Composable
 private fun StyleOption(
     bookId: String,
+    character: ShareCharacter?,
     style: ShareCardStyle,
     selected: Boolean,
     onClick: () -> Unit,
@@ -289,7 +309,7 @@ private fun StyleOption(
             Modifier
                 .border(2.dp, if (selected) BookieAccentColors.Orange else Color.Transparent, RoundedCornerShape(13.dp))
                 .padding(5.dp),
-        ) { ShareCardThumbnail(bookId, style) }
+        ) { ShareCardThumbnail(bookId, character, style) }
         Spacer(Modifier.height(7.dp))
         Text(
             stringResource(
@@ -300,6 +320,37 @@ private fun StyleOption(
             ),
             color = if (selected) colors.onBackground else colors.onSurfaceVariant,
             fontSize = 12.sp,
+            lineHeight = 16.sp,
+            letterSpacing = 0.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        )
+    }
+}
+
+/** 얼굴과 이름이 있는 알약 모양 선택 버튼 */
+@Composable
+private fun CharacterOption(
+    character: ShareCharacter,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .height(CHARACTERS_HEIGHT)
+            .clip(CircleShape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = 4.dp)
+            .border(if (selected) 2.dp else 1.dp, if (selected) BookieAccentColors.Orange else colors.outlineVariant, CircleShape)
+            .padding(start = 6.dp, end = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BookieAvatar(character.illustration, contentDescription = null, modifier = Modifier.size(28.dp))
+        Text(
+            stringResource(character.displayName),
+            color = if (selected) colors.onBackground else colors.onSurfaceVariant,
+            fontSize = 13.sp,
             lineHeight = 16.sp,
             letterSpacing = 0.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,

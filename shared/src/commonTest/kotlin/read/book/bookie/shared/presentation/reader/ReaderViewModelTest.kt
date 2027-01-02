@@ -13,6 +13,7 @@ import read.book.bookie.shared.domain.reader.ReaderPreferences
 import read.book.bookie.shared.domain.reader.ReaderSettings
 import read.book.bookie.shared.domain.reader.SavedAnnotation
 import read.book.bookie.shared.domain.reader.SavedPosition
+import read.book.bookie.shared.presentation.reader.share.ShareCharacter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -382,6 +383,15 @@ class ReaderViewModelTest {
         assertNull(vm.state.value.share)
         vm.onIntent(ReaderIntent.OpenShare(popup))
         assertEquals(ShareCardStyle.Marker, vm.state.value.share?.style)
+    }
+
+    @Test
+    fun `등록하지 않은 책의 카드에는 인물이 없고 고른 인물은 카드에 들어간다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.OpenShare(popup))
+        assertNull(vm.state.value.share?.character)
+        vm.onIntent(ReaderIntent.ChangeShareCharacter(ShareCharacter.Kromer))
+        assertEquals(ShareCharacter.Kromer, vm.state.value.share?.character)
     }
 
     @Test

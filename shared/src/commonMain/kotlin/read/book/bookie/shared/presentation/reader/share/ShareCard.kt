@@ -123,7 +123,7 @@ private fun NightCard(share: ShareState) {
     val fonts = cardFonts()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to theme.light, 0.78f to theme.nightBottom))) {
         Watermark(share.bookTitle, size = 176, x = (-10).dp, y = 52.dp)
-        Character(theme, centerX = 161.9.dp, y = 44.dp, height = 757.6.dp)
+        Character(share.character, centerX = 161.9.dp, y = 44.dp, height = 757.6.dp)
 
         Column(
             Modifier
@@ -176,7 +176,7 @@ private fun MarkerCard(share: ShareState) {
     val theme = ShareCardTheme.of(share.bookId)
     val fonts = cardFonts()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White, PaperBottom)))) {
-        Character(theme, centerX = 198.2.dp, y = 204.dp, height = 549.dp)
+        Character(share.character, centerX = 198.2.dp, y = 204.dp, height = 549.dp)
 
         val fitted =
             rememberFittedText(
@@ -221,6 +221,7 @@ private fun MarkerCard(share: ShareState) {
 @Composable
 internal fun ShareCardThumbnail(
     bookId: String,
+    character: ShareCharacter?,
     style: ShareCardStyle,
     modifier: Modifier = Modifier,
 ) {
@@ -229,27 +230,27 @@ internal fun ShareCardThumbnail(
         when (style) {
             ShareCardStyle.Night -> {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(theme.light, theme.nightBottom))))
-                Character(theme, centerX = 28.7.dp, y = 12.dp, height = 130.dp)
+                Character(character, centerX = 28.7.dp, y = 12.dp, height = 130.dp)
             }
             ShareCardStyle.Marker -> {
                 Box(Modifier.fillMaxSize().background(Color.White))
                 Box(Modifier.offset(7.dp, 9.dp).size(36.dp, 8.dp).background(theme.light, RoundedCornerShape(2.dp)))
                 Box(Modifier.offset(7.dp, 20.dp).size(26.dp, 8.dp).background(theme.light, RoundedCornerShape(2.dp)))
-                Character(theme, centerX = 36.dp, y = 28.dp, height = 86.dp)
+                Character(character, centerX = 36.dp, y = 28.dp, height = 86.dp)
             }
         }
     }
 }
 
-/** 책을 대표하는 인물. 그림마다 폭이 달라서 키를 맞추고 [centerX] 를 가운데로 놓는다. */
+/** 카드에 넣을 인물. 없으면 그리지 않는다. 그림마다 폭이 달라서 키를 맞추고 [centerX] 를 가운데로 놓는다. */
 @Composable
 private fun BoxScope.Character(
-    theme: ShareCardTheme,
+    character: ShareCharacter?,
     centerX: Dp,
     y: Dp,
     height: Dp,
 ) {
-    val painter = painterResource(theme.character ?: return)
+    val painter = painterResource((character ?: return).illustration.resource)
     val size = painter.intrinsicSize
     val width = height * (size.width / size.height)
     Image(
