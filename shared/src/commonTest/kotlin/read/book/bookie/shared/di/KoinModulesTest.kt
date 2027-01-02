@@ -172,26 +172,21 @@ class KoinModulesTest {
             try {
                 val repository = app.koin.get<ConversationRepository>()
                 val characters = repository.fetchRecommendedCharacters()
-                assertEquals(false, characters.any { it.characterId == "gregor" })
+                assertEquals(false, characters.single { it.characterId == "gregor" }.owned)
                 val recommended = characters.single { it.characterId == "creature" }
 
                 val created =
                     repository.createConversation(recommended.bookId, recommended.characterId)
                 assertEquals("피조물", created.name)
                 assertEquals("creature", created.characterId)
-                assertEquals(
-                    created.id,
-                    repository.fetchConversations(book = recommended.bookId).single().id,
-                )
+                val reopened = repository.fetchConversations(book = recommended.bookId).single()
+                assertEquals(created.id, reopened.id)
+                assertNotNull(created.greetingId)
+                assertEquals(created.greetingId, reopened.greetingId)
                 assertNotNull(created.lastMessage?.at)
-                assertEquals(
-                    "나를 만나러 왔구나.",
-                    repository
-                        .fetchMessages(created.id)
-                        .messages
-                        .single()
-                        .text,
-                )
+                val greeting = repository.fetchMessages(created.id).messages.single()
+                assertEquals(greeting.id, created.greetingId)
+                assertEquals("나를 만나러 왔구나.", greeting.text)
 
                 repository.deleteConversation(created.id)
                 assertEquals(emptyList(), repository.fetchConversations(book = recommended.bookId))
@@ -238,10 +233,9 @@ class KoinModulesTest {
         runTest {
             val tokenSettings = MapSettings()
             SettingsTokenStore(tokenSettings).save(Tokens("expired", "mock-refresh"))
+            val modules = appModules(engineHttpClientFactory(BookieMockEngine()), tokenSettings)
             val app =
-                koinApplication {
-                    modules(appModules(engineHttpClientFactory(BookieMockEngine()), tokenSettings))
-                }
+                koinApplication { modules(modules + module { single<Settings> { MapSettings() } }) }
             try {
                 assertEquals(
                     2,

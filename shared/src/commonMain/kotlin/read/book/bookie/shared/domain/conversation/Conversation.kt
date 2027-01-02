@@ -17,6 +17,7 @@ internal data class Conversation(
     val avatarUrl: String? = null,
     val knowsUntil: ConversationChapter? = null,
     val originQuote: String? = null,
+    val greetingId: String? = null,
 )
 
 @Immutable

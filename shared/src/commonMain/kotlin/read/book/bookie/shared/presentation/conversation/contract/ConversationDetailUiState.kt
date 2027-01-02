@@ -25,6 +25,13 @@ internal sealed interface ConversationDetailUiState {
 
         fun canSendMessage(text: String): Boolean =
             text.isNotBlank() && text.length <= MAX_MESSAGE_LENGTH && pendingSend == null && turnsLeft != 0
+
+        fun isFirstChat(firstGreetingId: String?): Boolean {
+            if (pendingSend != null) return false
+            if (messages.isEmpty()) return true
+            val greeting = messages.singleOrNull() ?: return false
+            return olderMessages == OlderMessagesUiState.EXHAUSTED && !greeting.fromUser && greeting.id == firstGreetingId
+        }
     }
 
     data object Error : ConversationDetailUiState

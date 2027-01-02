@@ -33,7 +33,7 @@ internal val dataModule =
             val accountId = parameters.getOrNull<String>()
             DefaultBookRepository(get(), get { parametersOf(accountId) }, Dispatchers.IO)
         }
-        single<ConversationRepository> { ConversationRepositoryImpl(get(), get()) }
+        single<ConversationRepository> { ConversationRepositoryImpl(get(), get(), get()) }
         single<AnnotationRepository> { RemoteAnnotationRepository(get(ApiClient)) }
         factory<ReaderPreferences> { parameters -> SettingsReaderPreferences(get(), parameters.getOrNull<String>()) }
     }

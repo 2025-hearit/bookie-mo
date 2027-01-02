@@ -1,6 +1,7 @@
 package read.book.bookie.shared.presentation.conversation
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +54,7 @@ internal fun ConversationDetailHeader(
     conversation: Conversation,
     characterArtwork: ConversationRecommendation?,
     compact: Boolean,
+    showBackRipple: Boolean,
     onBack: () -> Unit,
 ) {
     val accent = characterArtwork?.color?.let(::conversationAccentColor)
@@ -158,6 +160,7 @@ internal fun ConversationDetailHeader(
                     .padding(start = 16.dp, top = 4.dp),
             containerColor = Color.Black.copy(alpha = 0.22f),
             contentColor = Color.White,
+            indication = if (showBackRipple) LocalIndication.current else null,
         )
     }
 }

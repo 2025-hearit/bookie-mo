@@ -182,6 +182,13 @@ class BookieMockEngine(
                             lock.withLock {
                                 val id = "mock-conversation-${nextConversationId++}"
                                 val now = Clock.System.now().toString()
+                                val greeting =
+                                    buildJsonObject {
+                                        put("id", "$id-greeting")
+                                        put("role", "character")
+                                        put("text", "나를 만나러 왔구나.")
+                                        put("created_at", now)
+                                    }
                                 val details =
                                     buildJsonObject {
                                         put("id", id)
@@ -190,10 +197,11 @@ class BookieMockEngine(
                                         put("updated_at", now)
                                         if (characterId == "kromer") put("knows_until", mockKromerChapter)
                                     }
-                                val history = MockConversationHistory(bookId, JsonArray(emptyList()), unreadCount = 0)
+                                val history = MockConversationHistory(bookId, JsonArray(listOf(greeting)), unreadCount = 0)
                                 conversations[details.messagesPath()] = MockConversation(details, history)
                                 buildJsonObject {
                                     put("conversation", history.summary(details))
+                                    put("greeting", greeting)
                                 }
                             }
                         return@addHandler respond(content = body.toString(), status = HttpStatusCode.Created, headers = jsonHeaders)

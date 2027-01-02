@@ -1,5 +1,6 @@
 package read.book.bookie.shared.data.conversation
 
+import com.russhwolf.settings.Settings
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,7 @@ import read.book.bookie.shared.domain.conversation.ConversationSendEvent
 internal class ConversationRepositoryImpl(
     private val api: ConversationApi,
     private val bookApi: BookApi,
+    private val settings: Settings,
 ) : ConversationRepository {
     override suspend fun fetchConversations(book: String?): ImmutableList<Conversation> =
         mapDataErrors {
@@ -61,9 +63,18 @@ internal class ConversationRepositoryImpl(
     override suspend fun createConversation(
         bookId: String,
         characterId: String,
-    ): Conversation = mapDataErrors { api.createConversation(CreateConversationBody(bookId, characterId)).conversation.toDomain() }
+    ): Conversation =
+        mapDataErrors {
+            val created = api.createConversation(CreateConversationBody(bookId, characterId))
+            created.greeting?.id?.let { settings.putString(greetingKey(created.conversation.id), it) }
+            created.conversation.toDomain()
+        }
 
-    override suspend fun deleteConversation(conversationId: String) = mapDataErrors { api.deleteConversation(conversationId) }
+    override suspend fun deleteConversation(conversationId: String) =
+        mapDataErrors {
+            api.deleteConversation(conversationId)
+            settings.remove(greetingKey(conversationId))
+        }
 
     override suspend fun fetchMessages(
         conversationId: String,
@@ -163,8 +174,11 @@ internal class ConversationRepositoryImpl(
             avatarUrl = character.avatarUrl,
             knowsUntil = knowsUntil?.chapter?.let { ConversationChapter(it, knowsUntil.title) },
             originQuote = origin?.quote?.takeIf { it.isNotBlank() },
+            greetingId = settings.getStringOrNull(greetingKey(id)),
         )
 
     private val String.isReaderRole: Boolean
         get() = this == "user" || this == "reader"
+
+    private fun greetingKey(conversationId: String): String = "conversation.greeting.$conversationId"
 }

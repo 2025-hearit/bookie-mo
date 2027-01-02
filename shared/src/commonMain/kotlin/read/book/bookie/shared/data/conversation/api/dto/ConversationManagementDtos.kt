@@ -28,4 +28,10 @@ internal data class CreateConversationBody(
 @Serializable
 internal data class CreateConversationResponse(
     val conversation: ConversationResponse,
+    val greeting: ConversationGreetingResponse? = null,
+)
+
+@Serializable
+internal data class ConversationGreetingResponse(
+    val id: String,
 )

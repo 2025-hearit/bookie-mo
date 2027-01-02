@@ -1,5 +1,7 @@
 package read.book.bookie.designsystem.component
 
+import androidx.compose.foundation.Indication
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,12 +37,19 @@ fun BookieIconButton(
     enabled: Boolean = true,
     containerColor: Color = componentColors.surface,
     contentColor: Color = componentColors.text,
+    indication: Indication? = LocalIndication.current,
 ) {
     Box(
         modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = null,
+                indication = indication,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(

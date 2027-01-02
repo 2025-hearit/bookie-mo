@@ -375,7 +375,7 @@ class ConversationRepositoryImplTest {
                 val session =
                     AuthSession(AuthApi(plain), { error("A test token is already stored") }, store)
                 apiHttpClient(config, session, engine).use { authenticated ->
-                    test(ConversationRepositoryImpl(ConversationApi(authenticated), BookApi(authenticated, plain)))
+                    test(ConversationRepositoryImpl(ConversationApi(authenticated), BookApi(authenticated, plain), MapSettings()))
                 }
             }
         } finally {

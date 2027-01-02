@@ -45,13 +45,14 @@ class ConversationDetailViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun `추천 문구를 바로 전송하면서 작성 중인 초안을 유지한다`() =
+    fun `자동 인사말만 있는 방에서 첫 대화를 시작하면 초안과 인사말을 유지한다`() =
         runTest(dispatcher) {
+            val greeting = ConversationMessage("greeting", "나를 만나러 왔구나.", fromUser = false)
             val finishSend = CompletableDeferred<Unit>()
             val sentMessages = mutableListOf<String>()
             val repository =
                 MessagesRepository(
-                    { ConversationMessagePage(persistentListOf(), hasMore = false) },
+                    { ConversationMessagePage(persistentListOf(greeting), hasMore = false) },
                     onSend = { id, text ->
                         flow {
                             sentMessages += text
@@ -63,6 +64,8 @@ class ConversationDetailViewModelTest {
             val viewModel = ConversationDetailViewModel("selected", repository) {}
             advanceUntilIdle()
 
+            assertTrue(viewModel.success().isFirstChat(greeting.id))
+            assertFalse(viewModel.success().isFirstChat(null))
             viewModel.onIntent(ConversationDetailIntent.UpdateMessageDraft("쓰던 메시지"))
             viewModel.onIntent(ConversationDetailIntent.SendSuggestion("안녕, 넌 누구야?"))
             viewModel.onIntent(ConversationDetailIntent.SendSuggestion("여기서 뭐 하고 있어?"))
@@ -71,10 +74,11 @@ class ConversationDetailViewModelTest {
             assertEquals(listOf("안녕, 넌 누구야?"), sentMessages)
             assertEquals("안녕, 넌 누구야?", viewModel.success().pendingSend?.text)
             assertEquals("쓰던 메시지", viewModel.success().draft)
+            assertFalse(viewModel.success().isFirstChat(greeting.id))
 
             finishSend.complete(Unit)
             advanceUntilIdle()
-            assertEquals(listOf("안녕", "안녕, 넌 누구야?"), viewModel.success().messages.map { it.text })
+            assertEquals(listOf("안녕", "안녕, 넌 누구야?", greeting.text), viewModel.success().messages.map { it.text })
             assertEquals("쓰던 메시지", viewModel.success().draft)
         }
 

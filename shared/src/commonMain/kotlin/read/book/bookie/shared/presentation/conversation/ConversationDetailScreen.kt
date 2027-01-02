@@ -1,6 +1,8 @@
 package read.book.bookie.shared.presentation.conversation
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Indication
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -129,6 +131,7 @@ internal fun ConversationDetailScreen(
 ) {
     val darkTheme = isSystemInDarkTheme()
     val chat = uiState as? ConversationDetailUiState.Success
+    val firstChat = chat?.isFirstChat(conversation.greetingId) == true
 
     ConversationTheme(darkTheme) {
         BoxWithConstraints(
@@ -143,20 +146,22 @@ internal fun ConversationDetailScreen(
         ) {
             val availableHeight = maxHeight
             Column(Modifier.fillMaxSize()) {
-                ConversationDetailHeader(conversation, characterArtwork, compact = availableHeight < 420.dp, onBack = onBack)
+                ConversationDetailHeader(
+                    conversation,
+                    characterArtwork,
+                    compact = availableHeight < 420.dp,
+                    showBackRipple = !firstChat,
+                    onBack = onBack,
+                )
                 ConversationDetailMessages(
                     conversation = conversation,
                     uiState = uiState,
+                    firstChat = firstChat,
                     darkTheme = darkTheme,
                     onIntent = onIntent,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
-                if (availableHeight >= 300.dp &&
-                    chat != null &&
-                    chat.messages.isEmpty() &&
-                    chat.pendingSend == null &&
-                    chat.turnsLeft != 0
-                ) {
+                if (availableHeight >= 300.dp && chat != null && firstChat && chat.turnsLeft != 0) {
                     ConversationReplySuggestions(
                         label = Res.string.conversation_first_chat_suggestions,
                         suggestions =
@@ -168,6 +173,7 @@ internal fun ConversationDetailScreen(
                         canSelect = chat::canSendMessage,
                         onSelect = { onIntent(ConversationDetailIntent.SendSuggestion(it)) },
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                        indication = null,
                     )
                 }
                 chat?.turnsLeft?.let { turnsLeft ->
@@ -213,6 +219,7 @@ internal fun ConversationDetailScreen(
 private fun ConversationDetailMessages(
     conversation: Conversation,
     uiState: ConversationDetailUiState,
+    firstChat: Boolean,
     darkTheme: Boolean,
     onIntent: (ConversationDetailIntent) -> Unit,
     modifier: Modifier = Modifier,
@@ -240,12 +247,12 @@ private fun ConversationDetailMessages(
         }
 
         is ConversationDetailUiState.Success -> {
-            val pending = uiState.pendingSend
-            if (uiState.messages.isEmpty() && pending == null) {
+            if (firstChat) {
                 ConversationFirstChat(conversation, modifier)
                 return
             }
 
+            val pending = uiState.pendingSend
             val latestReply = uiState.messages.firstOrNull { !it.fromUser }
             val avatarImage = rememberConversationImage(conversation.avatarUrl)
             val listState = rememberLazyListState()
@@ -616,6 +623,7 @@ private fun ConversationReplySuggestions(
     canSelect: (String) -> Boolean,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    indication: Indication? = LocalIndication.current,
 ) {
     val colors = MaterialTheme.colorScheme
     val background = if (isSystemInDarkTheme()) colors.background else colors.surface
@@ -639,8 +647,13 @@ private fun ConversationReplySuggestions(
                             .clip(shape)
                             .background(background)
                             .border(1.dp, colors.outlineVariant, shape)
-                            .clickable(enabled = canSelect(suggestion), role = Role.Button) { onSelect(suggestion) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .clickable(
+                                interactionSource = null,
+                                indication = indication,
+                                enabled = canSelect(suggestion),
+                                role = Role.Button,
+                                onClick = { onSelect(suggestion) },
+                            ).padding(horizontal = 14.dp, vertical = 8.dp),
                     color = colors.onSurfaceVariant,
                     style = styles.supportingText.copy(fontWeight = FontWeight.Medium, lineHeight = 18.sp),
                 )
@@ -761,9 +774,10 @@ private fun ConversationDetailPreview() {
 @Preview(name = "First chat · Dark", widthDp = 430, heightDp = 932, uiMode = 32)
 @Composable
 private fun ConversationFirstChatPreview() {
+    val greeting = ConversationMessage("greeting", stringResource(Res.string.conversation_kromer_first_message), fromUser = false)
     ConversationDetailScreen(
-        conversation = previewConversation(),
-        uiState = ConversationDetailUiState.Success(persistentListOf(), OlderMessagesUiState.EXHAUSTED),
+        conversation = previewConversation().copy(greetingId = greeting.id),
+        uiState = ConversationDetailUiState.Success(persistentListOf(greeting), OlderMessagesUiState.EXHAUSTED),
         onBack = {},
         onIntent = {},
     )
