@@ -18,4 +18,7 @@
     <string name="auth_logout">로그아웃</string>
     <string name="auth_logout_confirm">로그아웃할까요?</string>
     <string name="auth_logout_error">로그아웃하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="auth_sign_in_required">로그인이 필요해요</string>
+    <string name="auth_sign_in_required_description">로그인하면 인물과 대화하고 책을 읽을 수 있어요.</string>
+    <string name="auth_keep_browsing">계속 둘러보기</string>
 </resources>

@@ -26,11 +26,16 @@ private enum class AppScreen {
     Sentences,
 }
 
+/**
+ * @param onSignIn 비회원이 설정에서 로그인을 고를 때
+ * @param onSignInRequired 비회원이 로그인해야 쓸 수 있는 대화나 책을 열 때. 로그인했으면 null
+ */
 @Composable
 internal fun BookieApp(
     systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
     onLogout: (() -> Unit)? = null,
     readerSession: AuthStatus.SignedIn? = null,
+    onSignIn: (() -> Unit)? = null,
     onSignInRequired: (() -> Unit)? = null,
 ) {
     val darkTheme = isSystemInDarkTheme()
@@ -59,7 +64,7 @@ internal fun BookieApp(
                         onLibrary = { screen = AppScreen.Library },
                         onSentences = openSentences,
                         onLogout = onLogout,
-                        onSignIn = onSignInRequired,
+                        onSignIn = onSignIn,
                     )
                 }
             }
