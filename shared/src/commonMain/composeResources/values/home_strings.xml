@@ -1,27 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_search">검색</string>
-    <string name="home_title">오늘은 누구와\n이야기해 볼까요?</string>
-    <string name="home_featured">오늘의 인물</string>
-    <string name="home_featured_description">『데미안』 · 어른 같은 눈빛의 아이</string>
-    <string name="home_featured_quote">“새는 알을 깨고 나온다. 너는 무엇을 깨고 싶어?”</string>
-    <string name="home_demian">데미안</string>
-    <string name="home_demian_book">『데미안』</string>
-    <string name="home_open_book">『데미안』 읽기</string>
-    <string name="home_demian_author">헤르만 헤세</string>
+    <string name="home_title">오늘은 누구와 이야기해 볼까요?</string>
+    <string name="home_book_and_author">『%1$s』 · %2$s</string>
+    <string name="home_book_title">『%1$s』</string>
+    <!-- 이름 끝에 받침이 있으면 「과」, 없으면 「와」 -->
+    <string name="home_talk_with_final_consonant">%1$s과 대화하기</string>
+    <string name="home_talk_with_vowel">%1$s와 대화하기</string>
+    <string name="home_read_book">책 읽기</string>
+    <string name="home_characters">책 속 인물들</string>
     <string name="home_continue">이어서 대화하기</string>
     <string name="home_all">전체</string>
+    <string name="home_demian">데미안</string>
+    <string name="home_demian_author">헤르만 헤세</string>
+    <string name="home_demian_quote">“새는 알을 깨고 나온다.\n너는 무엇을 깨고 싶어?”</string>
+    <string name="home_sinclair">싱클레어</string>
+    <string name="home_sinclair_quote">“내 안에는 두 세계가 있었어.\n너는 어느 쪽에 서 있어?”</string>
     <string name="home_kromer">크로머</string>
+    <string name="home_kromer_quote">“그럼 증명해 봐.\n내일 그 집 앞에서.”</string>
     <string name="home_kromer_excerpt">“그럼 증명해 봐. 내일 그 집 앞에서.”</string>
     <string name="home_kromer_time">2분 전</string>
     <string name="home_elizabeth">엘리자베스</string>
-    <string name="home_pride_book">『오만과 편견』</string>
+    <string name="home_elizabeth_quote">“첫인상이 다 틀린 건\n아니잖아요?”</string>
     <string name="home_elizabeth_excerpt">“첫인상이 다 틀린 건 아니잖아요?”</string>
     <string name="home_elizabeth_time">어제</string>
-    <string name="home_unread">읽지 않은 대화</string>
-    <string name="home_characters">책 속 인물들</string>
-    <string name="home_sinclair">싱클레어</string>
     <string name="home_darcy">다아시</string>
+    <string name="home_darcy_quote">“오만하다는 말은 들었습니다.\n당신 눈에도 그렇습니까?”</string>
     <string name="home_gregor">그레고르</string>
-    <string name="home_creature">괴물</string>
+    <string name="home_gregor_quote">“눈을 떠 보니 벌레였어요.\n당신이라면 출근했을까요?”</string>
+    <string name="home_creature">피조물</string>
+    <string name="home_creature_quote">“나를 만든 이도 나를 버렸다.\n너는 내 얘기를 들어줄래?”</string>
 </resources>

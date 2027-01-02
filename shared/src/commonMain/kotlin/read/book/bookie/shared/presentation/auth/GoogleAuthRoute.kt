@@ -23,9 +23,13 @@ import bookie.shared.generated.resources.auth_apple_unavailable
 import bookie.shared.generated.resources.auth_cancel
 import bookie.shared.generated.resources.auth_google_not_configured
 import bookie.shared.generated.resources.auth_google_sign_in_error
+import bookie.shared.generated.resources.auth_keep_browsing
 import bookie.shared.generated.resources.auth_logout
 import bookie.shared.generated.resources.auth_logout_confirm
 import bookie.shared.generated.resources.auth_logout_error
+import bookie.shared.generated.resources.auth_sign_in
+import bookie.shared.generated.resources.auth_sign_in_required
+import bookie.shared.generated.resources.auth_sign_in_required_description
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -49,6 +53,9 @@ internal fun GoogleAuthRoute(
     val darkTheme = isSystemInDarkTheme()
     var showLogoutDialog by rememberSaveable(authStatus) { mutableStateOf(false) }
     var browsingAsGuest by rememberSaveable { mutableStateOf(false) }
+    var showSignInRequired by rememberSaveable { mutableStateOf(false) }
+    // 둘러보다가 로그인 화면으로 왔으면 뒤로 가기로 다시 둘러볼 수 있다.
+    var canReturnToGuest by rememberSaveable(authStatus) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember(authStatus) { mutableStateOf<StringResource?>(null) }
 
@@ -88,11 +95,24 @@ internal fun GoogleAuthRoute(
 
             AuthStatus.SignedOut -> {
                 if (browsingAsGuest) {
+                    val openLogin = {
+                        showSignInRequired = false
+                        canReturnToGuest = true
+                        browsingAsGuest = false
+                    }
                     BookieApp(
                         systemBackHandler = systemBackHandler,
-                        onSignInRequired = { browsingAsGuest = false },
+                        onSignIn = openLogin,
+                        onSignInRequired = { showSignInRequired = true },
                     )
+                    if (showSignInRequired) {
+                        SignInRequiredDialog(onSignIn = openLogin, onDismiss = { showSignInRequired = false })
+                    }
                 } else {
+                    systemBackHandler(canReturnToGuest && !busy) {
+                        error = null
+                        browsingAsGuest = true
+                    }
                     LoginScreen(
                         darkTheme = darkTheme,
                         onAppleSignIn = { error = Res.string.auth_apple_unavailable },
@@ -159,4 +179,19 @@ internal fun GoogleAuthRoute(
             )
         }
     }
+}
+
+/** 누른 자리에서 로그인이 필요한 이유를 알리고, 로그인할지 계속 둘러볼지 고르게 한다. */
+@Composable
+private fun SignInRequiredDialog(
+    onSignIn: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.auth_sign_in_required)) },
+        text = { Text(stringResource(Res.string.auth_sign_in_required_description)) },
+        confirmButton = { TextButton(onClick = onSignIn) { Text(stringResource(Res.string.auth_sign_in)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.auth_keep_browsing)) } },
+    )
 }
