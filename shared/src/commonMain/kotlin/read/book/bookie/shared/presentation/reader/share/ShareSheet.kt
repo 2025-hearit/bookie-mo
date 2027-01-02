@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -69,8 +70,12 @@ import bookie.shared.generated.resources.reader_share_save_image
 import bookie.shared.generated.resources.reader_share_send
 import bookie.shared.generated.resources.reader_share_style_marker
 import bookie.shared.generated.resources.reader_share_style_night
+import bookie.shared.generated.resources.reader_share_style_woodcut
 import bookie.shared.generated.resources.reader_share_subtitle
 import bookie.shared.generated.resources.reader_share_title
+import bookie.shared.generated.resources.reader_share_tone_book
+import bookie.shared.generated.resources.reader_share_tone_ink
+import bookie.shared.generated.resources.reader_share_tone_paper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -83,6 +88,7 @@ import read.book.bookie.shared.presentation.common.share.SaveResult
 import read.book.bookie.shared.presentation.common.share.rememberImageShareLauncher
 import read.book.bookie.shared.presentation.common.share.toPngBytes
 import read.book.bookie.shared.presentation.reader.ShareCardStyle
+import read.book.bookie.shared.presentation.reader.ShareCardTone
 import read.book.bookie.shared.presentation.reader.ShareResult
 import read.book.bookie.shared.presentation.reader.ShareState
 import read.book.bookie.shared.presentation.reader.ui.ReaderIcons
@@ -100,11 +106,14 @@ private val MAX_BUTTON_GAP = 69.dp
 /** 인물 고르기 한 줄의 높이 */
 private val CHARACTERS_HEIGHT = 48.dp
 
+/** 판화 색 동그라미 하나의 누르는 크기 */
+private val TONE_SIZE = 48.dp
+
 /** 스타일을 누를 때 눌림 표시가 썸네일과 글자 바깥으로 퍼지는 여백 */
 private val STYLE_TOUCH_PADDING = 10.dp
 
 /**
- * 문장 카드 시트: 카드 미리보기, 스타일과 인물 고르기, 이미지 저장 / 공유하기.
+ * 문장 카드 시트: 카드 미리보기, 스타일(판화는 색도)과 인물 고르기, 이미지 저장 / 공유하기.
  *
  * 미리보기와 같은 카드를 화면 밖에서 [CardExportSize] 로 그려 PNG 로 보낸다.
  *
@@ -117,6 +126,7 @@ internal fun ShareSheet(
     dark: Boolean,
     snackbar: SnackbarHostState,
     onStyle: (ShareCardStyle) -> Unit,
+    onTone: (ShareCardTone) -> Unit,
     onCharacter: (ShareCharacter) -> Unit,
     onResult: (ShareResult) -> Unit,
     onDismiss: () -> Unit,
@@ -128,7 +138,11 @@ internal fun ShareSheet(
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val characters = ShareCast.of(share.bookId)?.characters.orEmpty()
-    val fileName = listOfNotNull("bookie", share.paragraphId, share.style.name.lowercase(), share.character?.name?.lowercase()).joinToString("-", postfix = ".png")
+    val showTones = share.style == ShareCardStyle.Woodcut
+    val fileName =
+        listOfNotNull("bookie", share.paragraphId, share.style.name, share.tone.name.takeIf { showTones }, share.character?.name)
+            .joinToString("-", postfix = ".png")
+            .lowercase()
 
     fun export(action: suspend () -> ShareResult?) {
         if (busy) return
@@ -166,7 +180,9 @@ internal fun ShareSheet(
                 val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
                 val sheetHeight = windowHeight * SHEET_HEIGHT_RATIO
                 val bottomPadding = maxOf(40.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 28.dp)
-                val flexible = sheetHeight - SHEET_FIXED_HEIGHT - bottomPadding - if (characters.isEmpty()) 0.dp else CHARACTERS_HEIGHT
+                val charactersHeight = if (characters.isEmpty()) 0.dp else CHARACTERS_HEIGHT
+                val tonesHeight = if (showTones) TONE_SIZE else 0.dp
+                val flexible = sheetHeight - SHEET_FIXED_HEIGHT - bottomPadding - charactersHeight - tonesHeight
                 val cardHeight = (flexible - MIN_BUTTON_GAP).coerceIn(MIN_CARD_HEIGHT, CARD_HEIGHT)
                 val buttonGap = (flexible - cardHeight).coerceIn(MIN_BUTTON_GAP, MAX_BUTTON_GAP)
                 Box(Modifier.heightIn(max = sheetHeight - DRAG_HANDLE_HEIGHT)) {
@@ -206,6 +222,14 @@ internal fun ShareSheet(
                         Row(Modifier.selectableGroup()) {
                             ShareCardStyle.entries.forEach { style ->
                                 StyleOption(share.bookId, share.character, style, selected = style == share.style) { onStyle(style) }
+                            }
+                        }
+                        if (showTones) {
+                            val theme = ShareCardTheme.of(share.bookId)
+                            Row(Modifier.selectableGroup()) {
+                                ShareCardTone.entries.forEach { tone ->
+                                    ToneOption(tone, theme.woodcut(tone).background, selected = tone == share.tone) { onTone(tone) }
+                                }
                             }
                         }
                         if (characters.isNotEmpty()) {
@@ -316,6 +340,7 @@ private fun StyleOption(
                 when (style) {
                     ShareCardStyle.Night -> Res.string.reader_share_style_night
                     ShareCardStyle.Marker -> Res.string.reader_share_style_marker
+                    ShareCardStyle.Woodcut -> Res.string.reader_share_style_woodcut
                 },
             ),
             color = if (selected) colors.onBackground else colors.onSurfaceVariant,
@@ -324,6 +349,35 @@ private fun StyleOption(
             letterSpacing = 0.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         )
+    }
+}
+
+/** 판화 카드의 색을 고르는 동그라미 */
+@Composable
+private fun ToneOption(
+    tone: ShareCardTone,
+    color: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val label =
+        stringResource(
+            when (tone) {
+                ShareCardTone.Paper -> Res.string.reader_share_tone_paper
+                ShareCardTone.Ink -> Res.string.reader_share_tone_ink
+                ShareCardTone.Book -> Res.string.reader_share_tone_book
+            },
+        )
+    Box(
+        Modifier
+            .size(TONE_SIZE)
+            .clip(CircleShape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(34.dp).border(2.dp, if (selected) BookieAccentColors.Orange else Color.Transparent, CircleShape))
+        Box(Modifier.size(24.dp).background(color, CircleShape).border(1.dp, Color(0x998C99AD), CircleShape))
     }
 }
 

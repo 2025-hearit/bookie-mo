@@ -75,6 +75,10 @@
     <string name="reader_share_send">공유하기</string>
     <string name="reader_share_style_night">밤</string>
     <string name="reader_share_style_marker">형광펜</string>
+    <string name="reader_share_style_woodcut">판화</string>
+    <string name="reader_share_tone_paper">종이</string>
+    <string name="reader_share_tone_ink">먹</string>
+    <string name="reader_share_tone_book">책 색</string>
     <string name="reader_share_character_sinclair">싱클레어</string>
     <string name="reader_share_character_demian">데미안</string>
     <string name="reader_share_character_kromer">크로머</string>
