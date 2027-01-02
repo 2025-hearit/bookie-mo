@@ -8,6 +8,7 @@ import read.book.bookie.shared.domain.reader.ReaderPreferences
 import read.book.bookie.shared.domain.reader.ReaderSettings
 import read.book.bookie.shared.domain.reader.SavedPosition
 import read.book.bookie.shared.presentation.common.mvi.MviViewModel
+import read.book.bookie.shared.presentation.reader.share.speakerOf
 import read.book.bookie.shared.domain.reader.SavedAnnotation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -89,6 +90,7 @@ internal class ReaderViewModel(
                 shareStyle = intent.style
                 setState { copy(share = share?.copy(style = intent.style)) }
             }
+            is ReaderIntent.ChangeShareCharacter -> setState { copy(share = share?.copy(character = intent.character)) }
             ReaderIntent.DismissShare -> setState { copy(share = null) }
             is ReaderIntent.ReportShareResult -> sendEffect(ReaderEffect.ShareReported(intent.result))
         }
@@ -296,6 +298,7 @@ internal class ReaderViewModel(
                         author = book.author.ifBlank { null },
                         chapterNumber = number,
                         style = shareStyle,
+                        character = book.speakerOf(popup.paragraphId, popup.sentenceId),
                     ),
             )
         }
