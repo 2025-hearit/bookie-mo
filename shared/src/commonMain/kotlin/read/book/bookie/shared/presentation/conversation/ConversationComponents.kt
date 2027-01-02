@@ -189,6 +189,7 @@ internal fun ConversationAvatar(
     shape: Shape = CircleShape,
     darkTheme: Boolean = false,
     avatarImage: ImageBitmap? = null,
+    showFallback: Boolean = true,
 ) {
     val avatar =
         when (character) {
@@ -237,6 +238,8 @@ internal fun ConversationAvatar(
     val avatarBackground = avatar?.background?.let { if (darkTheme) it.copy(alpha = 0.19f) else it }
     if (remoteAvatar != null) {
         Image(remoteAvatar, null, modifier.background(avatarBackground ?: colors.surface), contentScale = ContentScale.Crop)
+    } else if (!showFallback) {
+        Box(modifier.background(avatarBackground ?: colors.inverseSurface))
     } else if (avatar != null) {
         ConversationArtwork(avatar.image, modifier.background(avatarBackground ?: colors.surface))
     } else {

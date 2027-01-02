@@ -265,6 +265,19 @@ private fun ConversationScreenPreview() {
     )
 }
 
+@Preview(name = "Empty List Light", widthDp = 430, heightDp = 932, uiMode = 16)
+@Preview(name = "Empty List Dark", widthDp = 430, heightDp = 932, uiMode = 32)
+@Composable
+private fun ConversationEmptyListPreview() {
+    ConversationScreen(
+        uiState = conversationEmptyPreviewState(),
+        onHome = {},
+        onLibrary = {},
+        onSentences = {},
+        onIntent = {},
+    )
+}
+
 @Preview(name = "List error Light", widthDp = 430, heightDp = 932, uiMode = 16)
 @Preview(name = "List error Dark", widthDp = 430, heightDp = 932, uiMode = 32)
 @Composable
@@ -274,14 +287,14 @@ private fun ConversationListErrorPreview() {
 
 @Composable
 private fun ConversationListHeading(empty: Boolean) {
-    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 9.dp)) {
+    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 0.dp, bottom = 8.dp)) {
         Text(
             text = stringResource(Res.string.conversation_title),
             modifier = Modifier.semantics { heading() },
             color = MaterialTheme.colorScheme.onBackground,
-            fontSize = 27.sp,
+            fontSize = 26.sp,
             fontWeight = FontWeight.ExtraBold,
-            lineHeight = 35.sp,
+            lineHeight = 32.sp,
             letterSpacing = (-0.81).sp,
         )
         Spacer(Modifier.height(4.dp))
@@ -453,6 +466,8 @@ private fun ConversationRow(
                 .fillMaxWidth()
                 .heightIn(min = 85.dp)
                 .combinedClickable(
+                    interactionSource = null,
+                    indication = null,
                     role = Role.Button,
                     onClick = onClick,
                     onLongClick = onDelete,
@@ -467,9 +482,10 @@ private fun ConversationRow(
             avatarUrl = conversation.avatarUrl,
             shape = RoundedCornerShape(12.dp),
             darkTheme = darkTheme,
+            showFallback = !conversation.avatarUrl.isNullOrBlank(),
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = conversation.name,
                     modifier = Modifier.alignByBaseline(),

@@ -3,6 +3,7 @@ package read.book.bookie.shared.presentation.conversation
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,9 +11,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -36,9 +41,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.conversation_book_title_format
 import bookie.shared.generated.resources.conversation_empty
 import bookie.shared.generated.resources.conversation_empty_all_characters
 import bookie.shared.generated.resources.conversation_empty_less_characters
@@ -46,6 +53,7 @@ import bookie.shared.generated.resources.conversation_empty_other_characters
 import bookie.shared.generated.resources.conversation_empty_reading_book
 import bookie.shared.generated.resources.conversation_empty_reading_hint
 import bookie.shared.generated.resources.conversation_empty_start
+import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import read.book.bookie.designsystem.component.BookieButton
@@ -55,6 +63,7 @@ import read.book.bookie.designsystem.foundation.BookieIllustration
 import read.book.bookie.designsystem.foundation.BookieRadius
 import read.book.bookie.designsystem.foundation.BookieSpacing
 import read.book.bookie.designsystem.foundation.bookieTextStyles
+import read.book.bookie.shared.domain.conversation.ConversationReadingBook
 import read.book.bookie.shared.domain.conversation.ConversationRecommendation
 import read.book.bookie.shared.presentation.conversation.contract.ConversationIntent
 import read.book.bookie.shared.presentation.conversation.contract.ConversationUiState
@@ -74,7 +83,13 @@ internal fun ConversationEmptyContent(
     }
     LazyColumn(
         modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = BookieSpacing.Space24, vertical = BookieSpacing.Space12),
+        contentPadding =
+            PaddingValues(
+                start = BookieSpacing.Space20,
+                top = BookieSpacing.Space12,
+                end = BookieSpacing.Space20,
+                bottom = BookieSpacing.Space12,
+            ),
         verticalArrangement = Arrangement.spacedBy(BookieSpacing.Space8),
     ) {
         if (hero != null) {
@@ -85,7 +100,10 @@ internal fun ConversationEmptyContent(
         if (others.isNotEmpty()) {
             item(key = "other-characters-title") {
                 Row(
-                    Modifier.fillMaxWidth().padding(top = BookieSpacing.Space8),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = if (hero == null) BookieSpacing.Space8 else BookieSpacing.Space16)
+                        .heightIn(min = BookieSpacing.Space24),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -101,11 +119,18 @@ internal fun ConversationEmptyContent(
                             } else {
                                 Res.string.conversation_empty_all_characters
                             }
-                        BookieButton(
+                        Text(
                             stringResource(label),
-                            onClick = { showAll = !showAll },
-                            style = BookieButtonStyle.Text,
-                            minHeight = 36.dp,
+                            modifier =
+                                Modifier
+                                    .clickable(
+                                        interactionSource = null,
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = { showAll = !showAll },
+                                    ).padding(vertical = BookieSpacing.Space8),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = styles.labelMedium,
                         )
                     }
                 }
@@ -126,7 +151,7 @@ internal fun ConversationEmptyContent(
             item(key = "reading-hint") {
                 Text(
                     stringResource(Res.string.conversation_empty_reading_hint),
-                    Modifier.padding(top = BookieSpacing.Space16),
+                    Modifier.padding(top = BookieSpacing.Space8),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = styles.caption,
                 )
@@ -155,8 +180,7 @@ private fun ConversationReadingCard(
     Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 334.dp)
-            .clip(RoundedCornerShape(BookieRadius.Medium))
+            .clip(RoundedCornerShape(BookieRadius.ExtraLarge))
             .background(Brush.linearGradient(listOf(accent, lerp(accent, Color.Black, 0.30f)))),
     ) {
         Text(
@@ -168,14 +192,13 @@ private fun ConversationReadingCard(
             maxLines = 1,
             softWrap = false,
         )
-        ConversationDiscoveryPortrait(
-            character,
-            Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.51f).aspectRatio(0.68f),
-        )
-        Column(
-            Modifier.align(Alignment.CenterStart).fillMaxWidth(0.61f).padding(BookieSpacing.Space20),
-            verticalArrangement = Arrangement.spacedBy(BookieSpacing.Space12),
-        ) {
+        Box(Modifier.matchParentSize().padding(top = BookieSpacing.Space24, end = BookieSpacing.Space4)) {
+            ConversationDiscoveryPortrait(
+                character,
+                Modifier.align(Alignment.TopEnd).fillMaxWidth(0.44f).fillMaxHeight(),
+            )
+        }
+        Column(Modifier.fillMaxWidth(0.61f).heightIn(min = 348.dp).padding(BookieSpacing.Space20)) {
             Text(
                 stringResource(Res.string.conversation_empty_reading_book),
                 Modifier
@@ -184,12 +207,18 @@ private fun ConversationReadingCard(
                 color = Color.White,
                 style = styles.tabOrBadgeLabel,
             )
-            Text(character.bookTitle, color = Color.White, style = styles.screenTitle)
+            Spacer(Modifier.height(BookieSpacing.Space16))
+            Text(character.bookTitle, color = Color.White, style = styles.screenTitle.copy(fontSize = 32.sp))
             author?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(BookieSpacing.Space4))
                 Text(it, color = Color.White.copy(alpha = 0.8f), style = styles.caption)
             }
+            Spacer(Modifier.height(BookieSpacing.Space16))
+            Spacer(Modifier.weight(1f))
             character.tagline?.takeIf { it.isNotBlank() }?.let {
-                Text(it, color = Color.White, style = styles.headerTitle.copy(lineHeight = 23.sp))
+                Text(it, color = Color.White, style = styles.headerTitle.copy(fontSize = 19.sp, lineHeight = 27.sp))
+                Spacer(Modifier.height(BookieSpacing.Space16))
+                Spacer(Modifier.weight(1f))
             }
             BookieButton(
                 stringResource(
@@ -198,6 +227,7 @@ private fun ConversationReadingCard(
                     if (character.name.hasFinalConsonant()) "과" else "와",
                 ),
                 onClick,
+                modifier = Modifier.widthIn(min = 180.dp),
                 style = BookieButtonStyle.Secondary,
                 enabled = enabled,
                 minHeight = 48.dp,
@@ -217,7 +247,13 @@ private fun ConversationDiscoveryCard(
     Column(
         modifier
             .clip(RoundedCornerShape(BookieRadius.Small))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         verticalArrangement = Arrangement.spacedBy(BookieSpacing.Space4),
     ) {
         ConversationDiscoveryPortrait(
@@ -236,7 +272,7 @@ private fun ConversationDiscoveryCard(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            character.bookTitle,
+            stringResource(Res.string.conversation_book_title_format, character.bookTitle),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = styles.caption,
             maxLines = 1,
@@ -279,3 +315,38 @@ private fun ConversationRecommendation.discoveryColor(): Color =
         }
 
 private fun String.hasFinalConsonant(): Boolean = lastOrNull()?.let { it in '가'..'힣' && (it - '가') % 28 != 0 } == true
+
+@Preview(name = "Empty Content Light", widthDp = 430, heightDp = 710, uiMode = 16)
+@Preview(name = "Empty Content Dark", widthDp = 430, heightDp = 710, uiMode = 32)
+@Composable
+private fun ConversationEmptyContentPreview() {
+    ConversationTheme(isSystemInDarkTheme()) {
+        ConversationEmptyContent(
+            state = conversationEmptyPreviewState(),
+            onIntent = {},
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        )
+    }
+}
+
+internal fun conversationEmptyPreviewState(): ConversationUiState.Success =
+    ConversationUiState.Success(
+        conversations = persistentListOf(),
+        candidates =
+            persistentListOf(
+                ConversationRecommendation(
+                    characterId = "demian",
+                    name = "데미안",
+                    bookId = "demian",
+                    bookTitle = "데미안",
+                    portraitUrl = null,
+                    color = "#2E8463",
+                    tagline = "새는 알을 깨고 나와. 너는 지금 어떤 알 속에 있니?",
+                ),
+                ConversationRecommendation("elizabeth", "엘리자베스", "pride-and-prejudice", "오만과 편견", null, null),
+                ConversationRecommendation("gregor", "그레고르", "metamorphosis", "변신", null, null),
+                ConversationRecommendation("ishmael", "이슈메일", "moby-dick", "모비 딕", null, null),
+                ConversationRecommendation("sinclair", "싱클레어", "demian", "데미안", null, null),
+            ),
+        readingBook = ConversationReadingBook("demian", "헤르만 헤세"),
+    )

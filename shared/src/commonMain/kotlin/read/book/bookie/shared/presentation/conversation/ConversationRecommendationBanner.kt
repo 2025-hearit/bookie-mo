@@ -3,6 +3,7 @@ package read.book.bookie.shared.presentation.conversation
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +28,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bookie.shared.generated.resources.Res
@@ -61,7 +64,13 @@ internal fun ConversationRecommendationBanner(
         modifier
             .fillMaxWidth()
             .padding(top = 26.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onStart),
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onStart,
+            ),
     ) {
         Box(
             Modifier
@@ -124,7 +133,7 @@ internal fun ConversationRecommendationBanner(
                 stringResource(Res.string.conversation_recommendation_action),
                 modifier =
                     Modifier
-                        .padding(top = 6.dp)
+                        .padding(top = 12.dp)
                         .background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 11.dp, vertical = 5.dp),
                 color = Color.White.copy(alpha = if (enabled) 1f else 0.6f),
@@ -145,4 +154,27 @@ private fun subjectParticle(name: String): String {
     val last = name.lastOrNull() ?: return " 님이"
     if (last !in '가'..'힣') return " 님이"
     return if ((last - '가') % 28 == 0) "가" else "이"
+}
+
+@Preview(name = "Recommendation Banner Light", widthDp = 430, uiMode = 16)
+@Preview(name = "Recommendation Banner Dark", widthDp = 430, uiMode = 32)
+@Composable
+private fun ConversationRecommendationBannerPreview() {
+    ConversationTheme(isSystemInDarkTheme()) {
+        Box(Modifier.background(MaterialTheme.colorScheme.background).padding(20.dp)) {
+            ConversationRecommendationBanner(
+                character =
+                    ConversationRecommendation(
+                        characterId = "creature",
+                        name = "피조물",
+                        bookId = "frankenstein",
+                        bookTitle = "프랑켄슈타인",
+                        portraitUrl = null,
+                        color = null,
+                    ),
+                enabled = true,
+                onStart = {},
+            )
+        }
+    }
 }
