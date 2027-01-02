@@ -11,6 +11,7 @@ import org.jetbrains.compose.resources.painterResource
 import read.book.bookie.designsystem.generated.resources.Res
 import read.book.bookie.designsystem.generated.resources.bookie_icon_alert
 import read.book.bookie.designsystem.generated.resources.bookie_icon_back
+import read.book.bookie.designsystem.generated.resources.bookie_icon_book
 import read.book.bookie.designsystem.generated.resources.bookie_icon_bookmark
 import read.book.bookie.designsystem.generated.resources.bookie_icon_card
 import read.book.bookie.designsystem.generated.resources.bookie_icon_chat
@@ -39,6 +40,7 @@ enum class BookieIcon(
     Chat(Res.drawable.bookie_icon_chat),
     Library(Res.drawable.bookie_icon_library),
     Bookmark(Res.drawable.bookie_icon_bookmark),
+    Book(Res.drawable.bookie_icon_book),
     Settings(Res.drawable.bookie_icon_settings),
     Search(Res.drawable.bookie_icon_search),
     Chevron(Res.drawable.bookie_icon_chevron),

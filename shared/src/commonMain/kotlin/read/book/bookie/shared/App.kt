@@ -15,7 +15,7 @@ import read.book.bookie.shared.presentation.library.LibraryScreen
 import read.book.bookie.shared.presentation.reader.ReaderRoute
 import read.book.bookie.shared.presentation.sentences.SentencesScreen
 
-/** 서재 화면이 생기기 전까지 홈의 책 표지로 여는 책 */
+/** 지금 리더로 읽을 수 있는 책 */
 private const val BOOK_ID = "demian"
 
 private enum class AppScreen {
@@ -54,7 +54,8 @@ internal fun BookieApp(
                     HomeScreen(
                         darkTheme = darkTheme,
                         onConversations = openConversations,
-                        onOpenBook = openReader,
+                        // 아직 읽을 수 없는 책은 서재로 보낸다.
+                        onOpenBook = { bookId -> if (bookId == BOOK_ID) openReader() else screen = AppScreen.Library },
                         onLibrary = { screen = AppScreen.Library },
                         onSentences = openSentences,
                         onLogout = onLogout,

@@ -82,8 +82,8 @@ fun BookieHeader(
 }
 
 enum class BookieTab(
-    internal val icon: BookieIcon,
-    internal val selectedIcon: BookieIcon,
+    val icon: BookieIcon,
+    val selectedIcon: BookieIcon,
 ) {
     Home(BookieIcon.TabHome, BookieIcon.TabHomeSelected),
     Chat(BookieIcon.TabChat, BookieIcon.TabChatSelected),

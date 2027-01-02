@@ -2,7 +2,6 @@ package read.book.bookie.shared.presentation.common
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -44,6 +41,8 @@ import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import read.book.bookie.designsystem.component.BookieIcon
+import read.book.bookie.designsystem.component.BookieTab
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.designsystem.generated.resources.pretendard_bold
 import read.book.bookie.designsystem.generated.resources.pretendard_medium
@@ -68,7 +67,6 @@ internal fun BookieTabBar(
 ) {
     val dividerColor = MaterialTheme.colorScheme.outlineVariant
     val dividerThickness = DividerDefaults.Thickness
-    val mutedInactive = selectedPage == BookieTabPage.Library || selectedPage == BookieTabPage.Sentences
     Row(
         modifier =
             modifier
@@ -77,63 +75,49 @@ internal fun BookieTabBar(
                 .padding(top = dividerThickness)
                 .selectableGroup(),
     ) {
-        BookieTab(
+        BookieTabItem(
             Res.string.tab_home,
+            BookieTab.Home,
             Modifier.weight(1f),
             selected = selectedPage == BookieTabPage.Home,
-            mutedInactive = mutedInactive,
             onClick = onHome,
         )
-        BookieTab(
+        BookieTabItem(
             Res.string.tab_conversation,
+            BookieTab.Chat,
             Modifier.weight(1f),
             selected = selectedPage == BookieTabPage.Conversation,
-            roundIcon = true,
-            mutedInactive = mutedInactive,
             unreadIndicator = unreadIndicator,
             onClick = onConversation,
         )
-        BookieTab(
+        BookieTabItem(
             Res.string.tab_library,
+            BookieTab.Library,
             Modifier.weight(1f),
             selected = selectedPage == BookieTabPage.Library,
-            mutedInactive = true,
             onClick = onLibrary,
         )
-        BookieTab(
+        BookieTabItem(
             Res.string.tab_sentences,
+            BookieTab.Bookmark,
             Modifier.weight(1f),
             selected = selectedPage == BookieTabPage.Sentences,
-            mutedInactive = true,
             onClick = onSentences,
         )
     }
 }
 
 @Composable
-private fun BookieTab(
+private fun BookieTabItem(
     label: StringResource,
+    tab: BookieTab,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
-    roundIcon: Boolean = false,
-    mutedInactive: Boolean = false,
     unreadIndicator: DrawableResource? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = if (roundIcon) CircleShape else RoundedCornerShape(8.dp)
-    val contentColor =
-        when {
-            selected -> colors.onBackground
-            onClick != null && !mutedInactive -> colors.onSurfaceVariant
-            else -> colors.outline
-        }
-    val iconStyle =
-        if (selected) {
-            Modifier.background(contentColor, shape)
-        } else {
-            Modifier.border(1.8.dp, contentColor, shape)
-        }
+    val contentColor = if (selected) colors.onBackground else colors.onSurfaceVariant
     Column(
         modifier =
             modifier
@@ -142,7 +126,8 @@ private fun BookieTab(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(24.dp).then(iconStyle)) {
+        Box(Modifier.size(24.dp)) {
+            BookieIcon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null, tint = contentColor)
             if (unreadIndicator != null) {
                 Image(
                     painter = painterResource(unreadIndicator),
@@ -214,12 +199,12 @@ private fun BookieSentencesTabBarPreview() {
 private fun BookieTabPreview() {
     BookieTabsPreviewTheme {
         Row(Modifier.fillMaxWidth().selectableGroup()) {
-            BookieTab(Res.string.tab_home, Modifier.weight(1f), onClick = {})
-            BookieTab(
+            BookieTabItem(Res.string.tab_home, BookieTab.Home, Modifier.weight(1f), onClick = {})
+            BookieTabItem(
                 Res.string.tab_conversation,
+                BookieTab.Chat,
                 Modifier.weight(1f),
                 selected = true,
-                roundIcon = true,
                 unreadIndicator = Res.drawable.conversation_unread_dot,
             )
         }
