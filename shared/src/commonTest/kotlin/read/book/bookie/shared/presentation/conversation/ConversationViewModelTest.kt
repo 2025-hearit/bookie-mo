@@ -51,8 +51,6 @@ class ConversationViewModelTest {
                         if (calls == 1) throw DataError.Network()
                         return persistentListOf()
                     }
-
-                    override suspend fun fetchRecommendedCharacters(): ImmutableList<ConversationRecommendation> = throw DataError.Network()
                 }
             val viewModel = ConversationViewModel(repository)
             assertEquals(ConversationUiState.Loading, viewModel.state.value)
@@ -65,6 +63,31 @@ class ConversationViewModelTest {
             advanceUntilIdle()
             assertEquals(ConversationUiState.Success(persistentListOf()), viewModel.state.value)
             assertEquals(2, calls)
+        }
+
+    @Test
+    fun `빈 대화 목록에서 인물 조회가 실패하면 재시도할 수 있다`() =
+        runTest(dispatcher) {
+            val candidate = ConversationRecommendation("demian", "데미안", "demian", "데미안", null, null)
+            var failRecommendation = true
+            val repository =
+                object : ListRepository() {
+                    override suspend fun fetchConversations(book: String?): ImmutableList<Conversation> = persistentListOf()
+
+                    override suspend fun fetchRecommendedCharacters(): ImmutableList<ConversationRecommendation> {
+                        if (failRecommendation) throw DataError.Network()
+                        return persistentListOf(candidate)
+                    }
+                }
+            val viewModel = ConversationViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(ConversationUiState.Error, viewModel.state.value)
+
+            failRecommendation = false
+            viewModel.onIntent(ConversationIntent.Retry)
+            advanceUntilIdle()
+            val state = viewModel.state.value as ConversationUiState.Success
+            assertEquals(candidate, state.recommendation)
         }
 
     @Test

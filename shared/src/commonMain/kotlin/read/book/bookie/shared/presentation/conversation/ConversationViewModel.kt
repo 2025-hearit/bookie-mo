@@ -115,7 +115,15 @@ internal class ConversationViewModel(
                 val candidates = recommendations.await()
                 setState {
                     val previous = this as? ConversationUiState.Success ?: ConversationUiState.Success(conversations)
-                    previous.copy(conversations = conversations, candidates = candidates ?: previous.candidates, readingBook = readingBook)
+                    if (conversations.isEmpty() && candidates == null && previous.candidates.isEmpty()) {
+                        ConversationUiState.Error
+                    } else {
+                        previous.copy(
+                            conversations = conversations,
+                            candidates = candidates ?: previous.candidates,
+                            readingBook = readingBook,
+                        )
+                    }
                 }
             }
     }
