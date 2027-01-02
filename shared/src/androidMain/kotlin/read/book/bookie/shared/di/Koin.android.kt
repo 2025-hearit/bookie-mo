@@ -13,7 +13,7 @@ fun initKoin(
     context: Context,
     debuggable: Boolean,
 ) = initKoin(
-    httpClientFactory = if (debuggable) ::createDebugLoggingHttpClient else defaultHttpClientFactory,
+    httpClientFactory = if (debuggable) createDebugLoggingHttpClient else defaultHttpClientFactory,
     allowDevelopmentSignIn = false,
     tokenStore = AndroidKeystoreTokenStore(context),
 )
