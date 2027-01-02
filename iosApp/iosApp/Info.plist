@@ -1,16 +1,34 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+    "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
-<dict>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>문장 카드를 사진에 저장하려면 권한이 필요해요.</string>
-	<key>CFBundleLocalizations</key>
-	<array>
-		<string>ko</string>
-	</array>
-	<key>CADisableMinimumFrameDurationOnPhone</key>
-	<true/>
-	<key>UIViewControllerBasedStatusBarAppearance</key>
-	<false/>
-</dict>
+    <dict>
+        <key>GIDClientID</key>
+        <string>$(BOOKIE_GOOGLE_IOS_CLIENT_ID)</string>
+        <key>GIDServerClientID</key>
+        <string>$(BOOKIE_GOOGLE_WEB_CLIENT_ID)</string>
+        <key>CFBundleURLTypes</key>
+        <array>
+            <dict>
+                <key>CFBundleURLSchemes</key>
+                <array>
+                    <string>$(BOOKIE_GOOGLE_IOS_REVERSED_CLIENT_ID)</string>
+                </array>
+            </dict>
+        </array>
+        <key>CFBundleLocalizations</key>
+        <array>
+            <string>ko</string>
+        </array>
+        <key>NSPhotoLibraryAddUsageDescription</key>
+        <string>문장 카드를 사진에 저장하려면 권한이 필요해요.</string>
+        <key>CADisableMinimumFrameDurationOnPhone</key>
+        <true />
+        <key>UIViewControllerBasedStatusBarAppearance</key>
+        <false />
+        <key>UILaunchScreen</key>
+        <dict>
+            <key>UIColorName</key>
+            <string>LaunchBackground</string>
+        </dict>
+    </dict>
 </plist>

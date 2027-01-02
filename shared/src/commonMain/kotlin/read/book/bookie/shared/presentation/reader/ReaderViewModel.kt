@@ -90,7 +90,7 @@ internal class ReaderViewModel(
                 setState { copy(share = share?.copy(style = intent.style)) }
             }
             ReaderIntent.DismissShare -> setState { copy(share = null) }
-            is ReaderIntent.ReportShareResult -> reportShare(intent.result)
+            is ReaderIntent.ReportShareResult -> sendEffect(ReaderEffect.ShareReported(intent.result))
         }
     }
 
@@ -289,8 +289,9 @@ internal class ReaderViewModel(
             copy(
                 share =
                     ShareState(
+                        bookId = book.id,
                         paragraphId = popup.paragraphId,
-                        text = popup.text,
+                        sentences = book.sentencesOf(popup.paragraphId, popup.sentenceId).ifEmpty { listOf(popup.text) },
                         bookTitle = book.title,
                         author = book.author.ifBlank { null },
                         chapterNumber = number,
@@ -298,11 +299,6 @@ internal class ReaderViewModel(
                     ),
             )
         }
-    }
-
-    private fun reportShare(result: ShareResult) {
-        if (result == ShareResult.Saved) setState { copy(share = null) }
-        sendEffect(ReaderEffect.ShareReported(result))
     }
 
     private fun List<Annotation>.toggleLike(

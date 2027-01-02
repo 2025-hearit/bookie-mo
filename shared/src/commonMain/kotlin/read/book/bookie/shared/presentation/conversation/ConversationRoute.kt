@@ -1,9 +1,11 @@
 package read.book.bookie.shared.presentation.conversation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -21,6 +23,7 @@ internal fun ConversationRoute(
     onLibrary: () -> Unit,
     onSentences: () -> Unit,
 ) {
+    // 상세 화면을 닫은 뒤에도 대화별 전송을 계속 처리한다.
     val storeOwner = rememberViewModelStoreOwner(parent = LocalViewModelStoreOwner.current)
     val viewModel = koinViewModel<ConversationViewModel>(viewModelStoreOwner = storeOwner)
     val uiState by viewModel.state.collectAsState()
@@ -40,7 +43,15 @@ internal fun ConversationRoute(
 
     systemBackHandler(true, if (conversation == null) onHome else closeConversation)
     if (conversation != null) {
-        ConversationDetailScreen(conversation = conversation, onBack = closeConversation)
+        key(conversation.id) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides storeOwner) {
+                ConversationDetailRoute(
+                    conversation = conversation,
+                    onBack = closeConversation,
+                    onConversationChanged = viewModel::refreshConversations,
+                )
+            }
+        }
     } else {
         listStateHolder.SaveableStateProvider("conversations") {
             ConversationScreen(

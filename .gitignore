@@ -3,8 +3,8 @@
 .gradle
 /build/
 /androidApp/build/
-/designsystem/build/
 /mockNetwork/build/
+/designsystem/build/
 /shared/build/
 xcuserdata
 local.properties
@@ -24,4 +24,5 @@ keystore.properties
 !*.xcodeproj/project.xcworkspace/
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
+/iosApp/Configuration/GoogleSignIn.local.xcconfig
 node_modules/

@@ -14,10 +14,12 @@ val iosMockNetwork =
     if (xcodeConfiguration == null) {
         providers.gradleProperty("bookie.iosMockNetwork").orNull == "true"
     } else {
-        val swiftConditions = providers.environmentVariable("SWIFT_ACTIVE_COMPILATION_CONDITIONS").orNull.orEmpty()
+        val swiftConditions =
+            providers.environmentVariable("SWIFT_ACTIVE_COMPILATION_CONDITIONS").orNull.orEmpty()
         xcodeConfiguration == "Debug" && "BOOKIE_MOCK_NETWORK" in swiftConditions.split(Regex("\\s+"))
     }
-val iosFrameworkBuildTypes = if (iosMockNetwork) listOf(NativeBuildType.DEBUG) else NativeBuildType.entries
+val iosFrameworkBuildTypes =
+    if (iosMockNetwork) listOf(NativeBuildType.DEBUG) else NativeBuildType.entries
 
 kotlin {
     listOf(
@@ -60,6 +62,9 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.androidx.credentials.core)
+            implementation(libs.androidx.credentials.playServices)
+            implementation(libs.google.id)
         }
         commonMain.dependencies {
             implementation(project(":designsystem"))
@@ -80,7 +85,6 @@ kotlin {
 
             // HTTP 클라이언트와 JSON 직렬화
             implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.auth)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
             implementation(libs.kotlinx.serialization.json)

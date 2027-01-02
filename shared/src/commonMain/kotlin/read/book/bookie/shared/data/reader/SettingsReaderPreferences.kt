@@ -12,13 +12,16 @@ import read.book.bookie.shared.domain.reader.SavedAnnotation
 import read.book.bookie.shared.domain.reader.SavedPosition
 
 /**
- * 테마와 보기 설정, 마지막 읽은 위치, 책갈피, 좋아요·메모를 저장한다.
+ * 테마와 보기 설정은 기기 단위로, 읽은 위치·책갈피·좋아요·메모는 계정별로 저장한다.
  *
  * [Settings] 는 Android 에서는 SharedPreferences, iOS 에서는 NSUserDefaults 를 쓴다.
  */
 internal class SettingsReaderPreferences(
     private val settings: Settings,
+    accountId: String? = null,
 ) : ReaderPreferences {
+    private val readerKeyPrefix = accountId?.let { "reader.account.$it" } ?: "reader"
+
     override fun loadSettings(): ReaderSettings {
         val default = ReaderSettings()
         return ReaderSettings(
@@ -84,13 +87,13 @@ internal class SettingsReaderPreferences(
         if (value.isEmpty()) settings.remove(key) else settings.putString(key, Json.encodeToString(serializer, value))
     }
 
-    private fun bookmarksKey(bookId: String) = "reader.bookmarks.$bookId"
+    private fun bookmarksKey(bookId: String) = "$readerKeyPrefix.bookmarks.$bookId"
 
-    private fun annotationsKey(bookId: String) = "reader.annotations.$bookId"
+    private fun annotationsKey(bookId: String) = "$readerKeyPrefix.annotations.$bookId"
 
-    private fun paragraphKey(bookId: String) = "reader.position.$bookId.paragraph"
+    private fun paragraphKey(bookId: String) = "$readerKeyPrefix.position.$bookId.paragraph"
 
-    private fun offsetKey(bookId: String) = "reader.position.$bookId.offset"
+    private fun offsetKey(bookId: String) = "$readerKeyPrefix.position.$bookId.offset"
 
     @Serializable
     private data class StoredBookmark(val paragraph: String, val offset: Int)

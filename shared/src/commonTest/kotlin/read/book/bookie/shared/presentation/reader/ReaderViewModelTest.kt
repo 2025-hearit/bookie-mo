@@ -360,9 +360,17 @@ class ReaderViewModelTest {
         vm.onIntent(ReaderIntent.OpenShare(popup))
         val share = vm.state.value.share
         assertNull(vm.state.value.popup)
-        assertEquals("하나.", share?.text)
+        assertEquals(listOf("하나.", "또 하나."), share?.sentences)
         assertEquals(1, share?.chapterNumber)
         assertEquals("이야기", share?.bookTitle)
+        assertEquals("tale", share?.bookId)
+    }
+
+    @Test
+    fun `공유 카드에는 문단 처음이 아니라 누른 문장부터 들어간다`() = runTest(dispatcher) {
+        val vm = newViewModel()
+        vm.onIntent(ReaderIntent.OpenShare(popup.copy(sentenceId = "c1-p001-s2", text = "또 하나.")))
+        assertEquals(listOf("또 하나."), vm.state.value.share?.sentences)
     }
 
     @Test
@@ -377,11 +385,11 @@ class ReaderViewModelTest {
     }
 
     @Test
-    fun `저장하면 시트를 닫고 안내한다`() = runTest(dispatcher) {
+    fun `저장하면 시트를 그대로 두고 안내한다`() = runTest(dispatcher) {
         val vm = newViewModel()
         vm.onIntent(ReaderIntent.OpenShare(popup))
         vm.onIntent(ReaderIntent.ReportShareResult(ShareResult.Saved))
-        assertNull(vm.state.value.share)
+        assertNotNull(vm.state.value.share)
         assertEquals(ReaderEffect.ShareReported(ShareResult.Saved), vm.effects.first())
     }
 

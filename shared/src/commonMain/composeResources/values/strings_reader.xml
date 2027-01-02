@@ -74,8 +74,7 @@
     <string name="reader_share_save_image">이미지 저장</string>
     <string name="reader_share_send">공유하기</string>
     <string name="reader_share_style_night">밤</string>
-    <string name="reader_share_style_paper">종이</string>
     <string name="reader_share_style_marker">형광펜</string>
-    <string name="reader_share_prologue">Prologue</string>
-    <string name="reader_share_chapter">Chapter %1$s</string>
+    <string name="reader_share_prologue">프롤로그</string>
+    <string name="reader_share_chapter">%1$s장</string>
 </resources>

@@ -1,3 +1,7 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.TaskAction
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
@@ -12,6 +16,12 @@ val keystoreProperties =
             file.inputStream().use { load(it) }
         }
     }
+
+val googleWebClientIdProperty = providers.gradleProperty("bookie.googleWebClientId").orElse("")
+val googleWebClientId = googleWebClientIdProperty.get()
+require(googleWebClientId.isEmpty() || googleWebClientId.matches(Regex("[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com"))) {
+    "bookie.googleWebClientId must be a Google OAuth Web Client ID."
+}
 
 android {
     namespace = "read.book.bookie"
@@ -32,6 +42,7 @@ android {
                 .toInt()
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         manifestPlaceholders["bookieApplication"] = ".BookieApplication"
     }
 
@@ -73,8 +84,31 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
+}
+
+abstract class ValidateReleaseGoogleWebClientId : DefaultTask() {
+    @get:Input
+    abstract val clientId: Property<String>
+
+    @TaskAction
+    fun validate() {
+        check(
+            clientId.get().isNotBlank(),
+        ) { "Set bookie.googleWebClientId before building the Android release." }
+    }
+}
+
+val validateReleaseGoogleWebClientId =
+    tasks.register<ValidateReleaseGoogleWebClientId>("validateReleaseGoogleWebClientId") {
+        clientId.set(googleWebClientIdProperty)
+    }
+
+// Debug와 Mock에서는 OAuth 설정 없이도 빌드할 수 있도록 Release에만 검증을 연결한다.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(validateReleaseGoogleWebClientId)
 }
 
 kotlin {
