@@ -84,6 +84,17 @@ class BookieMockEngine(
                                 )
                             }
 
+                            "/v1/auth/apple" -> {
+                                if (request.readAuthRequestField("id_token") != "mock-apple-id-token") {
+                                    return@addHandler respondError(HttpStatusCode.Unauthorized)
+                                }
+                                return@addHandler respond(
+                                    content =
+                                        """{"access_token":"mock-access","refresh_token":"mock-refresh","user":{"id":"mock-apple-user"}}""",
+                                    headers = jsonHeaders,
+                                )
+                            }
+
                             "/v1/auth/refresh" -> {
                                 return@addHandler respond(
                                     content =

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import bookie.shared.generated.resources.Res
+import bookie.shared.generated.resources.auth_apple_sign_in_error
 import bookie.shared.generated.resources.auth_apple_unavailable
 import bookie.shared.generated.resources.auth_cancel
 import bookie.shared.generated.resources.auth_google_not_configured
@@ -33,13 +34,20 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import read.book.bookie.designsystem.foundation.BookieTheme
 import read.book.bookie.shared.BookieApp
+import read.book.bookie.shared.data.auth.AppleCredential
+import read.book.bookie.shared.data.auth.AppleNonce
 import read.book.bookie.shared.data.auth.AuthSession
 import read.book.bookie.shared.data.auth.AuthStatus
 import read.book.bookie.shared.presentation.splash.SessionRestoreSplashScreen
 
+/**
+ * @param requestGoogleIdToken 사용자가 취소하면 null을 준다. Google 로그인 설정이 없는 빌드는 null
+ * @param requestAppleCredential 원본 nonce의 SHA-256 hex를 받는다. 사용자가 취소하면 null을 준다. Android는 아직 null
+ */
 @Composable
 internal fun GoogleAuthRoute(
     requestGoogleIdToken: (suspend () -> String?)?,
+    requestAppleCredential: (suspend (hashedNonce: String) -> AppleCredential?)?,
     clearCredentialState: suspend () -> Unit,
     systemBackHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
 ) {
@@ -95,7 +103,16 @@ internal fun GoogleAuthRoute(
                 } else {
                     LoginScreen(
                         darkTheme = darkTheme,
-                        onAppleSignIn = { error = Res.string.auth_apple_unavailable },
+                        onAppleSignIn = {
+                            if (requestAppleCredential == null) {
+                                error = Res.string.auth_apple_unavailable
+                            } else {
+                                launchAuthAction(Res.string.auth_apple_sign_in_error) {
+                                    val nonce = AppleNonce.create()
+                                    requestAppleCredential(nonce.hashed)?.let { session.signInWithApple(it, nonce) }
+                                }
+                            }
+                        },
                         onGoogleSignIn = {
                             if (requestGoogleIdToken == null) {
                                 error = Res.string.auth_google_not_configured

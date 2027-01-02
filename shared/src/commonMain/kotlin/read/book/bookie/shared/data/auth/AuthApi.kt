@@ -26,6 +26,13 @@ internal class AuthApi(
                 setBody(GoogleLoginRequest(idToken))
             }.body()
 
+    suspend fun exchangeAppleIdToken(request: AppleLoginRequest): TokenResponse =
+        client
+            .post("v1/auth/apple") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }.body()
+
     suspend fun refreshTokens(refreshToken: String): TokenResponse =
         client
             .post("v1/auth/refresh") {
@@ -49,6 +56,15 @@ internal data class DevLoginRequest(
 @Serializable
 internal data class GoogleLoginRequest(
     @SerialName("id_token") val idToken: String,
+)
+
+/** @param nonce 원본 nonce. Apple에는 이 값의 SHA-256 hex를 보냈다. */
+@Serializable
+internal class AppleLoginRequest(
+    @SerialName("id_token") val idToken: String,
+    val nonce: String,
+    val name: String? = null,
+    @SerialName("authorization_code") val authorizationCode: String? = null,
 )
 
 @Serializable

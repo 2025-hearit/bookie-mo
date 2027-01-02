@@ -64,7 +64,7 @@ Client ID가 비어 있으면 Release 빌드의 설정 검증이 실패합니다
 
 ### iOS Google 로그인
 
-1. Xcode에서 `iosApp` 타깃의 **Build Settings → Product Bundle Identifier** 값을 확인합니다.
+1. iOS 번들 ID는 `read.book.bookie`입니다([Config.xcconfig](./iosApp/Configuration/Config.xcconfig)).
 2. Android와 같은 Google Cloud 프로젝트에서 **iOS 유형 OAuth 클라이언트**를 만들고 위 Bundle ID를 등록합니다.
 3. [Configuration](./iosApp/Configuration)에 로컬 전용 `GoogleSignIn.local.xcconfig`를 만들고 값을 설정합니다.
 
@@ -80,7 +80,15 @@ OAuth Client Secret은 앱에 설정할 필요가 없습니다.
 
 iOS 배포 빌드에는 같은 세 값을 Xcode 빌드 설정으로 전달합니다. 로컬 설정 파일은 Git에서 제외됩니다.
 Xcode는 첫 빌드 때 Swift Package Manager로 GoogleSignIn SDK를 받습니다. iOS Debug Mock에서는 OAuth 설정 없이
-Google 로그인과 로그아웃을 검증할 수 있습니다.
+Google·Apple 로그인과 로그아웃을 검증할 수 있습니다.
+
+### iOS Apple 로그인
+
+1. [Apple Developer](https://developer.apple.com/account/resources/identifiers/list)의 App ID `read.book.bookie`에서
+   **Sign in with Apple**을 켭니다.
+2. [Config.xcconfig](./iosApp/Configuration/Config.xcconfig)의 `TEAM_ID`에 팀 ID를 넣습니다. 실기기 빌드에는 유료 팀이 필요합니다.
+
+시뮬레이터에서는 **설정**에 Apple 계정을 로그인해 두어야 합니다. Android의 Apple 버튼은 아직 준비 중 안내만 보여 줍니다.
 
 ### Mock 네트워크
 

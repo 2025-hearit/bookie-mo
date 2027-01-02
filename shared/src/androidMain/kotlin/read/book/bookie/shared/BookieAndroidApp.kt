@@ -36,6 +36,7 @@ fun BookieAndroidApp(
                     { credentialManager.requestGoogleIdToken(activity, googleWebClientId) }
                 }
             },
+        requestAppleCredential = null,
         clearCredentialState = {
             if (!useMockGoogleSignIn) {
                 try {

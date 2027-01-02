@@ -72,10 +72,27 @@ internal class AuthSession(
             current
         }
 
-    suspend fun signInWithGoogle(idToken: String) {
+    suspend fun signInWithGoogle(idToken: String) = signIn { authApi.exchangeGoogleIdToken(idToken) }
+
+    /** @param nonce Apple에 해시로 보낸 [AppleNonce]. 서버에는 원본을 보낸다. */
+    suspend fun signInWithApple(
+        credential: AppleCredential,
+        nonce: AppleNonce,
+    ) = signIn {
+        authApi.exchangeAppleIdToken(
+            AppleLoginRequest(
+                idToken = credential.identityToken,
+                nonce = nonce.raw,
+                name = credential.fullName,
+                authorizationCode = credential.authorizationCode,
+            ),
+        )
+    }
+
+    private suspend fun signIn(exchangeIdToken: suspend () -> TokenResponse) {
         mutex.withLock {
-            val tokens = authApi.exchangeGoogleIdToken(idToken).toTokens()
-            check(!tokens.accountId.isNullOrBlank()) { "Google sign-in did not return a Bookie account ID" }
+            val tokens = exchangeIdToken().toTokens()
+            check(!tokens.accountId.isNullOrBlank()) { "Sign-in did not return a Bookie account ID" }
             saveCredentials(SessionCredentials(tokens))
         }
     }

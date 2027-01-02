@@ -8,7 +8,7 @@ import kotlinx.serialization.json.intOrNull
 
 internal const val AUTH_LOG_MAX_BODY_BYTES = 8_192L
 
-private val authDiagnosticPaths = setOf("/v1/auth/google", "/v1/auth/refresh", "/v1/auth/logout")
+private val authDiagnosticPaths = setOf("/v1/auth/google", "/v1/auth/apple", "/v1/auth/refresh", "/v1/auth/logout")
 private val prettyJson = Json { prettyPrint = true }
 private val redacted = JsonPrimitive("***")
 private val jwtPattern = Regex("\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\b")

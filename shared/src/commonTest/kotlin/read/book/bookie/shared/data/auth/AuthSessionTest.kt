@@ -28,6 +28,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -125,6 +126,52 @@ class AuthSessionTest {
                 }
             }
         }
+
+    @Test
+    fun `Apple 로그인은 서버에 원본 nonce를 보내고 계정을 저장한다`() =
+        runTest {
+            val nonce = AppleNonce("abc")
+            assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", nonce.hashed)
+            val engine =
+                MockEngine { request ->
+                    assertEquals("/v1/auth/apple", request.url.encodedPath)
+                    assertEquals(
+                        """{"id_token":"apple-token","nonce":"abc","name":"홍길동","authorization_code":"apple-code"}""",
+                        request.body.toByteArray().decodeToString(),
+                    )
+                    respond(tokens("apple"), headers = jsonHeaders)
+                }
+            plainHttpClient(config, engine).use { plain ->
+                val session = AuthSession(AuthApi(plain), null, store, revocationScope = backgroundScope)
+
+                session.signInWithApple(AppleCredential("apple-token", "apple-code", "홍길동"), nonce)
+
+                assertEquals("bookie-user", assertIs<AuthStatus.SignedIn>(session.status.value).accountId)
+                assertEquals(Tokens("apple-access", "apple-refresh", "bookie-user"), store.load())
+            }
+        }
+
+    @Test
+    fun `서버가 Apple 로그인을 거절하면 로그인하지 않은 상태로 남는다`() =
+        runTest {
+            val engine = MockEngine { respondError(HttpStatusCode.Unauthorized) }
+            plainHttpClient(config, engine).use { plain ->
+                val session = AuthSession(AuthApi(plain), null, store, revocationScope = backgroundScope)
+                assertNull(session.getOrRestoreCredentials())
+
+                assertFailsWith<ClientRequestException> {
+                    session.signInWithApple(AppleCredential("apple-token", null, null), AppleNonce.create())
+                }
+
+                assertEquals(AuthStatus.SignedOut, session.status.value)
+                assertNull(store.load())
+            }
+        }
+
+    @Test
+    fun `nonce는 로그인할 때마다 다르다`() {
+        assertNotEquals(AppleNonce.create().raw, AppleNonce.create().raw)
+    }
 
     @Test
     fun `서버에 연결할 수 없어도 로컬 세션을 먼저 지우고 앱을 다시 열면 복원하지 않는다`() =
